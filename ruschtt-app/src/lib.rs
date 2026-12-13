@@ -38,6 +38,17 @@ const CLIP_COLORS: [Rgb; 6] = [
 ];
 const CLIP_NAMES: [&str; 6] = ["Clip A", "Clip B", "Overlay", "Text", "Audio", "B-roll"];
 
+const DEMO_SCENE_XML: &str = concat!(
+    "<scene width=\"1080\" height=\"1920\" fps=\"30\" totalTime=\"30000\">",
+    "<shape id=\"1\" startTime=\"0\" endTime=\"30000\" fillType=\"media\">",
+    "<transform><location value=\"120,300,0\"/><scale value=\"2,1\"/></transform></shape>",
+    "<text id=\"2\" startTime=\"4000\" endTime=\"20000\" parent=\"1\">",
+    "<transform><location value=\"40,80,0\"><kf t=\"0\" v=\"40,80,0\"/><kf t=\"1\" v=\"220,80,0\"/></location>",
+    "<scale value=\"1,1\"/></transform></text>",
+    "<audio id=\"3\" startTime=\"0\" endTime=\"30000\"/>",
+    "</scene>",
+);
+
 struct App {
     playing: bool,
     time: f64,
@@ -47,11 +58,15 @@ struct App {
     last_w: f32,
     last_h: f32,
     font: Option<fontdue::Font>,
+    layers: Vec<core::scene::SceneLayer>,
 }
 
 impl App {
     fn new() -> App {
         let font = fontdue::Font::from_bytes(FONT_BYTES.to_vec(), fontdue::FontSettings::default()).ok();
+        let layers = core::xml::parse_xml(DEMO_SCENE_XML)
+            .map(|root| core::scene::parse_scene_layers(&root, 30, false))
+            .unwrap_or_default();
         App {
             playing: true,
             time: 0.0,
@@ -61,6 +76,7 @@ impl App {
             last_w: 0.0,
             last_h: 0.0,
             font,
+            layers,
         }
     }
 
@@ -168,8 +184,18 @@ impl App {
             fb.rect(tl.x, y + lane_h - 8.0, tl.width, 1.0, PANEL2);
             for i in 0..2 {
                 let idx = row * 2 + i;
-                let cx = tl.x + (starts[row] + widths[row] * i as f32 * 0.52) * tl.width;
-                let cw = widths[row] * tl.width * 0.46;
+                let (cx, cw) = match self.layers.get(idx) {
+                    Some(layer) => {
+                        let p = core::scene::effective_placement(&self.layers, layer, self.time * 1000.0);
+                        let cx = tl.x + (p.location[0] / 1080.0).clamp(0.0, 0.92) * tl.width;
+                        let cw = (160.0 * p.scale[0].abs() / 1080.0 * tl.width).clamp(28.0, tl.width * 0.45);
+                        (cx, cw)
+                    }
+                    None => (
+                        tl.x + (starts[row] + widths[row] * i as f32 * 0.52) * tl.width,
+                        widths[row] * tl.width * 0.46,
+                    ),
+                };
                 let mut col = CLIP_COLORS[idx];
                 if idx == self.selected {
                     col = lighten(col);

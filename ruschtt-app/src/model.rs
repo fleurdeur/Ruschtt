@@ -63,11 +63,14 @@ impl Scene {
             .children
             .iter()
             .filter(|c| LAYER_TAGS.contains(&c.name.as_str()))
-            .map(|c| Layer { node: c.clone() })
+            .map(|c| Layer::new(c.clone()))
             .collect()
     }
     pub fn layer(&self, id: i64) -> Option<Layer> {
         self.layers().into_iter().find(|l| l.id() == id)
+    }
+    pub fn layer_at(&self, id: i64, time_ms: i32) -> Option<Layer> {
+        self.layer(id).map(|l| l.at(time_ms, self.fps()))
     }
     pub fn bookmarks(&self) -> Vec<i32> {
         let mut out: Vec<i32> = self
@@ -97,11 +100,103 @@ impl Scene {
 #[derive(Clone, Debug)]
 pub struct Layer {
     pub node: XmlNode,
+    /// Normalized local time (0..1 over the layer span), as in Kotlin `Layer.t`.
+    pub t: f32,
+    /// Frame snap range around `t` (Kotlin `Layer.snap`).
+    pub snap: (f32, f32),
 }
 
 impl Layer {
     pub fn new(node: XmlNode) -> Layer {
-        Layer { node }
+        Layer { node, t: 0.0, snap: (0.0, 0.0) }
+    }
+    pub fn at(&self, time_ms: i32, fps: i32) -> Layer {
+        let length = (self.end_time() - self.start_time()).max(1) as f32;
+        let frame = frame_of_ms(time_ms as i64, fps);
+        let edge = |f: i64| -> f32 { ((f * 1000 / fps as i64) as f32 - self.start_time() as f32 - 0.5) / length };
+        Layer {
+            node: self.node.clone(),
+            t: (time_ms - self.start_time()) as f32 / length,
+            snap: (edge(frame), edge(frame + 1)),
+        }
+    }
+    pub fn time_of(&self, time: f32) -> i32 {
+        (self.start_time() as f32 + time * (self.end_time() - self.start_time()) as f32).round_ties_even() as i32
+    }
+    pub fn hidden(&self) -> bool {
+        self.node.attr("hidden") == Some("true")
+    }
+    pub fn locked(&self) -> bool {
+        self.node.attr("lock") == Some("all")
+    }
+    pub fn timing_locked(&self) -> bool {
+        matches!(self.node.attr("lock"), Some("all") | Some("timing"))
+    }
+    pub fn mixes_pieces(&self) -> bool {
+        self.node.attr("mixPieces") != Some("false")
+    }
+    pub fn fill_type(&self) -> &str {
+        self.node.attr("fillType").unwrap_or("none")
+    }
+    pub fn shape(&self) -> &str {
+        self.node.attr("s").unwrap_or("")
+    }
+    pub fn label(&self) -> String {
+        match self.node.attr("label") {
+            Some(l) => l.to_string(),
+            None => {
+                if self.kind() == "text" {
+                    self.node.text.clone()
+                } else {
+                    String::new()
+                }
+            }
+        }
+    }
+    pub fn active_at_ms(&self, time_ms: i32) -> bool {
+        !self.hidden() && time_ms >= self.start_time() && time_ms <= self.end_time()
+    }
+    pub fn transform(&self, name: &str, defaults: &[f32]) -> Vec<f32> {
+        let node = self.node.child("transform").and_then(|t| t.child(name));
+        let text = node.and_then(|n| {
+            let keys = keyframes_of(n);
+            timing::value_at_track(&keys, self.t, n.attr("value"), n.attr("loop"), n.attr("loopPause"))
+        });
+        timing::floats(text.as_deref(), defaults)
+    }
+    pub fn location(&self) -> Vec<f32> {
+        self.transform("location", &[0.0, 0.0, 0.0])
+    }
+    pub fn pivot(&self) -> Vec<f32> {
+        self.transform("pivot", &[0.0, 0.0, 0.0])
+    }
+    pub fn scale_xy(&self) -> Vec<f32> {
+        self.transform("scale", &[1.0, 1.0])
+    }
+    pub fn opacity(&self) -> f32 {
+        self.transform("opacity", &[1.0])[0]
+    }
+    pub fn rotation(&self) -> f32 {
+        -self.transform("rotation", &[0.0])[0]
+    }
+    pub fn skew(&self) -> Vec<f32> {
+        self.transform("skew", &[0.0, 0.0])
+            .iter()
+            .map(|v| v.to_degrees())
+            .collect()
+    }
+    pub fn tilt(&self) -> Vec<f32> {
+        self.transform("tilt", &[0.0, 0.0])
+    }
+    pub fn fill_color(&self) -> i32 {
+        let text = self.node.child("fillColor").and_then(|n| {
+            let keys = keyframes_of(n);
+            timing::value_at_track(&keys, self.t, n.attr("value"), n.attr("loop"), n.attr("loopPause"))
+        });
+        timing::parse_color(text.as_deref()).unwrap_or(-1)
+    }
+    pub fn media_time_ms(&self, time_ms: f64) -> f64 {
+        self.timing(None).media_ms(time_ms - self.start_time() as f64)
     }
     pub fn id(&self) -> i64 {
         self.node.attr("id").and_then(parse_kotlin_long).unwrap_or(0)

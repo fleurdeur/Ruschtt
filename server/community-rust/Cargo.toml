@@ -1,0 +1,9 @@
+[package]
+name = "ruschtt-community-server"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+description = "Ruschtt community server (Rust port of worker/src/index.js): shelf + accounts + social API, stdlib HTTP, filesystem KV/blobs"
+
+[dependencies]
+serde_json = "1"
