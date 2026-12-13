@@ -1,0 +1,238 @@
+{
+ "id": "afterz-516",
+ "name": "[Z+] Floating Rings",
+ "category": "stylize",
+ "description": "Generates floating colored rings.",
+ "params": [
+  {
+   "id": "autop",
+   "label": "Auto Progress",
+   "type": "switch",
+   "default": true,
+   "shaderId": "amzp_autop"
+  },
+  {
+   "id": "TOTAL_LAYERS",
+   "label": "Total Layer",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_TOTAL_LAYERS",
+   "min": 1,
+   "max": 3,
+   "step": 1
+  },
+  {
+   "id": "PROGRESS",
+   "label": "Progress",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_PROGRESS",
+   "min": -100,
+   "max": 100,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "SPEED",
+   "label": "Speed AutoProg",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_SPEED",
+   "min": 0,
+   "max": 100,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "scale",
+   "label": "Scale",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_scale",
+   "min": 0.1,
+   "max": 50,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "angle",
+   "label": "Rotate",
+   "type": "angle",
+   "default": 0,
+   "shaderId": "amzp_angle",
+   "min": -3600,
+   "max": 3600,
+   "step": 0.5
+  },
+  {
+   "id": "position",
+   "label": "Offset",
+   "type": "point",
+   "default": [
+    0,
+    0
+   ],
+   "shaderId": "amzp_position",
+   "min": -10000,
+   "max": 10000,
+   "step": 0.01
+  },
+  {
+   "id": "stretch",
+   "label": "Stretch",
+   "type": "point",
+   "default": [
+    1,
+    1
+   ],
+   "shaderId": "amzp_stretch",
+   "min": 0.01,
+   "max": 10,
+   "step": 0.01
+  },
+  {
+   "id": "alpha",
+   "label": "Alpha",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_alpha",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "hardness",
+   "label": "Hard/Brightness",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_hardness",
+   "min": 1,
+   "max": 3,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "crLow",
+   "label": "C/R",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_crLow",
+   "min": -100,
+   "max": 100,
+   "step": 0.01
+  },
+  {
+   "id": "mgLow",
+   "label": "M/G",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_mgLow",
+   "min": -100,
+   "max": 100,
+   "step": 0.01
+  },
+  {
+   "id": "ybLow",
+   "label": "Y/B",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_ybLow",
+   "min": -100,
+   "max": 100,
+   "step": 0.01
+  },
+  {
+   "id": "crMid",
+   "label": "C/R",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_crMid",
+   "min": -100,
+   "max": 100,
+   "step": 0.01
+  },
+  {
+   "id": "mgMid",
+   "label": "M/G",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_mgMid",
+   "min": -100,
+   "max": 100,
+   "step": 0.01
+  },
+  {
+   "id": "ybMid",
+   "label": "Y/B",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_ybMid",
+   "min": -100,
+   "max": 100,
+   "step": 0.01
+  },
+  {
+   "id": "crHigh",
+   "label": "C/R",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_crHigh",
+   "min": -100,
+   "max": 100,
+   "step": 0.01
+  },
+  {
+   "id": "mgHigh",
+   "label": "M/G",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_mgHigh",
+   "min": -100,
+   "max": 100,
+   "step": 0.01
+  },
+  {
+   "id": "ybHigh",
+   "label": "Y/B",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_ybHigh",
+   "min": -100,
+   "max": 100,
+   "step": 0.01
+  },
+  {
+   "id": "blendMode",
+   "label": "blendMode",
+   "type": "choice",
+   "default": 2,
+   "shaderId": "amzp_blendMode",
+   "options": [
+    "NORMAL",
+    "LAYER",
+    "MULTIPLY",
+    "SCREEN"
+   ],
+   "optionValues": [
+    0,
+    3,
+    1,
+    2
+   ]
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 size;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=1;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nuniform shader amzt_buff1;\nfloat4 amzSample_buff1(float2 uv) { return float4(amzt_buff1.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);if(tex==1) return amzSample_buff1(uv);return float4(0.0); }\nuniform float amzp_autop;\nuniform float amzp_TOTAL_LAYERS;\nuniform float amzp_PROGRESS;\nuniform float amzp_SPEED;\nuniform float amzp_scale;\nuniform float amzp_angle;\nuniform float2 amzp_position;\nuniform float2 amzp_stretch;\nuniform float amzp_alpha;\nuniform float amzp_hardness;\nuniform float amzp_crLow;\nuniform float amzp_mgLow;\nuniform float amzp_ybLow;\nuniform float amzp_crMid;\nuniform float amzp_mgMid;\nuniform float amzp_ybMid;\nuniform float amzp_crHigh;\nuniform float amzp_mgHigh;\nuniform float amzp_ybHigh;\nuniform float amzp_blendMode;\n    float4 newLayer( float4 a, float4 b) { return a * (1.0 - b.a) + b; }\n    float2x2 rot2m(float a){ float s = sin(a); float c = cos(a); return float2x2(c, -s, s, c); }\n    float2 l2s( float2 v ) { return (float4(v,0.0,1.0)*amzLayerToScreen()).xy; }\n         float hash12(float2 p)\n         {\n             float3 p3 = fract(float3(p.xyx) * 0.1031);\n             p3 += dot(p3, p3.yzx + 33.33);\n             return fract((p3.x + p3.y) * p3.z);\n         }\n    void amzRender()\n    {\n        float4 texColor = amzTexture(0,amzScreenNorm());\n        float4 texColorX = float4(0.0,0.0,0.0,1.0) * texColor.a;\n        float2 image_size = getTexSize((screen.zw/1.0));\n        float2 iResolution = float2(screen.zw.x, screen.zw.y);\n        float2 iMouse = float2(0.5, 0.5);\n        float iTime = (amzp_autop>0.5)? amzp_PROGRESS + (time*amzp_SPEED) : amzp_PROGRESS;\n        float2 satriyaid;\n        satriyaid = ((float2(amzScreenNorm().x,1.0-amzScreenNorm().y)*screen.zw)-amzLayerCenter())/layer;\n        satriyaid.y*=layer.y/layer.x;\n        satriyaid /= amzp_scale;\n        satriyaid *= rot2m((0.0+amzp_angle)*0.0174533);\n        satriyaid += float2((0.0+amzp_position.x), (0.0+amzp_position.y))*float2(-1.0, 1.0)/500.0;\n        float2 scaleVec;\n        scaleVec = float2(amzp_scale*amzp_stretch.x,amzp_scale*amzp_stretch.y);\n        satriyaid /= scaleVec;\n             float3x3 rgb2yuv = float3x3(\n                 0.299, 0.587, 0.114,\n                -0.14713, -0.28886, 0.436,\n                 0.615, -0.51499, -0.10001\n            );\n             float3x3 yuv2rgb = float3x3(\n                1.0, 0.0, 1.13983,\n                1.0, -0.39465, -0.58060,\n                1.0, 2.03211, 0.0\n            );\n     float4 fragColor;\n             float2 uv = satriyaid;\n             float3 col = float3(0.0);\n             { float amzLocal_layer = 1.0; for (int __amz_guard = 0; __amz_guard < 256; ++__amz_guard) { if (!(amzLocal_layer <= amzp_TOTAL_LAYERS)) break;\n                 float SIZE = (15.0 - amzLocal_layer) * 0.5;\n                 float2 luv = uv * SIZE;\n              float2 id = floor(luv);\n              luv = fract(luv) - 0.5;\n                 { float y = - 1.0; for (int __amz_guard = 0; __amz_guard < 256; ++__amz_guard) { if (!(y <= 1.0)) break;\n                  { float x = - 1.0; for (int __amz_guard = 0; __amz_guard < 256; ++__amz_guard) { if (!(x <= 1.0)) break;\n                         float2 rid = id - float2(x, y);\n                         float rFactor1 = hash12(rid + 542.0 * amzLocal_layer);\n                         float rFactor2 = hash12(rid + 159.0 * amzLocal_layer);\n                         float t = iTime*5.5/(10.0 + amzLocal_layer*5.0/rFactor1) + 100.0 * rFactor2;\n                         float2 ruv = luv + float2(x, y) +\n                             float2(\n                                 sin(iTime*0.1 + t + rFactor1),\n                                 sin(iTime*0.2 + t*0.9 + rFactor2)\n                             );\n                         float l = length(ruv);\n                         float ld = length(ruv - float2(0.075));\n                         float SF = 1.0/min(iResolution.x,iResolution.y)*SIZE*(amzLocal_layer*2.0);\n                         float d = smoothstep(SF,-SF,l-(0.125 + hash12(rid + 700.0)*0.25));\n                         d *= step(hash12(rid*75.4 + 100.0), 0.5 + (amzLocal_layer/amzp_TOTAL_LAYERS));\n                         float colFactor = hash12(rid + 500.0);\n                         float3 iCol = clamp( abs( fract(colFactor + float4(3,2,1,0)/3.0) * 6.0 - 3.0) -1.0 , 0.0, 1.0).rgb * d * (0.7 + smoothstep(0.1,.5,ld)*1.0);\n                         col += iCol*( 0.75 + (1.0 - amzLocal_layer/amzp_TOTAL_LAYERS)*0.2);\n                   x++; } }  y++; } }  amzLocal_layer++; } }\n             fragColor = float4(col, 0.0);\n         float4 factorx = newLayer(texColorX,fragColor);\n            float4 baseColor = factorx;\n            float3 yuv = baseColor.rgb*rgb2yuv;\n            float low = (1.0 - smoothstep(0.222, 0.444, yuv.x));\n            float midLow = smoothstep(0.222, 0.444, yuv.x)*step(yuv.x, 0.555);\n            float midHigh = (1.0-smoothstep(0.555, 0.777, yuv.x))*step(0.555, yuv.x) * step(yuv.x, 0.777);\n            float high = smoothstep(0.555, 0.777, yuv.x);\n            float3 filter = float3(amzp_crLow, amzp_mgLow, amzp_ybLow) * low + float3(amzp_crMid, amzp_mgMid, amzp_ybMid)*(midLow+midHigh)+float3(amzp_crHigh, amzp_mgHigh, amzp_ybHigh)*high;\n            filter = max(min(filter, 100.0), -100.0);\n            float3 conv = (filter+float3(100.0))/100.0;\n            float3 converted = baseColor.rgb*conv;\n            float3 convYuv = converted*rgb2yuv;\n            convYuv.x = yuv.x;\n            float4 factor = float4(convYuv*yuv2rgb, baseColor.a);\n        float4 resultfinal;\n          if( int(amzp_blendMode)==0 ) { resultfinal = (factor * amzp_hardness) * texColor.a; }\n          else if( int(amzp_blendMode)==1 ) { factor *= amzp_hardness;\n            float4 c = factor + float4(1.0)*(1.-factor.a);\n            resultfinal = float4((texColor.rgb/texColor.a)*c.rgb,1.0) * texColor.a; }\n          else if( int(amzp_blendMode)==2 ) { factor *= amzp_hardness;\n            resultfinal = float4( 1.-((1.-(texColor.rgb/texColor.a))*(1.-factor.rgb)),1.0) * texColor.a; }\n          else if( int(amzp_blendMode)==3 ) { factor *= amzp_hardness; resultfinal = (newLayer(texColor, factor) * amzp_hardness) * texColor.a; }\n     amzOutput = mix(texColor, resultfinal, amzp_alpha) * texColor.a;\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n",
+ "stages": [
+  {
+   "target": "buff1",
+   "downsample": 1,
+   "sksl": "uniform shader image;\nuniform float2 size;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nuniform shader amzt_buff1;\nfloat4 amzSample_buff1(float2 uv) { return float4(amzt_buff1.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);if(tex==1) return amzSample_buff1(uv);return float4(0.0); }\nuniform float amzp_autop;\nuniform float amzp_TOTAL_LAYERS;\nuniform float amzp_PROGRESS;\nuniform float amzp_SPEED;\nuniform float amzp_scale;\nuniform float amzp_angle;\nuniform float2 amzp_position;\nuniform float2 amzp_stretch;\nuniform float amzp_alpha;\nuniform float amzp_hardness;\nuniform float amzp_crLow;\nuniform float amzp_mgLow;\nuniform float amzp_ybLow;\nuniform float amzp_crMid;\nuniform float amzp_mgMid;\nuniform float amzp_ybMid;\nuniform float amzp_crHigh;\nuniform float amzp_mgHigh;\nuniform float amzp_ybHigh;\nuniform float amzp_blendMode;\n    float4 newLayer( float4 a, float4 b) { return a * (1.0 - b.a) + b; }\n    float2x2 rot2m(float a){ float s = sin(a); float c = cos(a); return float2x2(c, -s, s, c); }\n    float2 l2s( float2 v ) { return (float4(v,0.0,1.0)*amzLayerToScreen()).xy; }\n         float hash12(float2 p)\n         {\n             float3 p3 = fract(float3(p.xyx) * 0.1031);\n             p3 += dot(p3, p3.yzx + 33.33);\n             return fract((p3.x + p3.y) * p3.z);\n         }\n    void amzRender()\n    {\n        float4 texColor = amzTexture(0,amzScreenNorm());\n        float4 texColorX = float4(0.0,0.0,0.0,1.0) * texColor.a;\n        float2 image_size = getTexSize((screen.zw/1.0));\n        float2 iResolution = float2(screen.zw.x, screen.zw.y);\n        float2 iMouse = float2(0.5, 0.5);\n        float iTime = (amzp_autop>0.5)? amzp_PROGRESS + (time*amzp_SPEED) : amzp_PROGRESS;\n        float2 satriyaid;\n        satriyaid = ((float2(amzScreenNorm().x,1.0-amzScreenNorm().y)*screen.zw)-amzLayerCenter())/layer;\n        satriyaid.y*=layer.y/layer.x;\n        satriyaid /= amzp_scale;\n        satriyaid *= rot2m((0.0+amzp_angle)*0.0174533);\n        satriyaid += float2((0.0+amzp_position.x), (0.0+amzp_position.y))*float2(-1.0, 1.0)/500.0;\n        float2 scaleVec;\n        scaleVec = float2(amzp_scale*amzp_stretch.x,amzp_scale*amzp_stretch.y);\n        satriyaid /= scaleVec;\n             float3x3 rgb2yuv = float3x3(\n                 0.299, 0.587, 0.114,\n                -0.14713, -0.28886, 0.436,\n                 0.615, -0.51499, -0.10001\n            );\n             float3x3 yuv2rgb = float3x3(\n                1.0, 0.0, 1.13983,\n                1.0, -0.39465, -0.58060,\n                1.0, 2.03211, 0.0\n            );\n     float4 fragColor;\n             float2 uv = satriyaid;\n             float3 col = float3(0.0);\n             { float amzLocal_layer = 1.0; for (int __amz_guard = 0; __amz_guard < 256; ++__amz_guard) { if (!(amzLocal_layer <= amzp_TOTAL_LAYERS)) break;\n                 float SIZE = (15.0 - amzLocal_layer) * 0.5;\n                 float2 luv = uv * SIZE;\n              float2 id = floor(luv);\n              luv = fract(luv) - 0.5;\n                 { float y = - 1.0; for (int __amz_guard = 0; __amz_guard < 256; ++__amz_guard) { if (!(y <= 1.0)) break;\n                  { float x = - 1.0; for (int __amz_guard = 0; __amz_guard < 256; ++__amz_guard) { if (!(x <= 1.0)) break;\n                         float2 rid = id - float2(x, y);\n                         float rFactor1 = hash12(rid + 542.0 * amzLocal_layer);\n                         float rFactor2 = hash12(rid + 159.0 * amzLocal_layer);\n                         float t = iTime*5.5/(10.0 + amzLocal_layer*5.0/rFactor1) + 100.0 * rFactor2;\n                         float2 ruv = luv + float2(x, y) +\n                             float2(\n                                 sin(iTime*0.1 + t + rFactor1),\n                                 sin(iTime*0.2 + t*0.9 + rFactor2)\n                             );\n                         float l = length(ruv);\n                         float ld = length(ruv - float2(0.075));\n                         float SF = 1.0/min(iResolution.x,iResolution.y)*SIZE*(amzLocal_layer*2.0);\n                         float d = smoothstep(SF,-SF,l-(0.125 + hash12(rid + 700.0)*0.25));\n                         d *= step(hash12(rid*75.4 + 100.0), 0.5 + (amzLocal_layer/amzp_TOTAL_LAYERS));\n                         float colFactor = hash12(rid + 500.0);\n                         float3 iCol = clamp( abs( fract(colFactor + float4(3,2,1,0)/3.0) * 6.0 - 3.0) -1.0 , 0.0, 1.0).rgb * d * (0.7 + smoothstep(0.1,.5,ld)*1.0);\n                         col += iCol*( 0.75 + (1.0 - amzLocal_layer/amzp_TOTAL_LAYERS)*0.2);\n                   x++; } }  y++; } }  amzLocal_layer++; } }\n             fragColor = float4(col, 0.0);\n         float4 factorx = newLayer(texColorX,fragColor);\n            float4 baseColor = factorx;\n            float3 yuv = baseColor.rgb*rgb2yuv;\n            float low = (1.0 - smoothstep(0.222, 0.444, yuv.x));\n            float midLow = smoothstep(0.222, 0.444, yuv.x)*step(yuv.x, 0.555);\n            float midHigh = (1.0-smoothstep(0.555, 0.777, yuv.x))*step(0.555, yuv.x) * step(yuv.x, 0.777);\n            float high = smoothstep(0.555, 0.777, yuv.x);\n            float3 filter = float3(amzp_crLow, amzp_mgLow, amzp_ybLow) * low + float3(amzp_crMid, amzp_mgMid, amzp_ybMid)*(midLow+midHigh)+float3(amzp_crHigh, amzp_mgHigh, amzp_ybHigh)*high;\n            filter = max(min(filter, 100.0), -100.0);\n            float3 conv = (filter+float3(100.0))/100.0;\n            float3 converted = baseColor.rgb*conv;\n            float3 convYuv = converted*rgb2yuv;\n            convYuv.x = yuv.x;\n            float4 factor = float4(convYuv*yuv2rgb, baseColor.a);\n        float4 resultfinal;\n          if( int(amzp_blendMode)==0 ) { resultfinal = (factor * amzp_hardness) * texColor.a; }\n          else if( int(amzp_blendMode)==1 ) { factor *= amzp_hardness;\n            float4 c = factor + float4(1.0)*(1.-factor.a);\n            resultfinal = float4((texColor.rgb/texColor.a)*c.rgb,1.0) * texColor.a; }\n          else if( int(amzp_blendMode)==2 ) { factor *= amzp_hardness;\n            resultfinal = float4( 1.-((1.-(texColor.rgb/texColor.a))*(1.-factor.rgb)),1.0) * texColor.a; }\n          else if( int(amzp_blendMode)==3 ) { factor *= amzp_hardness; resultfinal = (newLayer(texColor, factor) * amzp_hardness) * texColor.a; }\n     amzOutput = mix(texColor, resultfinal, amzp_alpha) * texColor.a;\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+  },
+  {
+   "target": "",
+   "downsample": 1,
+   "sksl": "uniform shader image;\nuniform float2 size;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=1;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nuniform shader amzt_buff1;\nfloat4 amzSample_buff1(float2 uv) { return float4(amzt_buff1.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);if(tex==1) return amzSample_buff1(uv);return float4(0.0); }\nuniform float amzp_autop;\nuniform float amzp_TOTAL_LAYERS;\nuniform float amzp_PROGRESS;\nuniform float amzp_SPEED;\nuniform float amzp_scale;\nuniform float amzp_angle;\nuniform float2 amzp_position;\nuniform float2 amzp_stretch;\nuniform float amzp_alpha;\nuniform float amzp_hardness;\nuniform float amzp_crLow;\nuniform float amzp_mgLow;\nuniform float amzp_ybLow;\nuniform float amzp_crMid;\nuniform float amzp_mgMid;\nuniform float amzp_ybMid;\nuniform float amzp_crHigh;\nuniform float amzp_mgHigh;\nuniform float amzp_ybHigh;\nuniform float amzp_blendMode;\n    float4 newLayer( float4 a, float4 b) { return a * (1.0 - b.a) + b; }\n    float2x2 rot2m(float a){ float s = sin(a); float c = cos(a); return float2x2(c, -s, s, c); }\n    float2 l2s( float2 v ) { return (float4(v,0.0,1.0)*amzLayerToScreen()).xy; }\n         float hash12(float2 p)\n         {\n             float3 p3 = fract(float3(p.xyx) * 0.1031);\n             p3 += dot(p3, p3.yzx + 33.33);\n             return fract((p3.x + p3.y) * p3.z);\n         }\n    void amzRender()\n    {\n        float4 texColor = amzTexture(0,amzScreenNorm());\n        float4 texColorX = float4(0.0,0.0,0.0,1.0) * texColor.a;\n        float2 image_size = getTexSize((screen.zw/1.0));\n        float2 iResolution = float2(screen.zw.x, screen.zw.y);\n        float2 iMouse = float2(0.5, 0.5);\n        float iTime = (amzp_autop>0.5)? amzp_PROGRESS + (time*amzp_SPEED) : amzp_PROGRESS;\n        float2 satriyaid;\n        satriyaid = ((float2(amzScreenNorm().x,1.0-amzScreenNorm().y)*screen.zw)-amzLayerCenter())/layer;\n        satriyaid.y*=layer.y/layer.x;\n        satriyaid /= amzp_scale;\n        satriyaid *= rot2m((0.0+amzp_angle)*0.0174533);\n        satriyaid += float2((0.0+amzp_position.x), (0.0+amzp_position.y))*float2(-1.0, 1.0)/500.0;\n        float2 scaleVec;\n        scaleVec = float2(amzp_scale*amzp_stretch.x,amzp_scale*amzp_stretch.y);\n        satriyaid /= scaleVec;\n             float3x3 rgb2yuv = float3x3(\n                 0.299, 0.587, 0.114,\n                -0.14713, -0.28886, 0.436,\n                 0.615, -0.51499, -0.10001\n            );\n             float3x3 yuv2rgb = float3x3(\n                1.0, 0.0, 1.13983,\n                1.0, -0.39465, -0.58060,\n                1.0, 2.03211, 0.0\n            );\n     float4 fragColor;\n             float2 uv = satriyaid;\n             float3 col = float3(0.0);\n             { float amzLocal_layer = 1.0; for (int __amz_guard = 0; __amz_guard < 256; ++__amz_guard) { if (!(amzLocal_layer <= amzp_TOTAL_LAYERS)) break;\n                 float SIZE = (15.0 - amzLocal_layer) * 0.5;\n                 float2 luv = uv * SIZE;\n              float2 id = floor(luv);\n              luv = fract(luv) - 0.5;\n                 { float y = - 1.0; for (int __amz_guard = 0; __amz_guard < 256; ++__amz_guard) { if (!(y <= 1.0)) break;\n                  { float x = - 1.0; for (int __amz_guard = 0; __amz_guard < 256; ++__amz_guard) { if (!(x <= 1.0)) break;\n                         float2 rid = id - float2(x, y);\n                         float rFactor1 = hash12(rid + 542.0 * amzLocal_layer);\n                         float rFactor2 = hash12(rid + 159.0 * amzLocal_layer);\n                         float t = iTime*5.5/(10.0 + amzLocal_layer*5.0/rFactor1) + 100.0 * rFactor2;\n                         float2 ruv = luv + float2(x, y) +\n                             float2(\n                                 sin(iTime*0.1 + t + rFactor1),\n                                 sin(iTime*0.2 + t*0.9 + rFactor2)\n                             );\n                         float l = length(ruv);\n                         float ld = length(ruv - float2(0.075));\n                         float SF = 1.0/min(iResolution.x,iResolution.y)*SIZE*(amzLocal_layer*2.0);\n                         float d = smoothstep(SF,-SF,l-(0.125 + hash12(rid + 700.0)*0.25));\n                         d *= step(hash12(rid*75.4 + 100.0), 0.5 + (amzLocal_layer/amzp_TOTAL_LAYERS));\n                         float colFactor = hash12(rid + 500.0);\n                         float3 iCol = clamp( abs( fract(colFactor + float4(3,2,1,0)/3.0) * 6.0 - 3.0) -1.0 , 0.0, 1.0).rgb * d * (0.7 + smoothstep(0.1,.5,ld)*1.0);\n                         col += iCol*( 0.75 + (1.0 - amzLocal_layer/amzp_TOTAL_LAYERS)*0.2);\n                   x++; } }  y++; } }  amzLocal_layer++; } }\n             fragColor = float4(col, 0.0);\n         float4 factorx = newLayer(texColorX,fragColor);\n            float4 baseColor = factorx;\n            float3 yuv = baseColor.rgb*rgb2yuv;\n            float low = (1.0 - smoothstep(0.222, 0.444, yuv.x));\n            float midLow = smoothstep(0.222, 0.444, yuv.x)*step(yuv.x, 0.555);\n            float midHigh = (1.0-smoothstep(0.555, 0.777, yuv.x))*step(0.555, yuv.x) * step(yuv.x, 0.777);\n            float high = smoothstep(0.555, 0.777, yuv.x);\n            float3 filter = float3(amzp_crLow, amzp_mgLow, amzp_ybLow) * low + float3(amzp_crMid, amzp_mgMid, amzp_ybMid)*(midLow+midHigh)+float3(amzp_crHigh, amzp_mgHigh, amzp_ybHigh)*high;\n            filter = max(min(filter, 100.0), -100.0);\n            float3 conv = (filter+float3(100.0))/100.0;\n            float3 converted = baseColor.rgb*conv;\n            float3 convYuv = converted*rgb2yuv;\n            convYuv.x = yuv.x;\n            float4 factor = float4(convYuv*yuv2rgb, baseColor.a);\n        float4 resultfinal;\n          if( int(amzp_blendMode)==0 ) { resultfinal = (factor * amzp_hardness) * texColor.a; }\n          else if( int(amzp_blendMode)==1 ) { factor *= amzp_hardness;\n            float4 c = factor + float4(1.0)*(1.-factor.a);\n            resultfinal = float4((texColor.rgb/texColor.a)*c.rgb,1.0) * texColor.a; }\n          else if( int(amzp_blendMode)==2 ) { factor *= amzp_hardness;\n            resultfinal = float4( 1.-((1.-(texColor.rgb/texColor.a))*(1.-factor.rgb)),1.0) * texColor.a; }\n          else if( int(amzp_blendMode)==3 ) { factor *= amzp_hardness; resultfinal = (newLayer(texColor, factor) * amzp_hardness) * texColor.a; }\n     amzOutput = mix(texColor, resultfinal, amzp_alpha) * texColor.a;\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+  }
+ ]
+}

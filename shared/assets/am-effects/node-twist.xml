@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ============================================================================
+   TORÇÃO (NODE) — o Twist do Node Video, conta por conta (0.653.0)
+  ============================================================================
+
+  Pedido do snow (19/10/2026): "proximo efeito 100% igual o do node video". Depois do Pinch&Bulge, o próximo de
+  Distorcer com a conta inteira num passe só (sem classe própria no código do Node). O Node é um app em Unity, e tudo
+  aqui foi LIDO do APK 9.0.2 descompactado (nada do Node entra no repositório; `tools/nodetorcer/extrair.py` tira o
+  shader do APK na hora e `comparar.py` roda os dois na GPU do PC):
+
+  - a definição: `_Twist` (no menu, Efeitos → Distorcer → Torção), um `AssetEffect` com 3 parâmetros, na ordem dele:
+    Intensidade (Vector2 (0,5; 0,5), régua −1..1, sem prender, X e Y ligados no Node), Evolução (Float, partida 0,
+    régua 0..10, sem prender) e Manter bordas (Bool, ligado). Os rótulos em português são os do próprio Node (o
+    TextAsset `param`; o nome do efeito, `_twist`, está no TextAsset `ui`);
+  - como cada um chega ao shader (o `SetShader` de cada tipo, lido no il2cpp): o Vector2 inteiro, o Float por
+    `SetGlobalFloat`, o Bool como o 0/1 do `PBool` (`SetGlobalInt`);
+  - o shader: `NodeVideo/Effect/Distort/twist`, UM passe, o GLSL ES 3.00 que o Unity gerou, com `Blend SrcAlpha Zero`
+    (a convenção do Node, a mesma do Mangá (Node)). O `m_Script` da definição é o `AESinglePass`: sem classe própria.
+
+  A CONTA DO NODE (o passe 1, na mesma ordem, com as mesmas constantes do float32). A camada chega como o RT dela
+  (pré-multiplicada, em luz linear):
+  - o ponto anda em X pelo seno do Y (sen(Y × 6,28 + Evolução) × Intensidade X × 0,1) e em Y pelo seno do X — uma volta
+    inteira de onda na tela, que a Evolução faz correr;
+  - Manter bordas: o ponto que sai da tela volta espelhado (abaixo de 0, o −X; acima de 1, 1 − a parte fracionária);
+    desligado, a leitura fora da tela pega a borda (o RT do Node prende);
+  - a leitura pelo filtro linear da GPU (em luz linear), e o `Blend SrcAlpha Zero` guarda a cor vezes o alfa e o alfa
+    vezes ele mesmo.
+  A máscara interna do Node (`_use_inner_mask`, a máscara de efeito dele) não é parâmetro do efeito e fica de fora.
+
+  EM LUZ LINEAR, como os outros efeitos do Node (o buffer sRGB do motor, `format="srgb"`, da 0.626), e com os RTs do
+  meio SEMPRE de pé, como no `node-twirl.xml`:
+  - passe 0: a camada como o RT dela no Node (a cor em luz linear vezes o alfa; a GPU guarda em sRGB), DE PÉ;
+  - passe 1: o programa do Node, copiado conta por conta (os nomes de variável são os do Unity), com o UV dele e
+    lendo o RT pela GPU, escrevendo num RT sRGB, com a mistura do passe feita na conta;
+  - passe 2: os bytes desse RT de volta ao alfa reto do Nova (a cor linear ÷ o alfa, em sRGB): no opaco, os próprios
+    bytes do Node.
+  Num buffer de camada só os passes 0 e 2 espelham a linha, pelo `texelFetch` (exato); a conta do meio é a da tela.
+
+  NA TELA (`stage="screen"`): o RT de cada camada do Node tem o tamanho da composição e o efeito entra depois do
+  Transform. Prévia reduzida (`screen-scale="safe"`): a onda e o deslocamento são em fração da tela.
+
+  O que não fica igual: a Intensidade do Node tem X e Y ligados por padrão (o `Sync` do AEParam); aqui são dois números
+  (`vetor="true"`), os mesmos nas duas orientações, e o Y cresce para cima como no Node (a conta é a dele). E o de
+  todos os efeitos do Node: ele compõe em luz linear e o Nova em gama (a borda de alfa parcial se mistura diferente com
+  o fundo), e a mídia do Node entra no RT com `Blend SrcAlpha Zero`.
+-->
+<effect
+    id="nova.effect.node-twist"
+    name="Torção (Node)"
+    name-en="Twist (Node Video)"
+    desc="Ondula a camada em X e em Y por uma onda de seno que a Evolução faz correr (o Twist do Node Video)."
+    desc-en="Waves the layer in X and Y with a sine wave that Evolution moves along (Node Video's Twist)."
+    category="distort"
+    tags="torção,torcer,onda,ondular,seno,distorcer,twist,wave,node video,nodevideo"
+    stage="screen"
+    screen-scale="safe">
+
+    <params>
+        <texture id="inputImg" src="content" precision="highp" />
+
+        <!-- O Vector2 do Node, o quanto o ponto anda em X e em Y (× 0,1 da tela): dois números crus, que vão ao uniform
+             como estão. Sem prender: a régua −1..1 dele é só a régua. -->
+        <point id="strength" label="Intensidade" spinner="true" vetor="true" defaultX="0.5" defaultY="0.5"
+            min="-1000.0" max="1000.0" step="0.01" />
+        <!-- Float do Node sem prender (régua 0..10): a fase da onda, em radianos. -->
+        <spinner id="evolution" label="Evolução" default="0.0" min="-1000.0" max="1000.0" step="0.01" />
+        <!-- O Bool do Node, ligado: o ponto que sai da tela volta espelhado. -->
+        <switch id="keepEdge" label="Manter bordas" default="true" />
+
+        <!-- Os RTs do Node (sRGB de 8 bits, pré-multiplicados em luz linear): a camada e a saída. -->
+        <texture id="camadaRt" src="buffer" format="srgb" precision="highp" />
+        <texture id="saidaRt" src="buffer" format="srgb" precision="highp" />
+    </params>
+
+    <passes>
+        <pass target="camadaRt" />
+        <pass target="saidaRt" />
+        <pass />
+    </passes>
+
+    <shader><![CDATA[
+// k/255 pelo mais perto, montado nos bits do float: o valor exato que a textura de 8 bits devolve (o
+// `floor(..)/255.0` vai pelo recíproco e erra o último bit — ver `am-color-balance.xml`).
+float oitoBits(float k) {
+    uint n = uint(k);
+    if (n == 0u) return 0.0;
+    if (n == 255u) return 1.0;
+    int j = 0;                                                    // o bit mais alto de n
+    for (int i = 1; i < 8; i++) if (n >= (1u << uint(i))) j = i;
+    int e = 31 - j;
+    uint q = ((n << uint(e)) + 127u) / 255u;                      // entre 2^23 e 2^24
+    return uintBitsToFloat((uint(150 - e) << 23) + (q - 0x800000u));
+}
+
+vec3 oitoBits3(vec3 k) {
+    return vec3(oitoBits(k.r), oitoBits(k.g), oitoBits(k.b));
+}
+
+vec3 linear(vec3 c) {
+    return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
+}
+
+vec3 srgb(vec3 l) {
+    l = clamp(l, 0.0, 1.0);
+    return mix(l * 12.92, 1.055 * pow(l, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), l));
+}
+
+// Os bytes que um RT sRGB de 8 bits guarda para esta cor linear.
+vec3 bytesSrgb(vec3 l) {
+    return floor(srgb(l) * 255.0 + 0.5);
+}
+
+// O texel exato de uma imagem do tamanho da tela no pixel de pé (a linha 0 é a base, como nos RTs do Node): no
+// buffer de camada (`acEntradaDePe` = 0, a linha 0 é o topo) a linha é espelhada. Lê a entrada para o RT de pé e o RT
+// de pé para a saída — os dois espelhos se desfazem, e a conta do meio é a da tela.
+vec4 texelDePe(highp sampler2D img) {
+    ivec2 T = textureSize(img, 0);
+    ivec2 p = ivec2(min(floor(acScreenNorm * vec2(T)), vec2(T) - 1.0));
+    if (acEntradaDePe != 1) p.y = T.y - 1 - p.y;
+    return texelFetch(img, p, 0);
+}
+
+// O programa do Node, conta por conta (o `_SourceTex` é o `camadaRt`, os parâmetros com os nomes do Nova).
+// [vs_TEXCOORD0]: o UV do Node (cresce para cima). Sem a máscara interna: o ramo `_use_inner_mask` == 0.
+vec4 twist(vec2 vs_TEXCOORD0) {
+    vec2 _strength = strength;
+    float _evolution = evolution;
+    // O 0/1 do `PBool` (`SetGlobalInt`).
+    int _keep_edge = keepEdge ? 1 : 0;
+    vec4 u_xlat0;
+    vec4 u_xlat1;
+    bvec2 u_xlatb1;
+    vec2 u_xlat2;
+    bool u_xlatb12;
+    vec2 u_xlat13;
+    bvec2 u_xlatb13;
+    u_xlat0.xy = vs_TEXCOORD0.yx * vec2(6.28000021, 6.28000021) + vec2(vec2(_evolution, _evolution));
+    u_xlat0.xy = sin(u_xlat0.xy);
+    u_xlat0.xy = u_xlat0.xy * _strength.xy;
+    u_xlat0.xy = u_xlat0.xy * vec2(0.100000001, 0.100000001) + vs_TEXCOORD0.xy;
+    u_xlatb12 = _keep_edge==1;
+    u_xlatb1.xy = lessThan(u_xlat0.xyxx, vec4(0.0, 0.0, 0.0, 0.0)).xy;
+    u_xlatb13.xy = lessThan(vec4(1.0, 1.0, 1.0, 1.0), u_xlat0.xyxy).xy;
+    u_xlat2.xy = fract(u_xlat0.xy);
+    u_xlat2.xy = (-u_xlat2.xy) + vec2(1.0, 1.0);
+    u_xlat13.x = (u_xlatb13.x) ? u_xlat2.x : u_xlat0.x;
+    u_xlat13.y = (u_xlatb13.y) ? u_xlat2.y : u_xlat0.y;
+    u_xlat1.x = (u_xlatb1.x) ? (-u_xlat0.x) : u_xlat13.x;
+    u_xlat1.y = (u_xlatb1.y) ? (-u_xlat0.y) : u_xlat13.y;
+    u_xlat0.xy = (bool(u_xlatb12)) ? u_xlat1.xy : u_xlat0.xy;
+    u_xlat0 = texture(camadaRt, u_xlat0.xy);
+    return u_xlat0;
+}
+
+void main() {
+    if (acPass == 0) {
+        // A camada como o RT dela no Node: a cor em luz linear vezes o alfa, de pé; a GPU guarda em sRGB.
+        vec4 c = texelDePe(inputImg);
+        fragColor = vec4(linear(c.rgb) * c.a, c.a);
+        return;
+    }
+    if (acPass == 1) {
+        // O RT da camada está de pé: o UV do Node é o da tela, nos dois casos.
+        vec4 o = twist(acScreenNorm);
+        // `Blend SrcAlpha Zero` no RT sRGB (o alvo de 8 bits prende a 0..1 antes da mistura): a cor vezes o alfa (em
+        // linear) e o alfa vezes ele mesmo.
+        o = clamp(o, 0.0, 1.0);
+        fragColor = vec4(o.rgb * o.a, o.a * o.a);
+        return;
+    }
+
+    // Os bytes do RT de saída do Node (a GPU decodificou ao ler; codificar de novo devolve o byte guardado), de volta
+    // à orientação da entrada.
+    vec4 o = texelDePe(saidaRt);
+    vec3 kc = bytesSrgb(o.rgb);
+    float ka = floor(o.a * 255.0 + 0.5);
+    if (ka <= 0.0) {
+        fragColor = vec4(0.0);
+        return;
+    }
+    if (ka >= 255.0) {
+        fragColor = vec4(oitoBits3(kc), 1.0);
+        return;
+    }
+    // O Nova guarda reto: a cor linear guardada dividida pelo alfa, de volta ao sRGB (acima de 1 fica em 1).
+    float a = oitoBits(ka);
+    fragColor = vec4(srgb(min(linear(oitoBits3(kc)) / a, vec3(1.0))), a);
+}
+    ]]></shader>
+</effect>
+

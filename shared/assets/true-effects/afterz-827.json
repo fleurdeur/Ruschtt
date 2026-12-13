@@ -1,0 +1,74 @@
+{
+ "id": "afterz-827",
+ "name": "Emboss",
+ "category": "stylize",
+ "description": "Turns the layer into a raised relief lit from one direction, like After Effects Emboss and Color Emboss: flat areas become gray, edges facing the light get bright and the others dark (in color with Color mode). Direction, relief height, contrast and blend with the original.",
+ "params": [
+  {
+   "id": "embMode",
+   "label": "Style",
+   "type": "choice",
+   "default": 1,
+   "shaderId": "amzp_embMode",
+   "options": [
+    "Gray",
+    "Color"
+   ],
+   "optionValues": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "dirAng",
+   "label": "Direction",
+   "type": "angle",
+   "default": 45,
+   "shaderId": "amzp_dirAng",
+   "min": -3600,
+   "max": 3600,
+   "step": 0.5
+  },
+  {
+   "id": "relief",
+   "label": "Relief (px)",
+   "type": "float",
+   "default": 3,
+   "shaderId": "amzp_relief",
+   "min": 0,
+   "max": 100,
+   "step": 0.1
+  },
+  {
+   "id": "contrast",
+   "label": "Contrast",
+   "type": "float",
+   "default": 2,
+   "shaderId": "amzp_contrast",
+   "min": 0,
+   "max": 20,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "blend",
+   "label": "Blend With Original",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_blend",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "overdrawOn",
+   "label": "Overdraw",
+   "type": "switch",
+   "default": false,
+   "shaderId": "amzp_overdrawOn"
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 size;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float amzp_embMode;\nuniform float amzp_dirAng;\nuniform float amzp_relief;\nuniform float amzp_contrast;\nuniform float amzp_blend;\nuniform float amzp_overdrawOn;\n    float2 l2s(float2 v) { return (float4(v, 0.0, 1.0) * amzLayerToScreen()).xy; }\n    float4 layerAt(float2 uv) { return (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) ? amzTexture(0, l2s(uv)) : float4(0.0); }\n    float4 layerEdge(float2 uv) { return (amzp_overdrawOn>0.5) ? layerAt(uv) : amzTexture(0, l2s(clamp(uv, 0.0, 1.0))); }\n    float lum(float3 c) { return dot(c, float3(0.299, 0.587, 0.114)); }\n    void nmMain() {\n        float2 W = layer;\n        float pxs = screen.zw.x / max(screen.zw.x, 1.0);\n        float2 uv = amzLayerNorm();\n        float a = radians(amzp_dirAng);\n        float2 dl = float2(cos(a), sin(a)) * max(amzp_relief, 0.0) * pxs / max(W, float2(1.0));\n        float4 o = layerAt(uv);\n        float4 p1 = layerEdge(uv + dl), m1 = layerEdge(uv - dl);\n        float4 p2 = layerEdge(uv + dl * 0.5), m2 = layerEdge(uv - dl * 0.5);\n        float3 dc = 0.6 * (p1.rgb - m1.rgb) + 0.4 * (p2.rgb - m2.rgb);\n        float k = max(amzp_contrast, 0.0);\n        float3 emb = int(amzp_embMode) == 0 ? float3(0.5 + k * lum(dc)) : clamp(float3(0.5) + k * dc, 0.0, 1.0);\n        emb = clamp(emb, 0.0, 1.0);\n        float a0 = o.a;\n        float aE = (amzp_overdrawOn>0.5) ? max(a0, max(layerAt(uv + dl).a, layerAt(uv - dl).a)) : a0;\n        float3 org = a0 > 0.0001 ? o.rgb / a0 : emb;\n        float3 res = mix(emb, org, clamp(amzp_blend, 0.0, 1.0));\n        amzOutput = (amzp_overdrawOn>0.5) ? float4(res * aE, aE) : float4(res, 1.0);\n    }\n    void amzRender() {\n        nmMain();\n        if (!(amzp_overdrawOn>0.5)) amzOutput *= amzTexture(0, amzScreenNorm()).a;\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n",
+ "stages": []
+}

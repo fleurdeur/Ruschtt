@@ -1,0 +1,142 @@
+{
+ "id": "true-advanced-corner-pin",
+ "name": "Advanced Corner Pin",
+ "category": "distort",
+ "description": "Pins the four corners of the layer anywhere with true perspective, or unpins a slanted surface back into a flat rectangle. Edit the corners by dragging them in the Warp Editor under Add Effect.",
+ "params": [
+  {
+   "id": "pinMode",
+   "label": "Mode",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "Pin",
+    "Unpin"
+   ],
+   "optionValues": [
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "id": "cpTL",
+   "label": "Top Left",
+   "type": "point",
+   "default": [
+    0.0,
+    0.0
+   ],
+   "min": -5.0,
+   "max": 6.0,
+   "step": 0.001,
+   "componentMin": [
+    -5.0,
+    -5.0
+   ],
+   "componentMax": [
+    6.0,
+    6.0
+   ]
+  },
+  {
+   "id": "cpTR",
+   "label": "Top Right",
+   "type": "point",
+   "default": [
+    1.0,
+    0.0
+   ],
+   "min": -5.0,
+   "max": 6.0,
+   "step": 0.001,
+   "componentMin": [
+    -5.0,
+    -5.0
+   ],
+   "componentMax": [
+    6.0,
+    6.0
+   ]
+  },
+  {
+   "id": "cpBR",
+   "label": "Bottom Right",
+   "type": "point",
+   "default": [
+    1.0,
+    1.0
+   ],
+   "min": -5.0,
+   "max": 6.0,
+   "step": 0.001,
+   "componentMin": [
+    -5.0,
+    -5.0
+   ],
+   "componentMax": [
+    6.0,
+    6.0
+   ]
+  },
+  {
+   "id": "cpBL",
+   "label": "Bottom Left",
+   "type": "point",
+   "default": [
+    0.0,
+    1.0
+   ],
+   "min": -5.0,
+   "max": 6.0,
+   "step": 0.001,
+   "componentMin": [
+    -5.0,
+    -5.0
+   ],
+   "componentMax": [
+    6.0,
+    6.0
+   ]
+  },
+  {
+   "id": "edgeMode",
+   "label": "Edges",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "Clear",
+    "Clamp",
+    "Repeat",
+    "Mirror"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0,
+    3.0
+   ]
+  },
+  {
+   "id": "feather",
+   "label": "Edge Feather",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.1
+  },
+  {
+   "id": "showGrid",
+   "label": "Show Grid",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "overdrawOn",
+   "label": "Overdraw",
+   "type": "switch",
+   "default": false
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 amSize;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float pinMode;\nuniform float2 cpTL;\nuniform float2 cpTR;\nuniform float2 cpBR;\nuniform float2 cpBL;\nuniform float edgeMode;\nuniform float feather;\nuniform float showGrid;\nuniform float overdrawOn;\n    float2 l2s(float2 v) { return (float4(v, 0.0, 1.0) * amzLayerToScreen()).xy; }\n    float pxs() { return screen.zw.x / max(screen.zw.x, 1.0); }\n    float4 srcAt(float2 d) { return amzTexture(0, l2s(float2(d.x, 1.0 - d.y))); }\n    float3x3 sq2q(float2 a, float2 b, float2 c, float2 d) {\n        float sx = a.x - b.x + c.x - d.x, sy = a.y - b.y + c.y - d.y;\n        float dx1 = b.x - c.x, dx2 = d.x - c.x, dy1 = b.y - c.y, dy2 = d.y - c.y;\n        float den = dx1 * dy2 - dx2 * dy1;\n        if (abs(den) < 1e-9) den = 1e-9;\n        float g = (sx * dy2 - dx2 * sy) / den;\n        float h = (dx1 * sy - sx * dy1) / den;\n        return float3x3(b.x - a.x + g * b.x, b.y - a.y + g * b.y, g,\n                    d.x - a.x + h * d.x, d.y - a.y + h * d.y, h,\n                    a.x, a.y, 1.0);\n    }\n    float3x3 inv3(float3x3 m) {\n        float a00 = m[0][0], a01 = m[0][1], a02 = m[0][2];\n        float a10 = m[1][0], a11 = m[1][1], a12 = m[1][2];\n        float a20 = m[2][0], a21 = m[2][1], a22 = m[2][2];\n        float b01 = a22 * a11 - a12 * a21;\n        float b11 = -a22 * a10 + a12 * a20;\n        float b21 = a21 * a10 - a11 * a20;\n        float det = a00 * b01 + a01 * b11 + a02 * b21;\n        if (abs(det) < 1e-12) det = 1e-12;\n        return float3x3(b01, (-a22 * a01 + a02 * a21), (a12 * a01 - a02 * a11),\n                    b11, (a22 * a00 - a02 * a20), (-a12 * a00 + a02 * a10),\n                    b21, (-a21 * a00 + a01 * a20), (a11 * a00 - a01 * a10)) / det;\n    }\n    float3 mapP(float2 p, float3x3 M, float3x3 Mi) {\n        float3 q = (int(pinMode) == 1 ? M : Mi) * float3(p, 1.0);\n        return float3(q.xy / (abs(q.z) < 1e-9 ? 1e-9 : q.z), q.z);\n    }\n    float2 tile(float2 s) {\n        if (int(edgeMode) == 1) return clamp(s, 0.0, 1.0);\n        if (int(edgeMode) == 2) return fract(s);\n        if (int(edgeMode) == 3) { float2 m = mod(s, 2.0); return mix(m, 2.0 - m, step(1.0, m)); }\n        return s;\n    }\n    void nmMain() {\n        float2 p = float2(amzLayerNorm().x, 1.0 - amzLayerNorm().y);\n        float3x3 M = sq2q(cpTL, cpTR, cpBR, cpBL);\n        float3x3 Mi = inv3(M);\n        float3 s = mapP(p, M, Mi);\n        if (s.z <= 0.0) { amzOutput = float4(0.0); return; }\n        float2 uv = tile(s.xy);\n        float4 c = srcAt(clamp(uv, 0.0, 1.0));\n        float2 px = 1.0 / max(layer, float2(1.0));\n        float2 sx = mapP(p + float2(px.x, 0.0), M, Mi).xy - s.xy;\n        float2 sy = mapP(p + float2(0.0, px.y), M, Mi).xy - s.xy;\n        float2 fw = max(abs(sx) + abs(sy), float2(1e-6));\n        if (int(edgeMode) == 0) {\n            float2 e = min(s.xy, 1.0 - s.xy) / fw;\n            float ed = min(e.x, e.y);\n            float f = max(feather * pxs(), 0.75);\n            c *= clamp((ed + 0.5) / f, 0.0, 1.0);\n        }\n        if ((showGrid>0.5)) {\n            float2 g = abs(fract(s.xy * 4.0 + 0.5) - 0.5) / (fw * 4.0);\n            float l = 1.0 - clamp(min(g.x, g.y) - 0.5, 0.0, 1.0);\n            bool inside = s.x > -0.001 && s.x < 1.001 && s.y > -0.001 && s.y < 1.001;\n            if (inside) c = mix(c, float4(0.0, 1.0, 0.66, 1.0), l * 0.85);\n        }\n        amzOutput = c;\n    }\n    void amzRender() {\n        nmMain();\n        if (!(overdrawOn>0.5)) amzOutput *= amzTexture(0, amzScreenNorm()).a;\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+}

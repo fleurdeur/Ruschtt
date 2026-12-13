@@ -1,0 +1,74 @@
+{
+ "id": "edgedetect",
+ "name": "Find Edges",
+ "aliases": [
+  "Edge Detect"
+ ],
+ "category": "drawing",
+ "description": "Bright lines where the picture changes, dark elsewhere. Ink draws dark lines on white; Color keeps the picture's own colors on the edges.",
+ "params": [
+  {
+   "id": "strength",
+   "label": "Strength",
+   "type": "float",
+   "default": 2,
+   "min": 0,
+   "max": 20,
+   "step": 0.01
+  },
+  {
+   "id": "style",
+   "label": "Style",
+   "type": "choice",
+   "default": 0,
+   "options": [
+    "Classic",
+    "Ink",
+    "Color"
+   ]
+  },
+  {
+   "id": "spacing",
+   "label": "Smoothing",
+   "type": "float",
+   "default": 1,
+   "min": 0,
+   "max": 20,
+   "step": 0.01,
+   "when": {
+    "style": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "threshold",
+   "label": "Threshold",
+   "type": "float",
+   "default": 0,
+   "min": 0,
+   "max": 1,
+   "step": 0.001,
+   "when": {
+    "style": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "invert",
+   "label": "Invert",
+   "type": "switch",
+   "default": false,
+   "when": {
+    "style": [
+     1,
+     2
+    ]
+   }
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 size;\nuniform float time;\nuniform float strength;\nuniform float style;\nuniform float spacing;\nuniform float threshold;\nuniform float invert;\nuniform float4 screen;\nhalf luma(half3 c) { return dot(c, half3(0.2126, 0.7152, 0.0722)); }\nhalf l(float2 p) { return luma(image.eval(style > 0.5 && style < 1.5 ? clamp(p, screen.xy + 0.5, screen.xy + screen.zw - 0.5) : p).rgb); }\nhalf4 main(float2 coord) {\n    float s = style > 0.5 ? max(spacing, 0.0) : 1.0;\n    half gx = l(coord + float2(s, -s)) + 2 * l(coord + float2(s, 0)) + l(coord + float2(s, s))\n            - l(coord + float2(-s, -s)) - 2 * l(coord + float2(-s, 0)) - l(coord + float2(-s, s));\n    half gy = l(coord + float2(-s, s)) + 2 * l(coord + float2(0, s)) + l(coord + float2(s, s))\n            - l(coord + float2(-s, -s)) - 2 * l(coord + float2(0, -s)) - l(coord + float2(s, -s));\n    half4 c = image.eval(coord);\n    half a = c.a;\n    if (style < 0.5) return half4(half3(saturate(length(half2(gx, gy)) * half(strength))) * a, a);\n    if (style > 1.5) {\n        float w = clamp(float(length(half2(gx, gy))) * strength * 1.75 / (0.5 + clamp(threshold, 0.0, 0.5)), 0.0, 1.0);\n        return invert > 0.5 ? half4(half3(half(1.0 - w)) * a, a) : half4(c.rgb * half(w), a);\n    }\n    float e = clamp(float(length(half2(gx, gy))) * strength - threshold, 0.0, 1.0);\n    return invert > 0.5 ? half4(c.rgb * half(e), a) : half4(half3(1.0 - e) * a, a);\n}\n"
+}

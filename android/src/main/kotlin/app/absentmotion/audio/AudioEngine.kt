@@ -1,0 +1,332 @@
+package app.absentmotion.audio
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioFormat
+import android.media.AudioManager
+import android.media.AudioTimestamp
+import android.media.AudioTrack
+import android.os.Handler
+import android.os.Looper
+import android.os.Process
+import android.util.Log
+import app.absentmotion.export.ExportAudio
+import app.absentmotion.model.Scene
+import kotlin.math.max
+
+class AudioEngine(context: Context) {
+    private val context = context.applicationContext
+    private val main = Handler(Looper.getMainLooper())
+    @Volatile private var clips: List<AudioClip> = emptyList()
+    private val streams = HashMap<Long, LayerStream>()
+    private val sounds = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+    @Volatile private var session: Session? = null
+    @Volatile private var closed = false
+    @Volatile private var releasing = false
+    private val releaseIdle = Runnable { if (session?.stopRequested != false) closeStreams() }
+
+    @Volatile var quality = Resampler.ULTRA
+
+    @Volatile var log = false
+
+    @Volatile var muted = false
+
+    val mix = LiveMix()
+
+    val level: Float get() = mix.master
+
+    @Volatile private var shownFrame = -1
+    @Volatile private var shownMs = 0
+
+    @Volatile var interrupted = false
+        private set
+    private val manager = this.context.getSystemService(AudioManager::class.java)
+    private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(ATTRIBUTES)
+        .setOnAudioFocusChangeListener({ change ->
+            if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) interrupt()
+        }, main).build()
+    private val noisy = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) { if (intent.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) interrupt() }
+    }
+    private var listening = false
+
+    private fun interrupt() {
+        interrupted = true
+        session?.halt()
+        mix.master(0f, 0f)
+    }
+
+    private fun listen(on: Boolean) {
+        if (on == listening) return
+        listening = on
+        runCatching {
+            if (on) context.registerReceiver(noisy, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), Context.RECEIVER_NOT_EXPORTED)
+            else { context.unregisterReceiver(noisy); manager?.abandonAudioFocusRequest(focus) }
+        }
+    }
+
+    @Volatile private var lastScene: Scene? = null
+    private val blipsReady: () -> Unit = { main.post { lastScene?.let(::setScene) } }
+
+    init {
+        TextBlips.dir = java.io.File(this.context.cacheDir, "text-blips")
+        TextBlips.context = this.context
+        TextBlips.listeners += blipsReady
+        ExportAudio.mixFor = { scene, rate -> OfflineMix.of(this.context, scene, Resampler.ULTRA, rate) }
+    }
+
+    fun setScene(scene: Scene) {
+        if (closed) return
+        lastScene = scene
+        val next = AudioClip.of(scene, wait = false)
+        clips = next
+        for (clip in next) if (sounds.putIfAbsent(clip.uri, true) == null) probe.execute { sounds[clip.uri] = OfflineMix.hasSoundTrack(context, clip.uri) }
+    }
+
+    fun play(startMs: Double, speed: Double = 1.0): Boolean {
+        val previous = session
+        previous?.halt()
+        if (closed || !clips.audibleAfter(startMs, sounds::get)) { session = null; return false }
+        if (manager?.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_FAILED) { session = null; return false }
+        interrupted = false
+        listen(true)
+        main.removeCallbacks(releaseIdle)
+        releasing = false
+        synchronized(streams) { streams.dropFailed() }
+        session = Session(startMs, speed, previous).also { it.start() }
+        return true
+    }
+
+    fun stop() {
+        session?.halt()
+        listen(false)
+        mix.master(0f, 0f)
+        main.removeCallbacks(releaseIdle)
+        main.postDelayed(releaseIdle, IDLE_MS)
+    }
+
+    fun frameShown(frame: Int, ms: Int) { shownFrame = frame; shownMs = ms }
+
+    fun positionMs(): Double? = session?.let { s -> s.clock.positionMs()?.let(s.pace::projectMs) }
+
+    fun changeSpeed(speed: Double) { session?.pace?.wanted = speed }
+
+    fun release() {
+        releasing = true
+        session?.halt()
+        listen(false)
+        mix.master(0f, 0f)
+        mix.restart()
+        main.removeCallbacks(releaseIdle)
+        closeStreams()
+    }
+
+    fun close() {
+        closed = true
+        TextBlips.listeners -= blipsReady
+        lastScene = null
+        clips = emptyList()
+        release()
+    }
+
+    private fun closeStreams() = synchronized(streams) {
+        streams.values.forEach { it.close() }
+        streams.clear()
+    }
+
+    private inner class Session(val startMs: Double, speed: Double, @Volatile private var previous: Session?) : Thread("am-audio-mixer") {
+        @Volatile var stopRequested = false
+        val pace = PlaySpeed(startMs, speed)
+        val rate = AudioTrack.getNativeOutputSampleRate(AudioManager.STREAM_MUSIC).takeIf { it > 0 } ?: 48_000
+        val clock = AudioClock(startMs, rate).apply { submittedFrames = 0 }
+        private val rack = FxRack(rate)
+        private val limiter = FullScale
+        private val outputLock = Any()
+        private var output: AudioTrack? = null
+
+        fun halt() {
+            synchronized(outputLock) {
+                if (stopRequested) return
+                clock.stop(System.nanoTime())
+                stopRequested = true
+                output?.let { track -> runCatching { track.pause(); track.flush() } }
+            }
+        }
+
+        override fun run() {
+            Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
+            previous?.join()
+            previous = null
+            var track: AudioTrack? = null
+            try {
+                if (stopRequested) return
+                val bytes = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_FLOAT)
+                val bufferFrames = max(bytes / 8, BLOCK * 6)
+                track = AudioTrack.Builder()
+                    .setAudioAttributes(ATTRIBUTES)
+                    .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_FLOAT).setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build())
+                    .setBufferSizeInBytes(bufferFrames * 8)
+                    .setTransferMode(AudioTrack.MODE_STREAM)
+                    .build()
+                synchronized(outputLock) {
+                    if (stopRequested) return
+                    output = track
+                }
+                preroll()
+                val out = FloatArray(BLOCK * 2)
+                var written = 0L
+                repeat(3) {
+                    if (stopRequested) return
+                    mixBlock(out, pace.block(written, rate, BLOCK))
+                    if (!writeAll(track, out)) return
+                    written += BLOCK
+                    clock.submittedFrames = written
+                }
+                clock.route = track.routedDevice?.id ?: 0
+                clock.latencyNs = AudioClock.learned[clock.route] ?: AudioClock.outputLatency(track, rate)
+                synchronized(outputLock) {
+                    if (stopRequested) return
+                    track.play()
+                    clock.wallStart = System.nanoTime()
+                }
+                var measured = false
+                val pending = ArrayDeque<Pair<Long, Double>>()
+                val stamp = AudioTimestamp()
+                while (!stopRequested) {
+                    keepStreams(pace.next)
+                    val t0 = pace.block(written, rate, BLOCK)
+                    mixBlock(out, t0)
+                    if (!writeAll(track, out)) break
+                    if (log) pending.addLast(written to t0)
+                    written += BLOCK
+                    clock.submittedFrames = written
+                    if (track.getTimestamp(stamp) && stamp.framePosition >= 0) {
+                        clock.stamp(stamp.framePosition, stamp.nanoTime)
+                        if (log && !measured && stamp.framePosition > 0) {
+                            measured = true
+                            Log.i("AMAudio", "output latency estimate=%.1fms measured=%.1fms".format(clock.latencyNs / 1e6, (AudioClock.learned[clock.route] ?: -1L) / 1e6))
+                        }
+                        while (pending.isNotEmpty() && pending.first().first <= stamp.framePosition) {
+                            val (frame, ms) = pending.removeFirst()
+                            val plays = stamp.nanoTime + (frame - stamp.framePosition) * 1_000_000_000L / rate
+                            Log.i("AMAudio", "block projectMs=%.3f playheadFrame=%d playheadMs=%d trackFrame=%d timestamp=%d@%d late=%.1fms".format(
+                                ms, shownFrame, shownMs, frame, stamp.framePosition, stamp.nanoTime, (System.nanoTime() - plays) / 1e6))
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                if (stopRequested) return
+                Log.w("AMAudio", "Audio stream failed", e)
+                clock.failed = true
+                if (clock.wallStart == 0L) clock.wallStart = System.nanoTime()
+                while (!stopRequested) Thread.sleep(20)
+            } finally {
+                synchronized(outputLock) {
+                    output = null
+                    runCatching { track?.release() }
+                }
+                rack.close()
+                mix.master(0f, 0f)
+                if (releasing) closeStreams()
+            }
+        }
+
+        private fun preroll() {
+            val deadline = System.nanoTime() + 1_500_000_000L
+            while (!stopRequested && System.nanoTime() < deadline) {
+                keepStreams(startMs)
+                val ready = clips.all { clip ->
+                    if (clip.endMs <= startMs || clip.startMs >= startMs + 300) return@all true
+                    stream(clip)?.let { clip.resolveDuration(it.durationUs) }
+                    val pos = clip.wrap(clip.mediaAt(max(startMs, clip.startMs.toDouble())))
+                    if (pos < clip.inMs || pos >= clip.outMs) return@all true
+                    stream(clip)?.prepare(pos) ?: true
+                }
+                if (ready) break
+                Thread.sleep(5)
+            }
+            synchronized(streams) { streams.values.forEach { it.restart() } }
+        }
+
+        private fun writeAll(track: AudioTrack, block: FloatArray): Boolean {
+            var offset = 0
+            while (offset < block.size && !stopRequested) {
+                val n = track.write(block, offset, block.size - offset, AudioTrack.WRITE_BLOCKING)
+                check(n >= 0) { "AudioTrack.write returned $n" }
+                offset += n
+            }
+            return !stopRequested
+        }
+
+        private fun mixBlock(out: FloatArray, t0: Double) {
+            mixStreams(clips, out, BLOCK, t0, rate, quality, rack, pace.speed, ::stream)
+            limiter.process(out, BLOCK)
+            mix.measure(out, BLOCK)
+            if (muted) out.fill(0f, 0, 2 * BLOCK)
+        }
+    }
+
+    private fun stream(clip: AudioClip): LayerStream? = synchronized(streams) { streams[clip.id]?.takeIf { it.uri == clip.uri } }
+
+    private fun keepStreams(t0: Double) = synchronized(streams) {
+        streams.keepFor(clips, t0, { sounds[it] == false }) { PcmDecoder(context, it.uri) }
+    }
+
+    private companion object {
+        const val BLOCK = 1024
+        const val IDLE_MS = 8000L
+        val probe: java.util.concurrent.ExecutorService = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "am-audio-probe").apply { isDaemon = true } }
+        val ATTRIBUTES: AudioAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
+    }
+}
+
+internal class AudioClock(private val startMs: Double, private val rate: Int) {
+    private class Stamp(val frames: Long, val nanos: Long)
+    @Volatile private var stamp: Stamp? = null
+    @Volatile private var stoppedAt = 0L
+    @Volatile private var reached = startMs
+    @Volatile var wallStart = 0L
+    @Volatile var failed = false
+    @Volatile var submittedFrames = Long.MAX_VALUE
+    @Volatile var latencyNs = -1L
+    @Volatile var route = 0
+    @Volatile private var measured = false
+
+    fun stamp(frames: Long, nanos: Long) {
+        if (!measured && frames > 0 && wallStart > 0 && !failed) { learned[route] = startLatency(frames, nanos, wallStart, rate); measured = true }
+        stamp = Stamp(frames, nanos)
+    }
+
+    fun stop(now: Long) { if (stoppedAt == 0L) stoppedAt = now }
+
+    fun positionMs(now: Long = System.nanoTime()): Double? {
+        val at = stoppedAt.takeIf { it != 0L } ?: now
+        val s = stamp
+        val began = wallStart
+        val lag = if (failed) 0L else latencyNs
+        val ms = when {
+            s != null -> startMs + (s.frames + (at - s.nanos) * rate / 1e9).coerceAtLeast(0.0) * 1000.0 / rate
+            began > 0 && (lag >= 0 || at - began > 1_500_000_000L) -> startMs + (at - began - lag.coerceAtLeast(0)).coerceAtLeast(0) / 1e6
+            else -> return null
+        }
+        val available = if (failed) ms else minOf(ms, startMs + submittedFrames * 1000.0 / rate)
+        return maxOf(available, reached).also { reached = it }
+    }
+
+    companion object {
+        const val MAX_LATENCY_NS = 1_000_000_000L
+        val learned = java.util.concurrent.ConcurrentHashMap<Int, Long>()
+
+        fun startLatency(frames: Long, nanos: Long, wallStart: Long, rate: Int): Long =
+            (nanos - frames * 1_000_000_000L / rate - wallStart).coerceIn(0L, MAX_LATENCY_NS)
+
+        fun outputLatency(track: AudioTrack, rate: Int): Long = runCatching {
+            val ms = AudioTrack::class.java.getMethod("getLatency").invoke(track) as Int
+            (ms * 1_000_000L - track.bufferSizeInFrames * 1_000_000_000L / rate).coerceIn(0L, MAX_LATENCY_NS)
+        }.getOrDefault(-1L)
+    }
+}

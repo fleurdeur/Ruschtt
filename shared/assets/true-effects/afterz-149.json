@@ -1,0 +1,84 @@
+{
+ "id": "afterz-149",
+ "name": "Tunnel",
+ "category": "3d",
+ "description": "Renders a round faux-3D tunnel using the layer as the interior surface texture.",
+ "params": [
+  {
+   "id": "phase",
+   "label": "Phase",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_phase",
+   "min": 0,
+   "max": 1000,
+   "step": 0.01
+  },
+  {
+   "id": "fogColor",
+   "label": "Fog Color",
+   "type": "color",
+   "default": "#FF000000",
+   "shaderId": "amzp_fogColor"
+  },
+  {
+   "id": "fog",
+   "label": "Fog",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_fog",
+   "min": 0,
+   "max": 2,
+   "step": 0.01
+  },
+  {
+   "id": "depth",
+   "label": "Depth",
+   "type": "float",
+   "default": 0.3,
+   "shaderId": "amzp_depth",
+   "min": 0.01,
+   "max": 10,
+   "step": 0.001
+  },
+  {
+   "id": "twirl",
+   "label": "Twirl",
+   "type": "angle",
+   "default": 0,
+   "shaderId": "amzp_twirl",
+   "min": -3600,
+   "max": 3600,
+   "step": 0.1
+  },
+  {
+   "id": "wrap",
+   "label": "Wrap",
+   "type": "float",
+   "default": 2,
+   "shaderId": "amzp_wrap",
+   "min": 1,
+   "max": 8,
+   "step": 0.01
+  },
+  {
+   "id": "crop",
+   "label": "Crop",
+   "type": "float",
+   "default": 0.995,
+   "shaderId": "amzp_crop",
+   "min": 0.01,
+   "max": 2,
+   "step": 0.001
+  },
+  {
+   "id": "mirror",
+   "label": "Mirror",
+   "type": "switch",
+   "default": true,
+   "shaderId": "amzp_mirror"
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 size;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float amzp_phase;\nlayout(color) uniform half4 amzp_fogColor;\nuniform float amzp_fog;\nuniform float amzp_depth;\nuniform float amzp_twirl;\nuniform float amzp_wrap;\nuniform float amzp_crop;\nuniform float amzp_mirror;\n        void amzRender() {\n            float2 st = amzLayerNorm();\n            st -= float2(0.5,0.5);\n            float tr = amzp_twirl * 0.0174533;\n            float angle = atan(st.x, st.y);\n            float radius = length(st);\n            angle += tr*radius;\n            float2 uv = float2( amzp_depth/radius + amzp_phase, angle/(3.1415927*2./amzp_wrap));\n            if( (amzp_mirror>0.5) ) {\n                uv = abs(mod(uv,2.0)-1.0);\n            } else {\n                uv = mod(uv,1.0);\n            }\n            uv -= 0.5;\n            uv *= amzp_crop;\n            uv += 0.5;\n            float4 texColor = amzTexture(0,(float4(uv,0.,1.)*amzLayerToScreen()).xy);\n            amzOutput = radius > 0.5 ? float4(0.) : mix(texColor,amzp_fogColor,clamp((1.-radius*2.)*amzp_fog,0.,1.));\n        }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n",
+ "stages": []
+}

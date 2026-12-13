@@ -1,0 +1,129 @@
+{
+ "id": "true-film-scratch",
+ "name": "Film Scratch",
+ "category": "stylize",
+ "description": "An old film look: 24 fps grain, dust and specks, vertical scratch lines that jump around, a curly hair that pops in, flicker and a vignette. Ported from Shadertoy.",
+ "params": [
+  {
+   "id": "autop",
+   "label": "Auto Progress",
+   "type": "switch",
+   "default": true
+  },
+  {
+   "id": "aSpeed",
+   "label": "Speed AutoProg",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "progress",
+   "label": "Progress",
+   "type": "float",
+   "default": 0.0,
+   "min": -10000.0,
+   "max": 10000.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "fps",
+   "label": "Frame Rate",
+   "type": "float",
+   "default": 24.0,
+   "min": 1.0,
+   "max": 120.0,
+   "step": 1.0
+  },
+  {
+   "id": "grainAmt",
+   "label": "Grain",
+   "type": "float",
+   "default": 0.08,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "dustAmt",
+   "label": "Dust",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 5.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "scrAmt",
+   "label": "Scratches",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 5.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "hairAmt",
+   "label": "Hair",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 5.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "flickAmt",
+   "label": "Flicker",
+   "type": "float",
+   "default": 0.07,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "vigAmt",
+   "label": "Vignette",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 3.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "artCol",
+   "label": "Dust Color",
+   "type": "color",
+   "default": "#FFF2E0E6"
+  },
+  {
+   "id": "noiseSc",
+   "label": "Noise Scale",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.1,
+   "max": 20.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "seed",
+   "label": "Random Seed",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 9999.0,
+   "step": 1.0
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 amSize;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float autop;\nuniform float aSpeed;\nuniform float progress;\nuniform float fps;\nuniform float grainAmt;\nuniform float dustAmt;\nuniform float scrAmt;\nuniform float hairAmt;\nuniform float flickAmt;\nuniform float vigAmt;\nlayout(color) uniform half4 artCol;\nuniform float noiseSc;\nuniform float seed;\n    float2 advRot(float2 q, float a) { float cs = cos(a), sn = sin(a); return float2(cs * q.x - sn * q.y, sn * q.x + cs * q.y); }\n    float2 l2s(float2 v) { return (float4(v, 0.0, 1.0) * amzLayerToScreen()).xy; }\n    float pxs() { return screen.zw.x / max(screen.zw.x, 1.0); }\n    float4 layerAt(float2 uv) { return (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) ? amzTexture(0, l2s(uv)) : float4(0.0); }\n    float4 layerClamp(float2 uv) { return amzTexture(0, l2s(clamp(uv, 0.0, 1.0))); }\n    float th1(float x) { x = clamp(x, -15.0, 15.0); float e = exp(2.0 * x); return (e - 1.0) / (e + 1.0); }\n    float3 th3(float3 x) { x = clamp(x, -15.0, 15.0); float3 e = exp(2.0 * x); return (e - 1.0) / (e + 1.0); }\n    float4 th4(float4 x) { x = clamp(x, -15.0, 15.0); float4 e = exp(2.0 * x); return (e - 1.0) / (e + 1.0); }\n    float2x2 rot2(float a) { float c = cos(a), s = sin(a); return float2x2(c, -s, s, c); }\n    float TT() { return (autop>0.5) ? progress + time * aSpeed : progress; }\n    float4 hq(float2 i) {\n        float4 p = fract(float4(i.xyxy) * float4(0.1031, 0.1030, 0.0973, 0.1099) + seed * 0.0137);\n        p += dot(p, p.wzxy + 33.33);\n        return fract((p.xxyz + p.yzzw) * p.zywx);\n    }\n    float4 ntex(float2 uv) {\n        float2 x = uv * 256.0 / max(noiseSc, 0.05);\n        float2 i = floor(x), f = fract(x);\n        float2 a = mod(i, 256.0), b = mod(i + 1.0, 256.0);\n        return mix(mix(hq(a), hq(float2(b.x, a.y)), f.x), mix(hq(float2(a.x, b.y)), hq(b), f.x), f.y);\n    }\n    void nmMain() {\n        float2 W = layer;\n        float4 orig = layerAt(amzLayerNorm());\n        float2 uv = amzLayerNorm();\n        float4 s = layerAt(uv);\n        float3 base = s.a > 0.0001 ? s.rgb / s.a : float3(0.0);\n        float T = TT();\n        float ts = floor(T * fps);\n        float sts = floor(T * 0.5);\n        float2 n1uv = uv + float2(fract(sin(ts * 0.12)), fract(cos(ts * 0.43)));\n        float2 n2uv = uv + float2(fract(cos(ts * 0.76)), fract(sin(ts * 0.21)));\n        float g1 = ntex(n1uv * 1.5).r;\n        float g2 = ntex(n2uv * 0.8).g;\n        base += (g1 * grainAmt - grainAmt * 0.5);\n        float dust = 0.0;\n        float dth = g1 * g2;\n        if (dth > 0.65) dust = smoothstep(0.65, 0.85, dth) * dustAmt;\n        float scr = 0.0;\n        if (fract(sin(sts * 14.23)) > 0.5) {\n            float x1 = 0.15 + (fract(sin(ts * 0.54)) - 0.5) * 0.005;\n            float d1 = abs(uv.x - x1);\n            float th = 0.001 + 0.001 * fract(sin(sts * 8.3));\n            if (d1 < th) scr += smoothstep(th, 0.0, d1) * (0.2 + 0.8 * ntex(float2(0.1, uv.y * 0.1 + ts)).b);\n        }\n        if (fract(cos(sts * 45.89)) > 0.7) {\n            float x2 = 0.4 + 0.45 * fract(sin(sts * 91.32)) + (fract(cos(ts * 0.22)) - 0.5) * 0.008;\n            float d2 = abs(uv.x - x2);\n            if (d2 < 0.0012) scr += smoothstep(0.0012, 0.0, d2) * (0.1 + 0.6 * ntex(float2(0.2, uv.y * 0.15 + ts)).r);\n        }\n        scr *= scrAmt;\n        float hair = 0.0;\n        if (fract(sin(ts * 5.31)) > 0.85) {\n            float2 hc = float2(0.4, 0.3) + float2(fract(sin(ts)), fract(cos(ts))) * 0.1;\n            float2 hd = uv - hc;\n            hd.x *= W.x / W.y;\n            float r = length(hd);\n            float an = atan(hd.y, hd.x);\n            float sp = abs(r - 0.12 - 0.04 * sin(an * 3.0 + g1 * 2.0));\n            if (sp < 0.0025) hair = smoothstep(0.0025, 0.0, sp) * 0.75 * hairAmt;\n        }\n        base *= 1.0 - flickAmt + flickAmt * fract(sin(ts * 12.54));\n        float vg = uv.x * uv.y * (1.0 - uv.x) * (1.0 - uv.y);\n        vg = clamp(pow(16.0 * vg, 0.3), 0.0, 1.0);\n        base *= mix(1.0, vg, clamp(vigAmt, 0.0, 1.0)) * (vigAmt > 1.0 ? pow(vg, vigAmt - 1.0) : 1.0);\n        float3 fc = base;\n        fc = mix(fc, artCol.rgb, clamp(dust, 0.0, 1.0));\n        fc = mix(fc, artCol.rgb * 0.85, clamp(scr, 0.0, 1.0));\n        fc = mix(fc, artCol.rgb * 0.6, clamp(hair, 0.0, 1.0));\n        float4 R = float4(clamp(fc, 0.0, 1.0) * s.a, s.a);\n        amzOutput = R;\n    }\n    void amzRender() {\n        nmMain();\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+}

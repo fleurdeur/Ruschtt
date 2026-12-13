@@ -1,0 +1,225 @@
+{
+ "id": "afterz-816",
+ "name": "Defocus Prism",
+ "category": "blur",
+ "description": "Out of focus lens blur with a prism: shaped bokeh (circle or 3 to 8 blades), bright bokeh rings, highlight boost and red / blue split at the edges of every bokeh, with lens grain for an organic look.",
+ "params": [
+  {
+   "id": "dpSize",
+   "label": "Blur Size (px)",
+   "type": "float",
+   "default": 16,
+   "shaderId": "amzp_dpSize",
+   "min": 0,
+   "max": 500,
+   "step": 0.5
+  },
+  {
+   "id": "dpShape",
+   "label": "Iris Shape",
+   "type": "choice",
+   "default": 0,
+   "shaderId": "amzp_dpShape",
+   "options": [
+    "Circle",
+    "Triangle",
+    "Square",
+    "Pentagon",
+    "Hexagon",
+    "Heptagon",
+    "Octagon"
+   ],
+   "optionValues": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  {
+   "id": "dpRound",
+   "label": "Blade Roundness",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_dpRound",
+   "min": -1,
+   "max": 1,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "dpRot",
+   "label": "Iris Rotate",
+   "type": "angle",
+   "default": 0,
+   "shaderId": "amzp_dpRot",
+   "min": -3600,
+   "max": 3600,
+   "step": 0.5
+  },
+  {
+   "id": "dpAspect",
+   "label": "Iris Aspect",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_dpAspect",
+   "min": 0.05,
+   "max": 5,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "dpRing",
+   "label": "Bokeh Ring",
+   "type": "float",
+   "default": 0.6,
+   "shaderId": "amzp_dpRing",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "dpRingW",
+   "label": "Ring Width",
+   "type": "float",
+   "default": 0.4,
+   "shaderId": "amzp_dpRingW",
+   "min": 0.01,
+   "max": 1,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "dpGrain",
+   "label": "Lens Grain",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_dpGrain",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "dpSeed",
+   "label": "Random Seed",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_dpSeed",
+   "min": 0,
+   "max": 9999,
+   "step": 1
+  },
+  {
+   "id": "dpGamma",
+   "label": "Light Gamma",
+   "type": "float",
+   "default": 1.5,
+   "shaderId": "amzp_dpGamma",
+   "min": 0.1,
+   "max": 5,
+   "step": 0.01
+  },
+  {
+   "id": "dpThreshold",
+   "label": "Highlight Threshold",
+   "type": "float",
+   "default": 0.75,
+   "shaderId": "amzp_dpThreshold",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "dpBoost",
+   "label": "Highlight Boost",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_dpBoost",
+   "min": 0,
+   "max": 20,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "dpBright",
+   "label": "Brightness",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_dpBright",
+   "min": 0,
+   "max": 5,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "dpPrism",
+   "label": "Prism Split",
+   "type": "float",
+   "default": 0.25,
+   "shaderId": "amzp_dpPrism",
+   "min": -2,
+   "max": 2,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "dpMix",
+   "label": "Mix",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_dpMix",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "overdrawOn",
+   "label": "Overdraw",
+   "type": "switch",
+   "default": false,
+   "shaderId": "amzp_overdrawOn"
+  },
+  {
+   "id": "quality",
+   "label": "Quality",
+   "type": "choice",
+   "default": 1,
+   "shaderId": "amzp_quality",
+   "options": [
+    "Low",
+    "Medium",
+    "High"
+   ],
+   "optionValues": [
+    0,
+    1,
+    2
+   ]
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 size;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=2;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nuniform shader amzt_dp2;\nfloat4 amzSample_dp2(float2 uv) { return float4(amzt_dp2.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/2.0)); }\nuniform shader amzt_dp4;\nfloat4 amzSample_dp4(float2 uv) { return float4(amzt_dp4.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/4.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);if(tex==1) return amzSample_dp2(uv);if(tex==2) return amzSample_dp4(uv);return float4(0.0); }\nuniform float amzp_dpSize;\nuniform float amzp_dpShape;\nuniform float amzp_dpRound;\nuniform float amzp_dpRot;\nuniform float amzp_dpAspect;\nuniform float amzp_dpRing;\nuniform float amzp_dpRingW;\nuniform float amzp_dpGrain;\nuniform float amzp_dpSeed;\nuniform float amzp_dpGamma;\nuniform float amzp_dpThreshold;\nuniform float amzp_dpBoost;\nuniform float amzp_dpBright;\nuniform float amzp_dpPrism;\nuniform float amzp_dpMix;\nuniform float amzp_overdrawOn;\nuniform float amzp_quality;\n    float luma(float3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }\n    float hash(float2 p) { return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }\n    float2 rot(float2 q, float a) { float cs = cos(a), sn = sin(a); return float2(cs * q.x - sn * q.y, sn * q.x + cs * q.y); }\n    float4 box(int t, float2 sz, float2 uv) {\n        float2 ts = 1.0 / sz;\n        return (amzTexture(t, uv + ts * float2(-0.5, -0.5)) + amzTexture(t, uv + ts * float2(0.5, -0.5))\n              + amzTexture(t, uv + ts * float2(-0.5, 0.5)) + amzTexture(t, uv + ts * float2(0.5, 0.5))) * 0.25;\n    }\n    float4 lvl(float L, float2 uv) {\n        if (L < 0.5) return amzTexture(0, uv);\n        if (L < 1.5) return amzTexture(1, uv);\n        return amzTexture(2, uv);\n    }\n    float4 at(float L, float2 uv) {\n        float L0 = floor(L);\n        return mix(lvl(L0, uv), lvl(L0 + 1.0, uv), L - L0);\n    }\n    void amzRender() {\n        float2 uv = amzScreenNorm();\n        if (amzPass == 0) { amzOutput = box(0, (screen.zw/1.0), uv); return; }\n        if (amzPass == 1) { amzOutput = box(1, (screen.zw/2.0), uv); return; }\n        float4 base = amzTexture(0, uv);\n        float2 S = screen.zw;\n        float px = S.x / max(screen.zw.x, 1.0);\n        float R = max(amzp_dpSize, 0.0) * px;\n        float4 res = base;\n        if (R > 0.5 && amzp_dpMix > 0.0) {\n            float n = int(amzp_quality) == 0 ? 48.0 : (int(amzp_quality) == 2 ? 160.0 : 96.0);\n            float L = clamp(log2(max(R * 1.9 / sqrt(n), 1.0)), 0.0, 1.999);\n            float sides = float(int(amzp_dpShape)) + 2.0;\n            float g = max(amzp_dpGamma, 0.1);\n            float2 asp = float2(sqrt(max(amzp_dpAspect, 0.05)), 1.0 / sqrt(max(amzp_dpAspect, 0.05)));\n            float ra = radians(amzp_dpRot);\n            float3 sum = float3(0.0), nrm = float3(0.0);\n            float al = 0.0, an = 0.0;\n            for (int i = 0; i < 160; i++) {\n                float fi = float(i);\n                if (fi >= n) break;\n                float t = (fi + 0.5) / n;\n                float th = fi * 2.39996323;\n                float poly = 1.0;\n                if (int(amzp_dpShape) > 0) {\n                    float sec = 6.2831853 / sides;\n                    poly = cos(3.14159265 / sides) / cos(mod(th + sec * 0.5, sec) - sec * 0.5);\n                    poly = mix(poly, 1.0, max(amzp_dpRound, 0.0));\n                    poly *= 1.0 + min(amzp_dpRound, 0.0) * 0.4 * cos(th * sides);\n                }\n                float r = mix(sqrt(t), mix(1.0 - amzp_dpRingW, 1.0, t), amzp_dpRing) * poly;\n                float2 o = rot(float2(cos(th), sin(th)) * asp, ra) * r * R / S;\n                float w = mix(1.0, hash(float2(fi, amzp_dpSeed)) * 2.0, clamp(amzp_dpGrain, 0.0, 1.0));\n                float4 cr = at(L, uv + o * (1.0 + amzp_dpPrism));\n                float4 cg = at(L, uv + o);\n                float4 cb = at(L, uv + o * max(0.0, 1.0 - amzp_dpPrism));\n                float3 c = float3(cr.r, cg.g, cb.b);\n                float3 cov = float3(cr.a, cg.a, cb.a);\n                float3 st = c / max(cov, float3(0.00001));\n                float hl = max(luma(st) - amzp_dpThreshold, 0.0) * amzp_dpBoost;\n                sum += pow(max(st * (1.0 + hl), float3(0.0)), float3(g)) * cov * w;\n                nrm += cov * w;\n                al += max(cov.r, max(cov.g, cov.b)) * w;\n                an += w;\n            }\n            float A = al / max(an, 0.0001);\n            float3 col = pow(sum / max(nrm, float3(0.00001)), float3(1.0 / g)) * amzp_dpBright;\n            col = col / (1.0 + max(col - 1.0, 0.0));\n            float4 b = float4(clamp(col, 0.0, 1.0) * A, A);\n            res = mix(base, b, clamp(amzp_dpMix, 0.0, 1.0));\n        }\n        if (!(amzp_overdrawOn>0.5)) res *= base.a;\n        amzOutput = res;\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n",
+ "stages": [
+  {
+   "target": "dp2",
+   "downsample": 2,
+   "sksl": "uniform shader image;\nuniform float2 size;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nuniform shader amzt_dp2;\nfloat4 amzSample_dp2(float2 uv) { return float4(amzt_dp2.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/2.0)); }\nuniform shader amzt_dp4;\nfloat4 amzSample_dp4(float2 uv) { return float4(amzt_dp4.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/4.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);if(tex==1) return amzSample_dp2(uv);if(tex==2) return amzSample_dp4(uv);return float4(0.0); }\nuniform float amzp_dpSize;\nuniform float amzp_dpShape;\nuniform float amzp_dpRound;\nuniform float amzp_dpRot;\nuniform float amzp_dpAspect;\nuniform float amzp_dpRing;\nuniform float amzp_dpRingW;\nuniform float amzp_dpGrain;\nuniform float amzp_dpSeed;\nuniform float amzp_dpGamma;\nuniform float amzp_dpThreshold;\nuniform float amzp_dpBoost;\nuniform float amzp_dpBright;\nuniform float amzp_dpPrism;\nuniform float amzp_dpMix;\nuniform float amzp_overdrawOn;\nuniform float amzp_quality;\n    float luma(float3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }\n    float hash(float2 p) { return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }\n    float2 rot(float2 q, float a) { float cs = cos(a), sn = sin(a); return float2(cs * q.x - sn * q.y, sn * q.x + cs * q.y); }\n    float4 box(int t, float2 sz, float2 uv) {\n        float2 ts = 1.0 / sz;\n        return (amzTexture(t, uv + ts * float2(-0.5, -0.5)) + amzTexture(t, uv + ts * float2(0.5, -0.5))\n              + amzTexture(t, uv + ts * float2(-0.5, 0.5)) + amzTexture(t, uv + ts * float2(0.5, 0.5))) * 0.25;\n    }\n    float4 lvl(float L, float2 uv) {\n        if (L < 0.5) return amzTexture(0, uv);\n        if (L < 1.5) return amzTexture(1, uv);\n        return amzTexture(2, uv);\n    }\n    float4 at(float L, float2 uv) {\n        float L0 = floor(L);\n        return mix(lvl(L0, uv), lvl(L0 + 1.0, uv), L - L0);\n    }\n    void amzRender() {\n        float2 uv = amzScreenNorm();\n        if (amzPass == 0) { amzOutput = box(0, (screen.zw/1.0), uv); return; }\n        if (amzPass == 1) { amzOutput = box(1, (screen.zw/2.0), uv); return; }\n        float4 base = amzTexture(0, uv);\n        float2 S = screen.zw;\n        float px = S.x / max(screen.zw.x, 1.0);\n        float R = max(amzp_dpSize, 0.0) * px;\n        float4 res = base;\n        if (R > 0.5 && amzp_dpMix > 0.0) {\n            float n = int(amzp_quality) == 0 ? 48.0 : (int(amzp_quality) == 2 ? 160.0 : 96.0);\n            float L = clamp(log2(max(R * 1.9 / sqrt(n), 1.0)), 0.0, 1.999);\n            float sides = float(int(amzp_dpShape)) + 2.0;\n            float g = max(amzp_dpGamma, 0.1);\n            float2 asp = float2(sqrt(max(amzp_dpAspect, 0.05)), 1.0 / sqrt(max(amzp_dpAspect, 0.05)));\n            float ra = radians(amzp_dpRot);\n            float3 sum = float3(0.0), nrm = float3(0.0);\n            float al = 0.0, an = 0.0;\n            for (int i = 0; i < 160; i++) {\n                float fi = float(i);\n                if (fi >= n) break;\n                float t = (fi + 0.5) / n;\n                float th = fi * 2.39996323;\n                float poly = 1.0;\n                if (int(amzp_dpShape) > 0) {\n                    float sec = 6.2831853 / sides;\n                    poly = cos(3.14159265 / sides) / cos(mod(th + sec * 0.5, sec) - sec * 0.5);\n                    poly = mix(poly, 1.0, max(amzp_dpRound, 0.0));\n                    poly *= 1.0 + min(amzp_dpRound, 0.0) * 0.4 * cos(th * sides);\n                }\n                float r = mix(sqrt(t), mix(1.0 - amzp_dpRingW, 1.0, t), amzp_dpRing) * poly;\n                float2 o = rot(float2(cos(th), sin(th)) * asp, ra) * r * R / S;\n                float w = mix(1.0, hash(float2(fi, amzp_dpSeed)) * 2.0, clamp(amzp_dpGrain, 0.0, 1.0));\n                float4 cr = at(L, uv + o * (1.0 + amzp_dpPrism));\n                float4 cg = at(L, uv + o);\n                float4 cb = at(L, uv + o * max(0.0, 1.0 - amzp_dpPrism));\n                float3 c = float3(cr.r, cg.g, cb.b);\n                float3 cov = float3(cr.a, cg.a, cb.a);\n                float3 st = c / max(cov, float3(0.00001));\n                float hl = max(luma(st) - amzp_dpThreshold, 0.0) * amzp_dpBoost;\n                sum += pow(max(st * (1.0 + hl), float3(0.0)), float3(g)) * cov * w;\n                nrm += cov * w;\n                al += max(cov.r, max(cov.g, cov.b)) * w;\n                an += w;\n            }\n            float A = al / max(an, 0.0001);\n            float3 col = pow(sum / max(nrm, float3(0.00001)), float3(1.0 / g)) * amzp_dpBright;\n            col = col / (1.0 + max(col - 1.0, 0.0));\n            float4 b = float4(clamp(col, 0.0, 1.0) * A, A);\n            res = mix(base, b, clamp(amzp_dpMix, 0.0, 1.0));\n        }\n        if (!(amzp_overdrawOn>0.5)) res *= base.a;\n        amzOutput = res;\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*2.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+  },
+  {
+   "target": "dp4",
+   "downsample": 4,
+   "sksl": "uniform shader image;\nuniform float2 size;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=1;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nuniform shader amzt_dp2;\nfloat4 amzSample_dp2(float2 uv) { return float4(amzt_dp2.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/2.0)); }\nuniform shader amzt_dp4;\nfloat4 amzSample_dp4(float2 uv) { return float4(amzt_dp4.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/4.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);if(tex==1) return amzSample_dp2(uv);if(tex==2) return amzSample_dp4(uv);return float4(0.0); }\nuniform float amzp_dpSize;\nuniform float amzp_dpShape;\nuniform float amzp_dpRound;\nuniform float amzp_dpRot;\nuniform float amzp_dpAspect;\nuniform float amzp_dpRing;\nuniform float amzp_dpRingW;\nuniform float amzp_dpGrain;\nuniform float amzp_dpSeed;\nuniform float amzp_dpGamma;\nuniform float amzp_dpThreshold;\nuniform float amzp_dpBoost;\nuniform float amzp_dpBright;\nuniform float amzp_dpPrism;\nuniform float amzp_dpMix;\nuniform float amzp_overdrawOn;\nuniform float amzp_quality;\n    float luma(float3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }\n    float hash(float2 p) { return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }\n    float2 rot(float2 q, float a) { float cs = cos(a), sn = sin(a); return float2(cs * q.x - sn * q.y, sn * q.x + cs * q.y); }\n    float4 box(int t, float2 sz, float2 uv) {\n        float2 ts = 1.0 / sz;\n        return (amzTexture(t, uv + ts * float2(-0.5, -0.5)) + amzTexture(t, uv + ts * float2(0.5, -0.5))\n              + amzTexture(t, uv + ts * float2(-0.5, 0.5)) + amzTexture(t, uv + ts * float2(0.5, 0.5))) * 0.25;\n    }\n    float4 lvl(float L, float2 uv) {\n        if (L < 0.5) return amzTexture(0, uv);\n        if (L < 1.5) return amzTexture(1, uv);\n        return amzTexture(2, uv);\n    }\n    float4 at(float L, float2 uv) {\n        float L0 = floor(L);\n        return mix(lvl(L0, uv), lvl(L0 + 1.0, uv), L - L0);\n    }\n    void amzRender() {\n        float2 uv = amzScreenNorm();\n        if (amzPass == 0) { amzOutput = box(0, (screen.zw/1.0), uv); return; }\n        if (amzPass == 1) { amzOutput = box(1, (screen.zw/2.0), uv); return; }\n        float4 base = amzTexture(0, uv);\n        float2 S = screen.zw;\n        float px = S.x / max(screen.zw.x, 1.0);\n        float R = max(amzp_dpSize, 0.0) * px;\n        float4 res = base;\n        if (R > 0.5 && amzp_dpMix > 0.0) {\n            float n = int(amzp_quality) == 0 ? 48.0 : (int(amzp_quality) == 2 ? 160.0 : 96.0);\n            float L = clamp(log2(max(R * 1.9 / sqrt(n), 1.0)), 0.0, 1.999);\n            float sides = float(int(amzp_dpShape)) + 2.0;\n            float g = max(amzp_dpGamma, 0.1);\n            float2 asp = float2(sqrt(max(amzp_dpAspect, 0.05)), 1.0 / sqrt(max(amzp_dpAspect, 0.05)));\n            float ra = radians(amzp_dpRot);\n            float3 sum = float3(0.0), nrm = float3(0.0);\n            float al = 0.0, an = 0.0;\n            for (int i = 0; i < 160; i++) {\n                float fi = float(i);\n                if (fi >= n) break;\n                float t = (fi + 0.5) / n;\n                float th = fi * 2.39996323;\n                float poly = 1.0;\n                if (int(amzp_dpShape) > 0) {\n                    float sec = 6.2831853 / sides;\n                    poly = cos(3.14159265 / sides) / cos(mod(th + sec * 0.5, sec) - sec * 0.5);\n                    poly = mix(poly, 1.0, max(amzp_dpRound, 0.0));\n                    poly *= 1.0 + min(amzp_dpRound, 0.0) * 0.4 * cos(th * sides);\n                }\n                float r = mix(sqrt(t), mix(1.0 - amzp_dpRingW, 1.0, t), amzp_dpRing) * poly;\n                float2 o = rot(float2(cos(th), sin(th)) * asp, ra) * r * R / S;\n                float w = mix(1.0, hash(float2(fi, amzp_dpSeed)) * 2.0, clamp(amzp_dpGrain, 0.0, 1.0));\n                float4 cr = at(L, uv + o * (1.0 + amzp_dpPrism));\n                float4 cg = at(L, uv + o);\n                float4 cb = at(L, uv + o * max(0.0, 1.0 - amzp_dpPrism));\n                float3 c = float3(cr.r, cg.g, cb.b);\n                float3 cov = float3(cr.a, cg.a, cb.a);\n                float3 st = c / max(cov, float3(0.00001));\n                float hl = max(luma(st) - amzp_dpThreshold, 0.0) * amzp_dpBoost;\n                sum += pow(max(st * (1.0 + hl), float3(0.0)), float3(g)) * cov * w;\n                nrm += cov * w;\n                al += max(cov.r, max(cov.g, cov.b)) * w;\n                an += w;\n            }\n            float A = al / max(an, 0.0001);\n            float3 col = pow(sum / max(nrm, float3(0.00001)), float3(1.0 / g)) * amzp_dpBright;\n            col = col / (1.0 + max(col - 1.0, 0.0));\n            float4 b = float4(clamp(col, 0.0, 1.0) * A, A);\n            res = mix(base, b, clamp(amzp_dpMix, 0.0, 1.0));\n        }\n        if (!(amzp_overdrawOn>0.5)) res *= base.a;\n        amzOutput = res;\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*4.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+  },
+  {
+   "target": "",
+   "downsample": 1,
+   "sksl": "uniform shader image;\nuniform float2 size;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=2;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nuniform shader amzt_dp2;\nfloat4 amzSample_dp2(float2 uv) { return float4(amzt_dp2.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/2.0)); }\nuniform shader amzt_dp4;\nfloat4 amzSample_dp4(float2 uv) { return float4(amzt_dp4.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/4.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);if(tex==1) return amzSample_dp2(uv);if(tex==2) return amzSample_dp4(uv);return float4(0.0); }\nuniform float amzp_dpSize;\nuniform float amzp_dpShape;\nuniform float amzp_dpRound;\nuniform float amzp_dpRot;\nuniform float amzp_dpAspect;\nuniform float amzp_dpRing;\nuniform float amzp_dpRingW;\nuniform float amzp_dpGrain;\nuniform float amzp_dpSeed;\nuniform float amzp_dpGamma;\nuniform float amzp_dpThreshold;\nuniform float amzp_dpBoost;\nuniform float amzp_dpBright;\nuniform float amzp_dpPrism;\nuniform float amzp_dpMix;\nuniform float amzp_overdrawOn;\nuniform float amzp_quality;\n    float luma(float3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }\n    float hash(float2 p) { return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }\n    float2 rot(float2 q, float a) { float cs = cos(a), sn = sin(a); return float2(cs * q.x - sn * q.y, sn * q.x + cs * q.y); }\n    float4 box(int t, float2 sz, float2 uv) {\n        float2 ts = 1.0 / sz;\n        return (amzTexture(t, uv + ts * float2(-0.5, -0.5)) + amzTexture(t, uv + ts * float2(0.5, -0.5))\n              + amzTexture(t, uv + ts * float2(-0.5, 0.5)) + amzTexture(t, uv + ts * float2(0.5, 0.5))) * 0.25;\n    }\n    float4 lvl(float L, float2 uv) {\n        if (L < 0.5) return amzTexture(0, uv);\n        if (L < 1.5) return amzTexture(1, uv);\n        return amzTexture(2, uv);\n    }\n    float4 at(float L, float2 uv) {\n        float L0 = floor(L);\n        return mix(lvl(L0, uv), lvl(L0 + 1.0, uv), L - L0);\n    }\n    void amzRender() {\n        float2 uv = amzScreenNorm();\n        if (amzPass == 0) { amzOutput = box(0, (screen.zw/1.0), uv); return; }\n        if (amzPass == 1) { amzOutput = box(1, (screen.zw/2.0), uv); return; }\n        float4 base = amzTexture(0, uv);\n        float2 S = screen.zw;\n        float px = S.x / max(screen.zw.x, 1.0);\n        float R = max(amzp_dpSize, 0.0) * px;\n        float4 res = base;\n        if (R > 0.5 && amzp_dpMix > 0.0) {\n            float n = int(amzp_quality) == 0 ? 48.0 : (int(amzp_quality) == 2 ? 160.0 : 96.0);\n            float L = clamp(log2(max(R * 1.9 / sqrt(n), 1.0)), 0.0, 1.999);\n            float sides = float(int(amzp_dpShape)) + 2.0;\n            float g = max(amzp_dpGamma, 0.1);\n            float2 asp = float2(sqrt(max(amzp_dpAspect, 0.05)), 1.0 / sqrt(max(amzp_dpAspect, 0.05)));\n            float ra = radians(amzp_dpRot);\n            float3 sum = float3(0.0), nrm = float3(0.0);\n            float al = 0.0, an = 0.0;\n            for (int i = 0; i < 160; i++) {\n                float fi = float(i);\n                if (fi >= n) break;\n                float t = (fi + 0.5) / n;\n                float th = fi * 2.39996323;\n                float poly = 1.0;\n                if (int(amzp_dpShape) > 0) {\n                    float sec = 6.2831853 / sides;\n                    poly = cos(3.14159265 / sides) / cos(mod(th + sec * 0.5, sec) - sec * 0.5);\n                    poly = mix(poly, 1.0, max(amzp_dpRound, 0.0));\n                    poly *= 1.0 + min(amzp_dpRound, 0.0) * 0.4 * cos(th * sides);\n                }\n                float r = mix(sqrt(t), mix(1.0 - amzp_dpRingW, 1.0, t), amzp_dpRing) * poly;\n                float2 o = rot(float2(cos(th), sin(th)) * asp, ra) * r * R / S;\n                float w = mix(1.0, hash(float2(fi, amzp_dpSeed)) * 2.0, clamp(amzp_dpGrain, 0.0, 1.0));\n                float4 cr = at(L, uv + o * (1.0 + amzp_dpPrism));\n                float4 cg = at(L, uv + o);\n                float4 cb = at(L, uv + o * max(0.0, 1.0 - amzp_dpPrism));\n                float3 c = float3(cr.r, cg.g, cb.b);\n                float3 cov = float3(cr.a, cg.a, cb.a);\n                float3 st = c / max(cov, float3(0.00001));\n                float hl = max(luma(st) - amzp_dpThreshold, 0.0) * amzp_dpBoost;\n                sum += pow(max(st * (1.0 + hl), float3(0.0)), float3(g)) * cov * w;\n                nrm += cov * w;\n                al += max(cov.r, max(cov.g, cov.b)) * w;\n                an += w;\n            }\n            float A = al / max(an, 0.0001);\n            float3 col = pow(sum / max(nrm, float3(0.00001)), float3(1.0 / g)) * amzp_dpBright;\n            col = col / (1.0 + max(col - 1.0, 0.0));\n            float4 b = float4(clamp(col, 0.0, 1.0) * A, A);\n            res = mix(base, b, clamp(amzp_dpMix, 0.0, 1.0));\n        }\n        if (!(amzp_overdrawOn>0.5)) res *= base.a;\n        amzOutput = res;\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+  }
+ ]
+}

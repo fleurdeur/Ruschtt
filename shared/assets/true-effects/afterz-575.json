@@ -1,0 +1,133 @@
+{
+ "id": "afterz-575",
+ "name": "[Z+] Fractal ZoomTrails",
+ "category": "distort",
+ "description": "Adds zooming fractal trails with chromatic shift and radial blur.",
+ "params": [
+  {
+   "id": "centerX",
+   "label": "Center X",
+   "type": "float",
+   "default": 0.5,
+   "shaderId": "amzp_centerX",
+   "min": 0,
+   "max": 1,
+   "step": 0.001
+  },
+  {
+   "id": "centerY",
+   "label": "Center Y",
+   "type": "float",
+   "default": 0.5,
+   "shaderId": "amzp_centerY",
+   "min": 0,
+   "max": 1,
+   "step": 0.001
+  },
+  {
+   "id": "zoomAmount",
+   "label": "Zoom Amount",
+   "type": "float",
+   "default": 0.15,
+   "shaderId": "amzp_zoomAmount",
+   "min": -1,
+   "max": 1,
+   "step": 0.001
+  },
+  {
+   "id": "rotation",
+   "label": "Rotation (rad)",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_rotation",
+   "min": -3.1416,
+   "max": 3.1416,
+   "step": 0.001
+  },
+  {
+   "id": "trailSteps",
+   "label": "Trail Steps",
+   "type": "float",
+   "default": 10,
+   "shaderId": "amzp_trailSteps",
+   "min": 1,
+   "max": 32,
+   "step": 1
+  },
+  {
+   "id": "trailDecay",
+   "label": "Trail Decay",
+   "type": "float",
+   "default": 0.75,
+   "shaderId": "amzp_trailDecay",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "chromaticShift",
+   "label": "Chromatic Shift",
+   "type": "float",
+   "default": 0.002,
+   "shaderId": "amzp_chromaticShift",
+   "min": 0,
+   "max": 0.02,
+   "step": 0.0005
+  },
+  {
+   "id": "radialBlur",
+   "label": "Radial Blur",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_radialBlur",
+   "min": 0,
+   "max": 0.02,
+   "step": 0.0005
+  },
+  {
+   "id": "time",
+   "label": "Time",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_time",
+   "min": 0,
+   "max": 1000,
+   "step": 0.01
+  },
+  {
+   "id": "pulse",
+   "label": "Pulse Amount",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_pulse",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "speed",
+   "label": "Pulse Speed",
+   "type": "float",
+   "default": 0.5,
+   "shaderId": "amzp_speed",
+   "min": -5,
+   "max": 5,
+   "step": 0.01
+  },
+  {
+   "id": "alpha",
+   "label": "Opacity",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_alpha",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "percent": true
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 size;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float amzp_centerX;\nuniform float amzp_centerY;\nuniform float amzp_zoomAmount;\nuniform float amzp_rotation;\nuniform float amzp_trailSteps;\nuniform float amzp_trailDecay;\nuniform float amzp_chromaticShift;\nuniform float amzp_radialBlur;\nuniform float amzp_time;\nuniform float amzp_pulse;\nuniform float amzp_speed;\nuniform float amzp_alpha;\n    float3 sampleRGB(float2 uv){ return amzTexture(0, uv).rgb; }\n    float2x2 rot(float a){ float c=cos(a), s=sin(a); return float2x2(c,-s,s,c); }\n    void amzRender(){\n      float2 uv = amzScreenNorm();\n      float2 texSize = getTexSize((screen.zw/1.0));\n      float2 aspect = float2(texSize.x/max(texSize.y,1.0), 1.0);\n      float2 center = float2(amzp_centerX, amzp_centerY);\n      float pulsePhase = sin(amzp_time*amzp_speed*6.28318)*0.5+0.5;\n      float zAmt = amzp_zoomAmount + amzp_pulse * (pulsePhase - 0.5) * 2.0 * abs(amzp_zoomAmount);\n      float2 d = (uv - center) * aspect;\n      d = rot(amzp_rotation) * d;\n      float4 src = amzTexture(0, uv);\n      float3 acc = float3(0.0);\n      float wsum = 0.0;\n      int maxSteps = 32;\n      float N = clamp(amzp_trailSteps, 1.0, float(maxSteps));\n      for(int i=0;i<32;i++){\n        if(float(i) >= N) break;\n        float t = (float(i)+1.0) / N;\n        float g = pow(1.0 - clamp(zAmt*0.95, -0.95, 0.95), t);\n        float2 dv = d * g;\n        float2 suv = center + (rot(-amzp_rotation)*dv)/aspect;\n        float2 dir = normalize((uv - center) + 1e-6);\n        float rb = amzp_radialBlur * float(i) / N;\n        float cs = amzp_chromaticShift * float(i) / N;\n        float3 c;\n        c.r = amzTexture(0, suv + dir*rb + float2( cs, 0.0)).r;\n        c.g = amzTexture(0, suv + dir*rb).g;\n        c.b = amzTexture(0, suv + dir*rb + float2(-cs, 0.0)).b;\n        float w = pow(amzp_trailDecay, float(i));\n        acc += c * w;\n        wsum += w;\n      }\n      float3 trail = acc / max(wsum, 1e-6);\n      float3 outRGB = mix(src.rgb, trail, amzp_alpha);\n      amzOutput = float4(clamp(outRGB,0.0,1.0), src.a);\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n",
+ "stages": []
+}

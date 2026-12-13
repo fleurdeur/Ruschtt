@@ -1,0 +1,449 @@
+package app.absentmotion.fonts
+
+import android.os.Build
+import app.absentmotion.R
+import app.absentmotion.i18n.AppText
+import app.absentmotion.model.Scene
+import app.absentmotion.model.fontNames
+import android.content.Context
+import android.graphics.Typeface
+import android.graphics.fonts.Font
+import android.net.Uri
+import android.provider.OpenableColumns
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.IOException
+import java.nio.file.FileAlreadyExistsException
+import java.nio.file.Files
+import app.absentmotion.platform.PlatformFeatures
+import java.net.URL
+import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
+import javax.net.ssl.HttpsURLConnection
+
+class FontLibrary(context: Context) {
+    companion object {
+        const val ANDROID_EMOJI = "androidEmoji"
+        const val EMOJI_STYLE = "emojiStyle"
+        const val CUSTOM_EMOJI_FONT = "customEmojiFont"
+        private val ImportLock = Any()
+        private val WindowsDeviceName = Regex("(?i)^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?: *[.]|$)")
+        private const val EMOJI = "NotoColorEmoji.ttf"
+        private const val EMOJI_FLAGS = "NotoColorEmojiFlags.ttf"
+        private const val IOS_EMOJI = "OpenMojiColorEmoji.ttf"
+    }
+    private val context = context.applicationContext
+    private val prefs = this.context.getSharedPreferences("fonts", Context.MODE_PRIVATE)
+    private val imported = File(this.context.filesDir, "fonts/imported").apply { mkdirs() }
+    private val cache = File(this.context.filesDir, "fonts/google").apply { mkdirs() }
+    private val builtin = File(this.context.filesDir, "fonts/builtin").apply { mkdirs() }
+    init { synchronized(ImportLock) { unicodeMapsOnce(imported, File(this.context.filesDir, "fonts/.unicode-maps")) } }
+    private val bundledNames: Set<String> by lazy {
+        this.context.assets.list("fonts").orEmpty().flatMap { folder ->
+            this.context.assets.list("fonts/$folder").orEmpty().filter { it.endsWith(".ttf") }.map { "$folder/$it" }
+        }.toSet()
+    }
+    private val downloadLocks = ConcurrentHashMap<String, Mutex>()
+    private val fontRevision = MutableStateFlow(0L)
+    val revision = fontRevision.asStateFlow()
+    private val failed = ConcurrentHashMap<String, Long>()
+    private fun read(key: String): List<String> = runCatching {
+        val array = JSONArray(prefs.getString(key, "[]"))
+        List(array.length()) { array.getString(it) }
+    }.getOrDefault(emptyList())
+    val favourites: List<String> get() = read("favourites")
+    val recent: List<String> get() {
+        val uses = JSONObject(prefs.getString("uses", "{}")!!)
+        return read("recent").ifEmpty { listOf(FontName.Default.xml) }.sortedByDescending { uses.optInt(it) }
+    }
+    fun remember(name: String) {
+        val uses = JSONObject(prefs.getString("uses", "{}")!!)
+        uses.put(name, uses.optInt(name) + 1)
+        prefs.edit().putString("recent", JSONArray((listOf(name) + read("recent")).distinct().take(30)).toString())
+            .putString("uses", uses.toString()).apply()
+    }
+    fun favourite(name: String) {
+        val old = favourites
+        prefs.edit().putString("favourites", JSONArray(if (name in old) old - name else old + name).toString()).apply()
+    }
+    var browserCategories: Set<Int>
+        get() = prefs.getStringSet("browserCategories", emptySet())!!.mapNotNull { it.toIntOrNull() }.toSet()
+        set(value) { prefs.edit().putStringSet("browserCategories", value.map { "$it" }.toSet()).apply() }
+    var browserSorting: String
+        get() = prefs.getString("browserSorting", "Popular") ?: "Popular"
+        set(value) { prefs.edit().putString("browserSorting", value).apply() }
+    var browserLanguage: Int
+        get() = prefs.getInt("browserScript", 0)
+        set(value) { prefs.edit().putInt("browserScript", value).apply() }
+    fun deleteImported(name: String) {
+        val font = FontName.parse(name)
+        if (font.source != "imported") return
+        File(imported, File(font.family).name).delete()
+        prefs.edit().putString("favourites", JSONArray(favourites - name).toString())
+            .putString("recent", JSONArray(read("recent") - name).toString()).apply()
+        fontRevision.update { it + 1 }
+    }
+    fun importedFonts(): List<FontName> = imported.listFiles()?.filter { it.isFile && !Files.isSymbolicLink(it.toPath()) && it.extension.lowercase() in ImportableSfntExtensions }
+        ?.sortedByDescending { it.lastModified() }?.map { FontName("imported", it.name) } ?: emptyList()
+    private fun hash(text: String) = MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
+    private fun cachedFile(name: String): File = File(cache, hash(name) + ".ttf")
+    private val systemFiles: Map<String, List<File>> by lazy {
+        (listOf(File("/system/fonts"), File("/product/fonts")).flatMap { it.listFiles()?.toList().orEmpty() } +
+            if (Build.VERSION.SDK_INT >= 29) android.graphics.fonts.SystemFonts.getAvailableFonts().mapNotNull { it.file } else emptyList()).distinct()
+            .filter { it.isFile && it.extension.lowercase() in setOf("ttf", "otf", "ttc") }
+            .groupBy { familyKey(app.absentmotion.platform.systemFontFamily(it) ?: it.nameWithoutExtension.substringBefore('-')) }
+    }
+    fun deviceFonts(): List<FontName> = if (Build.VERSION.SDK_INT < 29) emptyList() else systemFiles.values.map { files ->
+        FontName("googlefonts", app.absentmotion.platform.systemFontFamily(files.first())
+            ?: files.first().nameWithoutExtension.substringBefore('-').replace(Regex("(?<=[a-z])(?=[A-Z])"), " "))
+    }.filterNot { it.family.startsWith(".") }.distinctBy { familyKey(it.family) }.sortedWith(compareBy({ it.family.startsWith("Noto") }, { it.family.lowercase() }))
+    private val googleList = File(this.context.cacheDir, "google-fonts.json")
+    private var googleListFailed = 0L
+    suspend fun googleFonts(): List<GoogleFamily> = withContext(Dispatchers.IO) {
+        if (System.currentTimeMillis() - googleListFailed < 60_000) return@withContext emptyList()
+        GoogleFonts.load(googleList, System.currentTimeMillis()) { request(GoogleFonts.URL) { it.reader().readText() } }
+            .also { if (it.isEmpty()) googleListFailed = System.currentTimeMillis() }
+    }
+    private val systemFamilies = ConcurrentHashMap<String, List<Font>>()
+    private val collectionFaces: Map<File, List<Font>> by lazy {
+        if (Build.VERSION.SDK_INT >= 29) android.graphics.fonts.SystemFonts.getAvailableFonts().filter { it.file != null }.groupBy { it.file!! } else emptyMap()
+    }
+    private fun familyKey(value: String) = value.lowercase().filter { it.isLetterOrDigit() }
+    fun systemFont(name: String): Font? {
+        if (Build.VERSION.SDK_INT < 29) return null
+        val wanted = FontName.parse(name)
+        if (wanted.source != "googlefonts") return null
+        val key = familyKey(wanted.family)
+        val here = if (Build.VERSION.SDK_INT >= 33) java.util.Locale.getDefault() else java.util.Locale.forLanguageTag(app.absentmotion.i18n.currentLanguage(context).tag)
+        return systemFamilies.getOrPut("$key/${here.toLanguageTag()}") {
+            systemFiles[key].orEmpty().flatMap { file ->
+                collectionFaces[file]?.takeIf { file.extension.equals("ttc", ignoreCase = true) } ?: listOfNotNull(runCatching { Font.Builder(file).build() }.getOrNull())
+            }.sortedBy { font -> if ((0 until font.localeList.size()).any { sameWriting(font.localeList[it], here) }) 0 else 1 }
+        }.minByOrNull { font -> kotlin.math.abs(font.style.weight - wanted.weight) +
+            if ((font.style.slant == 1) == wanted.italic) 0 else 1000 }
+    }
+    fun fontIndex(name: String): Int = if (Build.VERSION.SDK_INT < 29) 0 else systemFont(name)?.takeIf { it.file == localFile(name) }?.ttcIndex ?: 0
+    fun systemFamily(name: String): String? = when (FontName.parse(name).family) {
+        "Roboto" -> "sans-serif"; "Roboto Condensed" -> "sans-serif-condensed"; "Noto Serif" -> "serif"; "Droid Sans Mono" -> "monospace"; else -> null
+    }
+    private fun bundledAsset(font: FontName, exact: Boolean = true): String? = BundledFonts.pick(font, bundledNames, exact)
+    private val builtinCurrent: Boolean by lazy {
+        val stamp = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
+        if (prefs.getLong("builtinStamp", 0L) != stamp) {
+            builtin.listFiles()?.forEach { it.delete() }
+            prefs.edit().putLong("builtinStamp", stamp).apply()
+        }
+        true
+    }
+    private fun bundledFile(asset: String, folder: String = "fonts"): File? = synchronized(builtin) {
+        check(builtinCurrent)
+        val target = File(builtin, asset.replace('/', '_'))
+        if (!target.isFile || target.length() == 0L) runCatching {
+            val temporary = File.createTempFile("builtin-", ".font", builtin)
+            try {
+                context.assets.open("$folder/$asset").use { input -> temporary.outputStream().use { input.copyTo(it) } }
+                check(temporary.renameTo(target))
+            } finally { temporary.delete() }
+        }
+        target.takeIf { it.isFile && it.length() > 0 }
+    }
+    fun localFile(name: String): File? {
+        val font = FontName.parse(name)
+        if (font.source == "imported") return File(imported, File(font.family).name).takeIf { it.isFile }
+        bundledAsset(font)?.let { asset -> bundledFile(asset)?.let { return it } }
+        cachedFile(name).takeIf { it.isFile }?.let { return it }
+        if (Build.VERSION.SDK_INT >= 29) systemFont(name)?.file?.takeIf { it.isFile }?.let { return it }
+        val base = when (font.family) { "Roboto" -> "Roboto"; "Noto Serif" -> "NotoSerif"; "Droid Sans Mono" -> "DroidSansMono"; else -> return null }
+        val variant = when (font.weight) { 100 -> "Thin"; 200, 300 -> "Light"; 500 -> "Medium"; 600, 700 -> "Bold"; 800, 900 -> "Black"; else -> "Regular" }
+        val suffix = if (font.italic) { if (variant == "Regular") "Italic" else "${variant}Italic" } else variant
+        return listOf(File("/system/fonts/$base-$suffix.ttf"), File("/system/fonts/$base.ttf"), File("/system/fonts/$base-VariableFont_wght.ttf"))
+            .firstOrNull { it.isFile }
+    }
+    private val unicodeCopies = ConcurrentHashMap<String, File>()
+    @Volatile internal var fileLookups = 0
+        private set
+    fun renderFile(name: String): File? = (localFile(name).also { fileLookups++ } ?: bundledAsset(FontName.parse(name), exact = false)?.let { bundledFile(it) })?.let { file ->
+        val key = "${file.path}:${file.length()}:${file.lastModified()}"
+        unicodeCopies[key]?.takeIf { it.isFile } ?: (unicodeCopy(file, File(context.cacheDir, "fonts/unicode/${hash(key)}.${file.extension}")) ?: file).also { unicodeCopies[key] = it }
+    }
+    fun androidEmoji(): Boolean = context.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean(ANDROID_EMOJI, false)
+    /** 0 = device system emoji, 1 = Android (bundled Noto), 2 = iOS style (bundled OpenMoji). */
+    fun emojiStyle(): Int {
+        val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+        return if (prefs.contains(EMOJI_STYLE)) prefs.getInt(EMOJI_STYLE, 0).coerceIn(0, 2)
+        else if (prefs.getBoolean(ANDROID_EMOJI, false)) 1 else 0
+    }
+    fun emojiFile(flags: Boolean = false): File? = when (emojiStyle()) {
+        1 -> bundledFile(if (flags) EMOJI_FLAGS else EMOJI, "emoji")
+        2 -> customEmojiFile() ?: bundledFile(IOS_EMOJI, "emoji")
+        else -> null
+    }
+    /** The user-installed emoji font for the Custom style, if one was picked. */
+    fun customEmojiFile(): File? {
+        val name = context.getSharedPreferences("settings", Context.MODE_PRIVATE).getString(CUSTOM_EMOJI_FONT, null)
+            ?.takeIf { it.isNotBlank() } ?: return null
+        return File(context.filesDir, "fonts/emoji-custom").resolve(File(name).name).takeIf { it.isFile && it.length() > 0 }
+    }
+    /**
+     * Installs a user-picked emoji font (Custom style). Streams up to
+     * [MAX_EMOJI_FONT_BYTES] (100 MB) straight to disk — the file is never
+     * held in memory and its bytes are stored exactly as picked (web fonts
+     * are unwrapped to SFNT, zip archives contribute their first font).
+     */
+    suspend fun installCustomEmojiFont(input: java.io.InputStream): File = withContext(Dispatchers.IO) {
+        val dir = File(context.filesDir, "fonts/emoji-custom").apply { mkdirs() }
+        val temp = File.createTempFile("custom-emoji-", ".font", dir)
+        try {
+            val buffered = java.io.BufferedInputStream(input)
+            buffered.mark(8192)
+            val magic = ByteArray(4)
+            var read = 0
+            while (read < magic.size) {
+                val count = buffered.read(magic, read, magic.size - read)
+                if (count < 0) break
+                read += count
+            }
+            buffered.reset()
+            val zipped = read == magic.size && magic[0] == 0x50.toByte() && magic[1] == 0x4B.toByte() &&
+                magic[2] == 3.toByte() && magic[3] == 4.toByte()
+            if (zipped) {
+                var found = false
+                java.util.zip.ZipInputStream(buffered).use { zip ->
+                    while (!found) {
+                        val entry = zip.nextEntry ?: break
+                        if (entry.isDirectory) continue
+                        val ext = entry.name.substringAfterLast('.', "").lowercase()
+                        if (ext in setOf("ttf", "otf", "ttc", "woff", "woff2")) {
+                            temp.outputStream().use { copyLimited(zip, it, MAX_EMOJI_FONT_BYTES) }
+                            found = true
+                        }
+                    }
+                }
+                if (!found) throw FontImportError(FontProblem.NoFonts)
+            } else {
+                temp.outputStream().use { copyLimited(buffered, it, MAX_EMOJI_FONT_BYTES) }
+            }
+            if (temp.length() <= 0L) throw FontImportError(FontProblem.NotFont)
+            val header = ByteArray(4)
+            temp.inputStream().use { stream ->
+                var at = 0
+                while (at < header.size) {
+                    val count = stream.read(header, at, header.size - at)
+                    if (count < 0) break
+                    at += count
+                }
+            }
+            var extension = when (fontKind(header)) {
+                FontKind.Otf -> "otf"
+                FontKind.Ttc -> "ttc"
+                else -> "ttf"
+            }
+            when (fontKind(header)) {
+                FontKind.Woff, FontKind.Woff2 -> {
+                    val bytes = temp.readBytes()
+                    val sfnt = if (fontKind(header) == FontKind.Woff) woffToSfnt(bytes) else woff2ToSfnt(bytes)
+                    temp.writeBytes(sfnt)
+                    extension = if (fontKind(sfnt) == FontKind.Otf) "otf" else "ttf"
+                }
+                null -> throw FontImportError(FontProblem.NotFont)
+                else -> Unit
+            }
+            checkFont(temp)
+            val destination = File(dir, "custom.$extension")
+            dir.listFiles().orEmpty().filter {
+                it.isFile && it.nameWithoutExtension == "custom" && it.absolutePath != destination.absolutePath
+            }.forEach { it.delete() }
+            if (destination.exists()) destination.delete()
+            check(temp.renameTo(destination)) { "rename failed" }
+            context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putString(CUSTOM_EMOJI_FONT, destination.name).apply()
+            fontRevision.update { it + 1 }
+            destination
+        } finally {
+            temp.delete()
+        }
+    }
+    private val faces = ConcurrentHashMap<String, Pair<String, Typeface>>()
+    private val unloaded = ConcurrentHashMap.newKeySet<String>()
+    fun cachedTypeface(name: String): Typeface? = faces[name]?.second
+    fun typefaceFellBack(name: String): Boolean = name in unloaded
+    fun typeface(name: String): Typeface {
+        val font = FontName.parse(name)
+        val file = renderFile(name)
+        val stamp = file?.let { it.path + ":" + it.lastModified() }.orEmpty()
+        faces[name]?.takeIf { it.first == stamp }?.let { return it.second }
+        val imported = font.source == "imported"
+        val variable = weightAxis(font, file)
+        val loaded = file?.takeUnless { it.path.startsWith("/system/") && systemFamily(name) != null }?.let { runCatching {
+            Typeface.Builder(it).setTtcIndex(fontIndex(name)).apply { if (variable) setFontVariationSettings("'wght' ${font.weight}"); if (imported) setWeight(400).setItalic(false) }.build()
+        }.getOrNull() }
+        if (imported && file != null && loaded == null) unloaded += name else unloaded -= name
+        val face = loaded ?: Typeface.create(systemFamily(name) ?: font.family, Typeface.NORMAL)
+        return (if (imported || variable) face else if (android.os.Build.VERSION.SDK_INT >= 28) Typeface.create(face, font.weight, font.italic)
+            else Typeface.create(face, when { font.weight >= 600 && font.italic -> Typeface.BOLD_ITALIC; font.weight >= 600 -> Typeface.BOLD; font.italic -> Typeface.ITALIC; else -> Typeface.NORMAL })).also { faces[name] = stamp to it }
+    }
+    private val faceInfo = ConcurrentHashMap<String, Pair<List<FontAxis>, FontFace?>>()
+    private fun info(file: File, index: Int) = faceInfo.getOrPut("${file.path}:${file.length()}:${file.lastModified()}:$index") { fontAxes(file, index) to fontFace(file, index) }
+    fun choices(name: String): FontChoices {
+        val font = FontName.parse(name)
+        val axes = renderFile(name)?.let { info(it, fontIndex(name)).first }.orEmpty()
+        if (axes.any { it.tag == "wght" }) return FontChoices(axes, emptyMap())
+        val weights = if (font.source == "imported") {
+            val own = localFile(name)?.let { info(it, 0).second } ?: return FontChoices(axes, emptyMap())
+            importedFonts().mapNotNull { other -> localFile(other.xml)?.let { info(it, 0).second }?.takeIf { it.family == own.family && it.italic == own.italic }?.let { it.weight to other.xml } }
+                .sortedBy { it.second != name }.distinctBy { it.first }.toMap()
+        } else {
+            val folder = FontName.assetFolder(font.family)
+            val bundled = bundledNames.filter { it.startsWith("$folder/") && it.endsWith("Italic.ttf") == font.italic && "-Variable" !in it }.map { if ("Bold" in it) 700 else 400 }
+            val listed = FontCatalog.entries.filter { it.name.family == font.family && it.name.italic == font.italic }.map { it.name.weight }
+            val cached = (100..900 step 100).filter { cachedFile(FontName("googlefonts", font.family, it, font.italic).xml).isFile }
+            val device = if (Build.VERSION.SDK_INT >= 29) systemFiles[familyKey(font.family)].orEmpty().flatMap { file ->
+                collectionFaces[file] ?: listOfNotNull(runCatching { Font.Builder(file).build() }.getOrNull())
+            }.filter { (it.style.slant == 1) == font.italic }.map { it.style.weight } else emptyList()
+            (bundled + listed + cached + device + font.weight).filter { it in 1..1000 }.distinct().associateWith { FontName("googlefonts", font.family, it, font.italic).xml }
+        }
+        return FontChoices(axes, if (weights.size > 1) weights.toSortedMap() else emptyMap())
+    }
+    class Imported(val fonts: List<FontName>, val failures: List<Pair<String, FontProblem>>)
+    suspend fun import(uri: Uri): FontName = withContext(Dispatchers.IO) { store(displayName(uri), read(uri, MAX_FONT_BYTES)) }
+    suspend fun importAll(uri: Uri): Imported = withContext(Dispatchers.IO) {
+        val filename = displayName(uri)
+        val raw = try { read(uri, MAX_ZIP_BYTES) } catch (e: FontImportError) { return@withContext Imported(emptyList(), listOf(filename to e.problem)) }
+        if (!isZip(raw) && !filename.endsWith(".zip", ignoreCase = true)) return@withContext try { Imported(listOf(store(filename, raw)), emptyList()) } catch (e: FontImportError) { Imported(emptyList(), listOf(filename to e.problem)) }
+        val entries = try { zipFonts(raw) } catch (e: FontImportError) { return@withContext Imported(emptyList(), listOf(filename to e.problem)) }
+        if (entries.isEmpty()) return@withContext Imported(emptyList(), listOf(filename to FontProblem.NoFonts))
+        val fonts = mutableListOf<FontName>()
+        val failures = mutableListOf<Pair<String, FontProblem>>()
+        for ((name, bytes) in entries) try { fonts += store(name, bytes) } catch (e: FontImportError) { failures += name to e.problem }
+        Imported(fonts, failures)
+    }
+    private fun displayName(uri: Uri): String = runCatching { context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+        if (it.moveToFirst()) it.getString(0) else null
+    } }.getOrNull() ?: uri.lastPathSegment ?: "font"
+    private fun read(uri: Uri, limit: Int): ByteArray = try {
+        context.contentResolver.openInputStream(uri)?.use { input -> ByteArrayOutputStream().also { copyLimited(input, it, limit) }.toByteArray() }
+    } catch (e: FontImportError) { throw e }
+    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+    catch (_: Exception) { null } ?: throw FontImportError(FontProblem.Unreadable)
+    private fun store(filename: String, raw: ByteArray): FontName {
+        val (bytes, kind) = checkedFont(raw)
+        val stem = filename.substringAfterLast('/').substringAfterLast('\\').substringBeforeLast('.')
+            .replace(Regex("[^\\p{L}\\p{N} ._-]"), "_").take(80).trim(' ', '.').ifBlank { "font" }
+        val safeStem = if (WindowsDeviceName.containsMatchIn(stem)) "_$stem" else stem
+        return synchronized(ImportLock) {
+            try {
+                Files.createDirectories(imported.toPath())
+                val duplicate = imported.listFiles().orEmpty().any { file ->
+                    file.isFile && file.extension.lowercase() in ImportableSfntExtensions && !Files.isSymbolicLink(file.toPath()) &&
+                        file.length() == bytes.size.toLong() && runCatching { file.readBytes().contentEquals(bytes) }.getOrDefault(false)
+                }
+                if (duplicate) throw FontImportError(FontProblem.AlreadyImported)
+
+                val pending = File.createTempFile(".font-", ".part", imported)
+                try {
+                    pending.writeBytes(bytes)
+                    if (!PlatformFeatures.desktop && runCatching { Typeface.Builder(pending).setWeight(400).setItalic(false).build() }.getOrNull() == null) throw FontImportError(FontProblem.Corrupted)
+                    var number = 0
+                    lateinit var destination: File
+                    while (true) {
+                        val suffix = if (number == 0) "" else "-$number"
+                        destination = File(imported, "$safeStem$suffix.${kind.extension}")
+                        try {
+                            Files.move(pending.toPath(), destination.toPath())
+                            break
+                        } catch (_: FileAlreadyExistsException) {
+                            number++
+                        }
+                    }
+                    fontRevision.update { it + 1 }
+                    FontName("imported", destination.name)
+                } finally {
+                    pending.delete()
+                }
+            } catch (_: IOException) {
+                throw FontImportError(FontProblem.Unreadable)
+            } catch (_: SecurityException) {
+                throw FontImportError(FontProblem.Unreadable)
+            }
+        }
+    }
+    private fun checkFont(file: File) = checkNotNull(Typeface.Builder(file).build()) { "Not a font." }
+    suspend fun resolve(name: String, download: Boolean = false): File? = withContext(Dispatchers.IO) {
+        localFile(name)?.let { return@withContext it }
+        val font = FontName.parse(name)
+        if (!download || font.source == "imported") return@withContext null
+        val googleFont = if (font.source == "googlefonts") font else FontName("googlefonts", font.family, font.weight, font.italic)
+        downloadLocks.getOrPut(name) { Mutex() }.withLock {
+            localFile(name)?.let { return@withLock it }
+            if (System.currentTimeMillis() - (failed[name] ?: 0L) < 60_000) return@withLock null
+            runCatching {
+                val css = styleCss(googleFont) ?: renderFile(name)?.let { return@withLock it }
+                    ?: googleFonts().firstOrNull { GoogleFonts.key(it.family) == GoogleFonts.key(googleFont.family) }?.nearest(googleFont.weight, googleFont.italic)?.takeIf { it != googleFont }?.let(::styleCss)
+                    ?: error(AppText.get(R.string.font_err_unavailable))
+                val fontUrl = Regex("url\\((https://fonts\\.gstatic\\.com/[^)]+)\\)").find(css)?.groupValues?.get(1) ?: error(AppText.get(R.string.font_err_unavailable))
+                val temporary = File.createTempFile("download-", ".font", cache)
+                try {
+                    request(fontUrl) { input -> temporary.outputStream().use { copyLimited(input, it) } }
+                    checkFont(temporary)
+                    val destination = cachedFile(name)
+                    check(temporary.renameTo(destination))
+                    fontRevision.update { it + 1 }
+                    destination
+                } finally { temporary.delete() }
+            }.onSuccess { failed.remove(name) }.getOrElse { if (it is app.absentmotion.platform.MobileDataRefused) mobileRefused = true; failed[name] = System.currentTimeMillis(); null }
+        }
+    }
+    @Volatile private var mobileRefused = false
+    private fun styleCss(font: FontName): String? = runCatching {
+        request("https://fonts.googleapis.com/css2?family=${Uri.encode(font.family)}:ital,wght@${if (font.italic) 1 else 0},${font.weight}") { it.reader().readText() }
+    }.getOrElse { if (it is app.absentmotion.platform.MobileDataRefused) throw it else null }
+    /** Blocking variant for synchronous import pipelines (already on IO). */
+    fun fetchMissingBlocking(scene: Scene): List<String> =
+        kotlinx.coroutines.runBlocking { fetchMissing(scene) }
+
+    suspend fun fetchMissing(scene: Scene, again: (suspend () -> Boolean)? = null): List<String> {
+        val missing = scene.fontNames().filter { FontName.parse(it).source != "imported" && resolve(it, download = true) == null }
+        if (missing.isEmpty() || again?.invoke() != true) return missing
+        missing.forEach { failed.remove(it) }
+        return missing.filter { resolve(it, download = true) == null }
+    }
+    private fun <T> request(url: String, read: (java.io.InputStream) -> T): T {
+        val target = URL(url)
+        require(target.protocol == "https" && target.host in listOf("fonts.googleapis.com", "fonts.gstatic.com", "fonts.google.com"))
+        app.absentmotion.platform.MobileData.check(quiet = mobileRefused)
+        val connection = target.openConnection() as HttpsURLConnection
+        connection.instanceFollowRedirects = false
+        connection.connectTimeout = 10000
+        connection.readTimeout = 10000
+        connection.setRequestProperty("User-Agent", "Ruschtt/1.0")
+        return try { check(connection.responseCode == 200); connection.inputStream.use(read) } finally { connection.disconnect() }
+    }
+    private fun copyLimited(input: java.io.InputStream, output: java.io.OutputStream, limit: Int = MAX_FONT_BYTES) {
+        val bytes = ByteArray(8192)
+        var total = 0
+        while (true) {
+            val count = input.read(bytes)
+            if (count < 0) break
+            total += count
+            if (total > limit) throw FontImportError(FontProblem.TooLarge)
+            output.write(bytes, 0, count)
+        }
+    }
+}
+
+class FontChoices(val axes: List<FontAxis>, val weights: Map<Int, String>)
+
+internal fun weightAxis(font: FontName, file: File?): Boolean = font.source != "imported" && file?.name?.contains("-Variable") == true
+
+internal fun sameWriting(a: java.util.Locale, b: java.util.Locale): Boolean {
+    fun script(l: java.util.Locale) = l.script.ifEmpty { if (l.language == "zh") if (l.country in setOf("TW", "HK", "MO")) "Hant" else "Hans" else "" }
+    return a.language == b.language && script(a) == script(b)
+}

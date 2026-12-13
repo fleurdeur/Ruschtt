@@ -1,0 +1,6 @@
+Schnitt 5.19.0
+• Paste Layer and Paste Style work with multiple selected layers.
+• Updates download in the app, then install and clean up the APK.
+• Imports show progress and open the project when finished.
+• Image to XML traces cleaner colour groups and shapes.
+• Graphics startup recovers from a native driver crash.

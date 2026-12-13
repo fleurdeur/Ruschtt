@@ -1,0 +1,12 @@
+name = "schnitt-tiktok-profile"
+main = "worker.js"
+compatibility_date = "2026-11-15"
+workers_dev = true
+
+[[kv_namespaces]]
+binding = "TIKTOK_KV"
+id = "83e3404c0e7e4bea8171b9381c645913"
+
+# Secrets (wrangler secret put): ADMIN_TOKEN — enables POST /admin/profile
+# manual overrides so the pipeline profile can be corrected instantly when
+# TikTok patches a lane, without an app release.

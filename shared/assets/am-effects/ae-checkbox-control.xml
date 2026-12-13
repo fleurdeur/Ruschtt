@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  CHECKBOX CONTROL — o `ADBE Checkbox Control` do After Effects (0.768.0)
+  Expressão lê como `effect("Ativar")("Checkbox")`. Padrão: desligado (false).
+-->
+<effect
+    id="nova.effect.aecheckboxcontrol"
+    name="Checkbox Control"
+    name-en="Checkbox Control"
+    desc="O Checkbox Control do After Effects: um sim-ou-não que uma expressão da camada pode ler."
+    desc-en="After Effects' Checkbox Control: a boolean an expression on the layer can read. Draws nothing."
+    category="expressao"
+    tags="expression,expressao,controle,checkbox,bool,after effects">
+
+    <params>
+        <texture id="inputImg" src="content" />
+        <switch id="checkbox" label="Checkbox" default="false" />
+    </params>
+
+    <shader><![CDATA[
+void main() {
+    ivec2 T = textureSize(inputImg, 0);
+    fragColor = texelFetch(inputImg, ivec2(min(floor(acScreenNorm * vec2(T)), vec2(T) - 1.0)), 0);
+}
+]]></shader>
+</effect>
+

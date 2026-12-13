@@ -1,0 +1,103 @@
+{
+ "id": "afterz-556",
+ "name": "[Z+] Edge Line",
+ "category": "stylize",
+ "description": "Finds edges in a photo or video layer by detecting sharp changes in luminance between nearby pixels.",
+ "params": [
+  {
+   "id": "smoothing",
+   "label": "Smoothing",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_smoothing",
+   "min": 1,
+   "max": 10,
+   "step": 0.01
+  },
+  {
+   "id": "threshold",
+   "label": "Threshold",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_threshold",
+   "min": 0,
+   "max": 1,
+   "step": 0.001
+  },
+  {
+   "id": "amp",
+   "label": "Amplitude",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_amp",
+   "min": 0,
+   "max": 10,
+   "step": 0.01
+  },
+  {
+   "id": "alpha",
+   "label": "Alpha",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_alpha",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "color2",
+   "label": "Color BG",
+   "type": "color",
+   "default": "#FF000000",
+   "shaderId": "amzp_color2"
+  },
+  {
+   "id": "color1",
+   "label": "Color FG",
+   "type": "color",
+   "default": "#FF00FFFF",
+   "shaderId": "amzp_color1"
+  },
+  {
+   "id": "blendMode",
+   "label": "Blending Mode",
+   "type": "choice",
+   "default": 0,
+   "shaderId": "amzp_blendMode",
+   "options": [
+    "NORMAL",
+    "MULTIPLY",
+    "SCREEN"
+   ],
+   "optionValues": [
+    0,
+    1,
+    2
+   ]
+  },
+  {
+   "id": "fix",
+   "label": "Fix Noise",
+   "type": "switch",
+   "default": true,
+   "shaderId": "amzp_fix"
+  },
+  {
+   "id": "newMode",
+   "label": "New Mode",
+   "type": "switch",
+   "default": true,
+   "shaderId": "amzp_newMode"
+  },
+  {
+   "id": "invert",
+   "label": "Invert",
+   "type": "switch",
+   "default": false,
+   "shaderId": "amzp_invert"
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 size;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float amzp_smoothing;\nuniform float amzp_threshold;\nuniform float amzp_amp;\nuniform float amzp_alpha;\nlayout(color) uniform half4 amzp_color2;\nlayout(color) uniform half4 amzp_color1;\nuniform float amzp_blendMode;\nuniform float amzp_fix;\nuniform float amzp_newMode;\nuniform float amzp_invert;\n        const float3 luminanceWeighting = float3(0.2126, 0.7152, 0.0722);\n        void amzRender() {\n            float2 st = amzScreenNorm();\n            float2 fragSize = float2(1.)/getTexSize((screen.zw/1.0)) * amzp_smoothing;\n            float w = dot(float3(1.),amzTexture(0, float2(amzScreenNorm().x - fragSize.x, amzScreenNorm().y) ).rgb*luminanceWeighting);\n            float e = dot(float3(1.),amzTexture(0, float2(amzScreenNorm().x + fragSize.x, amzScreenNorm().y) ).rgb*luminanceWeighting);\n            float n = dot(float3(1.),amzTexture(0, float2(amzScreenNorm().x, amzScreenNorm().y + fragSize.y) ).rgb*luminanceWeighting);\n            float s = dot(float3(1.),amzTexture(0, float2(amzScreenNorm().x, amzScreenNorm().y - fragSize.y) ).rgb*luminanceWeighting);\n            float nw = dot(float3(1.),amzTexture(0, float2(amzScreenNorm().x - fragSize.x, amzScreenNorm().y + fragSize.y) ).rgb*luminanceWeighting);\n            float ne = dot(float3(1.),amzTexture(0, float2(amzScreenNorm().x + fragSize.x, amzScreenNorm().y + fragSize.y) ).rgb*luminanceWeighting);\n            float sw = dot(float3(1.),amzTexture(0, float2(amzScreenNorm().x - fragSize.x, amzScreenNorm().y - fragSize.y) ).rgb*luminanceWeighting);\n            float se = dot(float3(1.),amzTexture(0, float2(amzScreenNorm().x + fragSize.x, amzScreenNorm().y - fragSize.y) ).rgb*luminanceWeighting);\n            float v = nw * 3. + n * 10. + ne * 3. + sw * -3. + s * -10. + se * -3.;\n            float h = nw * -3. + w * -10. + sw * -3. + ne * 3. + e * 10. + se * 3.;\n            float4 texColor = amzTexture(0, amzScreenNorm());\n            if ((amzp_fix>0.5)) { v *= v; h *= h; }\n            v *= amzp_amp;\n            h *= amzp_amp;\n           float g = clamp(sqrt(h*h + v*v)-amzp_threshold, 0., 1.);\n            float edge = sqrt(h*h + v*v);\n            float4 keyColor = float4(1,1,1,1);\n            float4 colour = float4(edge*keyColor.r, edge*keyColor.g, edge*keyColor.b, 1.0);\n            float4 edgeLine = clamp(colour-amzp_threshold,0.0,1.0)*1.0/(1.0-amzp_threshold);\n            float4 edgeNew = float4(1.-edgeLine.r, 1.-edgeLine.g, 1.-edgeLine.b, edgeLine.a ) * texColor.a;\n            float4 edgeOld;\n            float4 edgeNewFinal;\n            const float3 luminanceWeighting = float3(0.2126, 0.7152, 0.0722);\n            float4 edgeFinal;\n            float luminance = dot(edgeNew.rgb, luminanceWeighting);\n            edgeFinal = mix(amzp_color1,amzp_color2,luminance)*edgeNew.a;\n            float4 xnxx = edgeFinal;\n            if( (amzp_invert>0.5) ) {\n            edgeNewFinal = float4( 1.-xnxx.r, 1.-xnxx.g, 1.-xnxx.b, xnxx.a ) * texColor.a;\n            edgeOld = float4(g,g,g,1.) * texColor; }\n            else {\n            edgeNewFinal = edgeFinal * texColor.a;\n            edgeOld = float4(1.-g,1.-g,1.-g,1.) * texColor.a; }\n            float4 factor = (amzp_newMode>0.5)? edgeNewFinal : edgeOld;\n        float4 resultfinal;\n        if( int(amzp_blendMode)==0 ) {\n            resultfinal = factor * texColor.a;\n        } else if( int(amzp_blendMode)==1 ) {\n            float4 c = factor + float4(1.)*(1.-factor.a);\n            resultfinal = float4((texColor.rgb/texColor.a)*c.rgb,1.0) * texColor.a;\n        } else if( int(amzp_blendMode)==2 ) {\n            resultfinal = float4( 1.-((1.-(texColor.rgb/texColor.a))*(1.-factor.rgb)),1.0) * texColor.a;\n        }\n     amzOutput = mix(texColor, resultfinal, amzp_alpha);\n        }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n",
+ "stages": []
+}

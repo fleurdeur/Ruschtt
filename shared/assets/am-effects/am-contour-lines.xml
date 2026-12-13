@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ============================================================================
+   LINHAS DE CONTORNO — o Contour Lines do Alight Motion, conta por conta (0.536.0)
+  ============================================================================
+
+  Pedido do snow (14/10/2026): "agora bora para os efeito 100% iguais o do alightmotion, comece pelo
+  efeito linhas de contorno". Mesmos parâmetros, mesmos ids e mesmos padrões do
+  `com.alightcreative.contour` (um projeto do AM importado cai direto aqui). A conta foi LIDA do
+  efeito do AM 5.0.281 (`assets/effects/contour.xml` do APK descompactado, como o Oscilar) e escrita
+  de novo aqui; o arquivo do AM não entra no repositório. A conferência é `tools/amcontour`: o efeito
+  do AM rodado na GPU do PC ao lado deste.
+
+  O QUE O EFEITO DO AM FAZ (e este repete):
+
+  - As medidas (Início, Largura) são em "pixels de 1024 × 1024": multiplicadas pela diagonal do
+    buffer ÷ a diagonal de 1024². Numa composição 1080 × 1920, 10 viram 15,2 px. Por isso o efeito
+    é do mesmo tamanho em qualquer resolução (prévia reduzida inclusive: `screen-scale="safe"`).
+  - A distância até a parte opaca (alfa > 0) é exata, em dois passes: o 1º acha, em cada linha, o
+    pixel opaco mais perto na horizontal (de −N a N − 1, N = Início + Largura, inteiro); o 2º
+    procura, na coluna, o menor √(dx² + dy²). Longe de tudo, a distância vale 2 · (Início + Largura).
+  - Entre os passes a distância vai num buffer de 8 bits como fração de 16383, em dois canais
+    (passo de 0,25 px) — e é essa distância ARREDONDADA que desenha as linhas. Repetido aqui.
+  - p = (distância − Início) ÷ Largura, de 0 a 1. As linhas são faixas de p: `Contagem` linhas e
+    `Contagem − 1` vãos do mesmo tamanho; a Fase desliza as faixas (o período é 1 + 1/(2 · Contagem),
+    então uma linha que sai por fora volta por dentro). Borda suave de meio pixel nas duas pontas
+    da faixa toda; dentro dela, a borda de cada linha também tem meio pixel. "Desaparecer" apaga do
+    lado de dentro para fora (1 − p, suave).
+  - Só fora da camada: a linha é multiplicada por (1 − alfa da camada). "Preencher" é a opacidade da
+    própria camada (0 = só as linhas).
+  - A mistura é a do AM, em cor pré-multiplicada: camada · Preencher · (1 − linha.a) + linha. Aqui o
+    buffer é de alfa reto (ARQUITETURA.md): a conta é feita pré-multiplicada e devolvida reta.
+-->
+<effect
+    id="nova.effect.am-contour-lines"
+    name="Linhas de contorno"
+    name-en="Contour Lines"
+    desc="Desenha uma ou mais linhas ao redor dos contornos das partes opacas da camada (o Contour Lines do Alight Motion)."
+    desc-en="Draws one or more lines around the contours of the opaque parts of the layer (Alight Motion's Contour Lines)."
+    category="stylize"
+    tags="contorno,linhas,borda,outline,contour,sticker,alight motion"
+    screen-scale="safe">
+
+    <params>
+        <texture id="inputImg" src="content" />
+        <texture id="distX" src="buffer" />
+
+        <color id="color" label="Cor" default="#FF2D1EF6" />
+        <slider id="offset" label="Início" default="10.0" min="0.0" max="150.0" step="0.1" snap="0.0" />
+        <slider id="width" label="Largura" default="5.0" min="0.0" max="100.0" step="0.1" />
+        <slider id="alpha" label="Alfa" default="1.0" min="0.0" max="1.0" step="0.01" type="relative-percent" snap="1.0" />
+        <slider id="fill" label="Preencher" default="1.0" min="0.0" max="1.0" step="0.01" type="relative-percent" snap="0.0,1.0" />
+        <slider id="count" label="Contagem" default="1.0" min="1.0" max="10.0" step="1.0" type="integer" />
+        <slider id="phase" label="Fase" default="0.0" min="-999.0" max="999.0" step="0.01" snap="0.0" ticks="-2.0,-1.0,0.0,1.0,2.0" />
+        <switch id="fade" label="Desaparecer" default="false" />
+    </params>
+
+    <!-- Na vitrine, a linha padrão cai fora da amostra: quatro linhas que enchem a margem dela. (vitrine, 0.664.0) -->
+    <!-- Amostra: a figura solta no xadrez — a sombra/borda precisa de espaço transparente em volta (vitrine, 0.665.0). -->
+    <preview amostra="figura">
+        <set param="offset" value="0.0" />
+        <set param="width" value="48.0" />
+        <set param="count" value="4.0" />
+    </preview>
+
+
+
+    <passes>
+        <pass target="distX" />
+        <pass />
+    </passes>
+
+    <shader><![CDATA[
+// O buffer guarda a distância como fração deste teto (16 bits em dois canais de 8).
+const float TETO = 16383.0;
+
+vec2 guardar(float d) {
+    float v = d / TETO;
+    float baixo = fract(v * 255.0);
+    return vec2(v - baixo / 255.0, baixo);
+}
+
+float ler(vec2 rg) {
+    return (rg.x + rg.y / 255.0) * TETO;
+}
+
+// O smoothstep com as pontas em qualquer ordem (o GLSL não garante o resultado com e0 > e1).
+float degrau(float e0, float e1, float x) {
+    float t = clamp((x - e0) / (e1 - e0), 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
+
+void main() {
+    // "Pixels de 1024²" → pixels deste buffer.
+    float escala = length(acResolution) / length(vec2(1024.0));
+    float inicio = offset * escala;
+    float largura = width * escala;
+    float alcance = inicio + largura;
+    int n = max(1, int(alcance));
+    float longe = alcance * 2.0;
+
+    if (acPass == 0) {
+        // Na linha: o pixel opaco mais perto, de −n a n − 1. Do centro para fora, o primeiro achado é o menor.
+        float melhor = longe;
+        for (int k = 0; k <= n; k++) {
+            if (texture(inputImg, acScreenNorm + vec2(-float(k) * acTexelSize.x, 0.0)).a > 0.0
+                || (k < n && texture(inputImg, acScreenNorm + vec2(float(k) * acTexelSize.x, 0.0)).a > 0.0)) {
+                melhor = float(k);
+                break;
+            }
+        }
+        fragColor = vec4(guardar(melhor), 0.0, 0.0);
+        return;
+    }
+
+    // Na coluna: o menor √(dx² + dy²), de −n a n − 1 linhas. O lado que fica de fora (o +n) é o de CIMA na
+    // tela, como no AM; `sentido` acha o "para cima" no buffer (conteúdo de camada: linha 0 no topo).
+    float sentido = acEntradaDePe == 1 ? 1.0 : -1.0;
+    float melhor = 1e9;
+    for (int k = 0; k <= n; k++) {
+        float dy = float(k);
+        if (dy >= melhor) break;    // daqui para fora nada fica mais perto
+        float dx = ler(texture(distX, acScreenNorm - vec2(0.0, sentido * dy * acTexelSize.y)).rg);
+        melhor = min(melhor, length(vec2(dx, dy)));
+        if (k < n) {
+            dx = ler(texture(distX, acScreenNorm + vec2(0.0, sentido * dy * acTexelSize.y)).rg);
+            melhor = min(melhor, length(vec2(dx, dy)));
+        }
+    }
+
+    vec4 base = texture(inputImg, acScreenNorm);
+    vec4 camada = vec4(base.rgb * base.a, base.a) * fill;   // pré-multiplicada
+
+    float linha = 0.0;
+    if (largura > 0.0) {
+        float aa = 1.0 / largura / 2.0;
+        float p = clamp((melhor - inicio) / largura, 0.0, 1.0);
+        float faixas = count * 2.0 - 1.0;
+        float mascara = fade
+            ? degrau(1.0, 0.0, p) * degrau(0.0, aa, p)
+            : degrau(0.0, aa, p) * degrau(1.0, 1.0 - aa, p);
+        linha = degrau(1.0 + aa, 1.0 - aa, mod(mod(p + phase, 1.0 + 1.0 / (count * 2.0)) * faixas, 2.0)) * mascara;
+    }
+
+    vec4 c = color * (alpha * linha * (1.0 - base.a));
+    vec4 saida = camada * (1.0 - c.a) + c;
+    fragColor = saida.a > 0.0 ? vec4(saida.rgb / saida.a, saida.a) : vec4(0.0);
+}
+    ]]></shader>
+</effect>
+

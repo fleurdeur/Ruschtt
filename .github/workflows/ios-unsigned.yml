@@ -1,0 +1,111 @@
+name: iOS unsigned IPA
+
+# Builds an UNSIGNED .ipa on a free macOS runner for AltStore / SideStore /
+# Sideloadly (they re-sign on install with the user's Apple ID).
+#
+# This workflow is the automation half; it needs an Xcode project to exist
+# in the repo. The Schnitt iOS port is not in the tree yet, so a run with no
+# project fails fast with an explicit message instead of a cryptic
+# xcodebuild error (see docs/IOS.md for what the port needs).
+
+on:
+  workflow_dispatch:
+    inputs:
+      scheme:
+        description: "Xcode scheme (blank = first scheme of the project)"
+        required: false
+        default: ""
+      configuration:
+        description: "Build configuration"
+        required: false
+        default: "Release"
+
+permissions:
+  contents: read
+
+jobs:
+  unsigned-ipa:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate the Xcode project (XcodeGen)
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f ios/project.yml ]; then
+            if ! command -v xcodegen >/dev/null 2>&1; then brew install xcodegen; fi
+            (cd ios && xcodegen generate)
+          fi
+
+      - name: Find the Xcode project
+        id: find
+        shell: bash
+        run: |
+          set -euo pipefail
+          WS=$(find . -name "*.xcworkspace" -not -path "./third_party/*" -not -path "./experimental/*" -not -path "./.git/*" | head -n1 || true)
+          PROJ=$(find . -name "*.xcodeproj" -not -path "./third_party/*" -not -path "./experimental/*" -not -path "./.git/*" | head -n1 || true)
+          if [ -n "$WS" ]; then
+            echo "container=$WS" >> "$GITHUB_OUTPUT"
+            echo "flag=-workspace" >> "$GITHUB_OUTPUT"
+          elif [ -n "$PROJ" ]; then
+            echo "container=$PROJ" >> "$GITHUB_OUTPUT"
+            echo "flag=-project" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::No Xcode workspace/project found. The iOS app source must be added first - see docs/IOS.md. Nothing to compile."
+            exit 1
+          fi
+
+      - name: Resolve scheme
+        id: scheme
+        shell: bash
+        run: |
+          set -euo pipefail
+          WANTED="${{ inputs.scheme }}"
+          if [ -n "$WANTED" ]; then
+            echo "scheme=$WANTED" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          SCHEMES=$(xcodebuild ${{ steps.find.outputs.flag }} "${{ steps.find.outputs.container }}" -list -json 2>/dev/null \
+            | python3 -c "import json,sys; d=json.load(sys.stdin); print(' '.join(d.get('workspace',d.get('project',{})).get('schemes',[])))")
+          FIRST=$(echo "$SCHEMES" | awk '{print $1}')
+          if [ -z "$FIRST" ]; then
+            echo "::error::No shared scheme found. Mark the app scheme as shared in Xcode."
+            exit 1
+          fi
+          echo "scheme=$FIRST" >> "$GITHUB_OUTPUT"
+
+      - name: Archive (unsigned)
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild archive \
+            ${{ steps.find.outputs.flag }} "${{ steps.find.outputs.container }}" \
+            -scheme "${{ steps.scheme.outputs.scheme }}" \
+            -configuration "${{ inputs.configuration }}" \
+            -destination "generic/platform=iOS" \
+            -archivePath build/App.xcarchive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" PROVISIONING_PROFILE_SPECIFIER=""
+
+      - name: Package unsigned IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP=$(find build/App.xcarchive/Products/Applications -maxdepth 1 -name "*.app" | head -n1)
+          if [ -z "$APP" ]; then
+            echo "::error::Archive contains no .app product."
+            exit 1
+          fi
+          rm -rf build/Payload && mkdir -p build/Payload
+          cp -R "$APP" build/Payload/
+          cd build
+          /usr/bin/zip -qry Schnitt-unsigned.ipa Payload
+          ls -lh Schnitt-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Schnitt-unsigned-ipa
+          path: build/Schnitt-unsigned.ipa
+          if-no-files-found: error

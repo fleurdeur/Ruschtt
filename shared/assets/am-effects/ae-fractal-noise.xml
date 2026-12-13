@@ -1,0 +1,654 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ============================================================================
+   FRACTAL NOISE — o FractalNoise.aex do After Effects 2023 (ADBE Fractal Noise)
+  ============================================================================
+
+  Pedido do snow (26/11/2026): o Fractal Noise "100% igual" ao After Effects.
+
+  DE ONDE VEIO (tools/fractalnoise): o plugin descompilado (Ghidra + o assembly) e rodado FORA do AE como oráculo
+  (`leitura/host.py`); `modelo/modelo.py` é a mesma conta em numpy (double) e bate 0 px com o oráculo nos 17 tipos
+  (`modelo/tipos.py`: cada tipo × 17 casos de ruído, contraste, overflow, rotação, sub, evolução, semente). O AE em
+  Software Only bate 0 px com o oráculo (a GPU do AE, OpenCL, é outra conta: diferenças de 1 nível).
+
+  A CONTA (endereços do FractalNoise.aex):
+  - a grade (0x1800129e0): 64 × 64 valores, a B-spline no tempo (× 0,19) entre os sorteios de 6 sementes; a chave é
+    a Evolution em quartos de volta (16.16) + a Random Seed; a fração da volta anda na B-spline (passe 0).
+  - o índice embaralhado L(a, b) = T[((a ^ (b >> 5)) & 63)·64 + ((b ^ (a >> 5)) & 63)], periódico em 2048.
+  - ruídos: Block (com Best = borda misturada com o vizinho, largura 0,35·f·rᵏ), Linear, Soft Linear (smoothstep),
+    Spline (B-spline 4 × 4). Os Dynamic e o Threads leem o GRADIENTE (0x180011500): Block = diferença com células
+    sorteadas longe × 0,1, Linear passo 0,2, Soft Linear passo 0,001 × 150, Spline passo 0,001 × 400.
+  - as oitavas: coordenada girada pelo Rotation e escalada por 1,5/Scale; a cada oitava gira pelo Sub Rotation e
+    escala por 100/Sub Scaling; a constante da oitava (7913,17 / 9711,73 + o Sub Offset, × rᵏ) cresce até 10⁹ e o
+    plugin a soma em DOUBLE — aqui ela é calculada uma vez, em double emulado, no passe 0 (reduzida por 2048).
+  - cada tipo junta as oitavas do seu jeito (ver `fractal`); o resultado × Contrast (normalizado em Basic, Dynamic e
+    Subscale) + Brightness vira o byte pelo Overflow (0x18000db80): Clip, Soft Clamp, Wrap Back, HDR (= Clip em 8 bpc).
+  - Complexity acima de 4 para antes da oitava passar de 1,2 ciclo por pixel.
+
+  O Blending Mode e a Opacity do efeito são os do motor (`blend="true"`): a Opacity é a mistura.
+  FORA (ainda): o Blending Mode "None" (sai como Normal), 16/32 bpc (o Allow HDR Results não passa de 1).
+-->
+<effect
+    id="nova.effect.aefractalnoise"
+    name="Ruído fractal do AE"
+    name-en="Fractal Noise"
+    desc="O Fractal Noise do After Effects: os 17 tipos (Basic, Turbulent, Dynamic, Max, Smeary, Swirly, Rocky, Cloudy, Terrain…), com o mesmo resultado do AE."
+    desc-en="After Effects' Fractal Noise: all 17 types (Basic, Turbulent, Dynamic, Max, Smeary, Swirly, Rocky, Cloudy, Terrain…), matching After Effects."
+    category="procedural"
+    blend="true"
+    tags="fractal noise,ruido fractal,ruido,noise,nuvem,cloud,fumaca,smoke,turbulent,dynamic,textura,mapa,gerador,after effects">
+
+    <params>
+        <texture id="inputImg" src="content" />
+        <texture id="grade" src="buffer" width="64" height="65" />
+
+        <selector id="tipo" label="Fractal Type" default="0"
+                  options="Basic|Turbulent Smooth|Turbulent Basic|Turbulent Sharp|Dynamic|Dynamic Progressive|Dynamic Twist|Max|Smeary|Swirly|Rocky|Cloudy|Terrain|Subscale|Small Bumps|Strings|Threads" />
+        <selector id="ruido" label="Noise Type" default="2" options="Block|Linear|Soft Linear|Spline" />
+        <switch id="inverter" label="Invert" default="false" />
+        <slider id="contraste" label="Contrast" default="100.0" min="0.0" max="10000.0" step="0.1" snap="100.0" />
+        <slider id="brilho" label="Brightness" default="0.0" min="-10000.0" max="10000.0" step="0.1" snap="0.0" />
+        <selector id="overflow" label="Overflow" default="3" options="Clip|Soft Clamp|Wrap Back|Allow HDR Results" />
+
+        <slider id="rotacao" group="Transform" label="Rotation" default="0.0" min="-32000.0" max="32000.0" step="0.1" type="angle" snap="0.0" />
+        <switch id="uniforme" group="Transform" label="Uniform Scaling" default="true" />
+        <slider id="escala" group="Transform" label="Scale" default="100.0" min="1.0" max="10000.0" step="0.1" snap="100.0" showIf="uniforme=true" />
+        <slider id="largura" group="Transform" label="Scale Width" default="100.0" min="1.0" max="10000.0" step="0.1" snap="100.0" showIf="uniforme=false" />
+        <slider id="altura" group="Transform" label="Scale Height" default="100.0" min="1.0" max="10000.0" step="0.1" snap="100.0" showIf="uniforme=false" />
+        <point id="offset" group="Transform" label="Offset Turbulence" defaultX="0.5" defaultY="0.5" min="-2.0" max="3.0" unit="px" />
+        <switch id="perspectiva" group="Transform" label="Perspective Offset" default="false" />
+
+        <slider id="complexidade" label="Complexity" default="6.0" min="1.0" max="20.0" step="0.1" snap="6.0" />
+
+        <slider id="influencia" group="Sub Settings" label="Sub Influence (%)" default="70.0" min="0.0" max="10000.0" step="0.1" snap="70.0" />
+        <slider id="subEscala" group="Sub Settings" label="Sub Scaling" default="56.0" min="10.0" max="10000.0" step="0.1" snap="56.0" />
+        <slider id="subRotacao" group="Sub Settings" label="Sub Rotation" default="0.0" min="-32000.0" max="32000.0" step="0.1" type="angle" snap="0.0" />
+        <point id="subOffset" group="Sub Settings" label="Sub Offset" defaultX="0.0" defaultY="0.0" min="-3.0" max="3.0" unit="px" />
+        <switch id="centro" group="Sub Settings" label="Center Subscale" default="false" />
+
+        <slider id="evolucao" label="Evolution" default="0.0" min="-32000.0" max="32000.0" step="1.0" type="angle" snap="0.0" />
+        <switch id="ciclo" group="Evolution Options" label="Cycle Evolution" default="false" />
+        <slider id="revolucoes" group="Evolution Options" label="Cycle (in Revolutions)" default="1.0" min="1.0" max="88.0" step="1.0" type="integer" showIf="ciclo=true" />
+        <slider id="semente" group="Evolution Options" label="Random Seed" default="0.0" min="0.0" max="100000.0" step="1.0" type="integer" />
+    </params>
+
+    <passes>
+        <pass target="grade" />   <!-- 0: a grade 64 × 64 (linhas 0–63) e a constante de cada oitava em double (linha 64) -->
+        <pass />                  <!-- 1: o ruído -->
+    </passes>
+
+    <shader><![CDATA[
+
+int z0;   // 0, mas o compilador não sabe: os laços do double emulado não são desenrolados
+
+// ============================================================ o double emulado (o do cc-lens.xml / CC Vector Blur)
+// uvec2(alto, baixo) com os bits de um double IEEE-754. Só números normais e zero.
+const uvec2 D_UM = uvec2(0x3FF00000u, 0u);
+const uvec2 D_X0 = uvec2(0x40BEE92Bu, 0x851EB852u);   // 7913,17
+const uvec2 D_Y0 = uvec2(0x40C2F7DDu, 0x70A3D70Au);   // 9711,73
+
+bool dZero(uvec2 a) { return (a.x & 0x7FFFFFFFu) == 0u && a.y == 0u; }
+uint dSinal(uvec2 a) { return a.x >> 31; }
+int dExpo(uvec2 a) { return int((a.x >> 20) & 0x7FFu) - 1023; }
+uvec2 dMant(uvec2 a) { return uvec2((a.x & 0xFFFFFu) | 0x100000u, a.y); }
+uvec2 dNeg(uvec2 a) { return dZero(a) ? a : uvec2(a.x ^ 0x80000000u, a.y); }
+uvec2 dEscala2(uvec2 a, int k) { return dZero(a) ? a : uvec2(a.x + uint(k << 20), a.y); }
+
+uvec2 soma64(uvec2 a, uvec2 b) { uint lo = a.y + b.y; return uvec2(a.x + b.x + (lo < a.y ? 1u : 0u), lo); }
+uvec2 sub64(uvec2 a, uvec2 b) { return uvec2(a.x - b.x - (a.y < b.y ? 1u : 0u), a.y - b.y); }
+bool menor64(uvec2 a, uvec2 b) { return a.x < b.x || (a.x == b.x && a.y < b.y); }
+uvec2 shl64(uvec2 a, int n) {
+    if (n == 0) return a;
+    if (n >= 64) return uvec2(0u);
+    if (n >= 32) return uvec2(a.y << (n - 32), 0u);
+    return uvec2((a.x << n) | (a.y >> (32 - n)), a.y << n);
+}
+uvec2 shr64(uvec2 a, int n) {
+    if (n == 0) return a;
+    if (n >= 64) return uvec2(0u);
+    if (n >= 32) return uvec2(0u, a.x >> (n - 32));
+    return uvec2(a.x >> n, (a.y >> n) | (a.x << (32 - n)));
+}
+uvec2 dMontar(uint s, int e, uvec2 m) {
+    return uvec2((s << 31) | (uint(e + 1023) << 20) | (m.x & 0xFFFFFu), m.y);
+}
+uvec2 dArredondar(uint s, int e, uvec2 m56) {
+    uint extra = m56.y & 7u;
+    uvec2 m = shr64(m56, 3);
+    if (extra > 4u || (extra == 4u && (m.y & 1u) == 1u)) m = soma64(m, uvec2(0u, 1u));
+    if (m.x >= 0x200000u) { m = shr64(m, 1); e += 1; }
+    return dMontar(s, e, m);
+}
+uvec2 dMul(uvec2 a, uvec2 b) {
+    if (dZero(a) || dZero(b)) return uvec2((dSinal(a) ^ dSinal(b)) << 31, 0u);
+    uvec2 ma = dMant(a), mb = dMant(b);
+    uint A[4];
+    uint B[4];
+    uint P[8];
+    A[0] = ma.y & 0xFFFFu; A[1] = ma.y >> 16; A[2] = ma.x & 0xFFFFu; A[3] = ma.x >> 16;
+    B[0] = mb.y & 0xFFFFu; B[1] = mb.y >> 16; B[2] = mb.x & 0xFFFFu; B[3] = mb.x >> 16;
+    for (int i = 0; i < 8; i++) P[i] = 0u;
+    for (int i = 0; i < 4; i++) {
+        uint c = 0u;
+        for (int j = 0; j < 4; j++) {
+            uint t = A[i] * B[j] + P[i + j] + c;
+            P[i + j] = t & 0xFFFFu;
+            c = t >> 16;
+        }
+        P[i + 4] = c;
+    }
+    uvec2 alto = uvec2((P[7] << 16) | P[6], (P[5] << 16) | P[4]);
+    uvec2 baixo = uvec2((P[3] << 16) | P[2], (P[1] << 16) | P[0]);
+    int e = dExpo(a) + dExpo(b);
+    int sh = 49;
+    if ((alto.x & 0x200u) != 0u) { sh = 50; e += 1; }
+    uvec2 m = shl64(alto, 64 - sh) | shr64(baixo, sh);
+    if (shl64(baixo, 64 - sh) != uvec2(0u)) m.y |= 1u;
+    return dArredondar(dSinal(a) ^ dSinal(b), e, m);
+}
+uvec2 dSoma(uvec2 a, uvec2 b) {
+    if (dZero(a)) return dZero(b) ? uvec2((dSinal(a) & dSinal(b)) << 31, 0u) : b;
+    if (dZero(b)) return a;
+    if (menor64(uvec2(a.x & 0x7FFFFFFFu, a.y), uvec2(b.x & 0x7FFFFFFFu, b.y))) { uvec2 t = a; a = b; b = t; }
+    int e = dExpo(a);
+    int d = e - dExpo(b);
+    uvec2 ma = shl64(dMant(a), 3), mb = shl64(dMant(b), 3);
+    if (d >= 60) {
+        mb = uvec2(0u, 1u);
+    } else if (d > 0) {
+        uvec2 r = shr64(mb, d);
+        if (shl64(r, d) != mb) r.y |= 1u;
+        mb = r;
+    }
+    uvec2 m;
+    if (dSinal(a) == dSinal(b)) {
+        m = soma64(ma, mb);
+        if (m.x >= 0x1000000u) {
+            uint st = m.y & 1u;
+            m = shr64(m, 1);
+            m.y |= st;
+            e += 1;
+        }
+    } else {
+        m = sub64(ma, mb);
+        if (m == uvec2(0u)) return uvec2(0u);
+        while (m.x < 0x800000u) { m = shl64(m, 1); e -= 1; }
+    }
+    return dArredondar(dSinal(a), e, m);
+}
+uvec2 dSub(uvec2 a, uvec2 b) { return dSoma(a, dNeg(b)); }
+uvec2 dDiv(uvec2 a, uvec2 b) {
+    uint s = dSinal(a) ^ dSinal(b);
+    if (dZero(a)) return uvec2(s << 31, 0u);
+    uvec2 ma = dMant(a), mb = dMant(b);
+    int e = dExpo(a) - dExpo(b);
+    if (menor64(ma, mb)) { ma = shl64(ma, 1); e -= 1; }
+    uvec2 q = uvec2(0u), resto = ma;
+    for (int i = 0; i < 55 + z0; i++) {
+        q = shl64(q, 1);
+        if (!menor64(resto, mb)) { resto = sub64(resto, mb); q.y |= 1u; }
+        resto = shl64(resto, 1);
+    }
+    q = shl64(q, 1);
+    if (resto != uvec2(0u)) q.y |= 1u;
+    return dArredondar(s, e, q);
+}
+/** trunc (para o zero), para |a| < 2^31. */
+int dTrunc(uvec2 a) {
+    if (dZero(a)) return 0;
+    int e = dExpo(a);
+    if (e < 0) return 0;
+    if (e > 30) return dSinal(a) == 1u ? -0x7FFFFFFF : 0x7FFFFFFF;
+    int v = int(shr64(dMant(a), 52 - e).y);
+    return dSinal(a) == 1u ? -v : v;
+}
+uvec2 dDeInt(int i) {
+    if (i == 0) return uvec2(0u);
+    uint u = uint(abs(i));
+    int e = 31;
+    while ((u & 0x80000000u) == 0u) { u <<= 1; e--; }
+    return dMontar(i < 0 ? 1u : 0u, e, shl64(uvec2(0u, u), 21));
+}
+uvec2 dDeFloat(float f) {
+    uint b = floatBitsToUint(f);
+    uint E = (b >> 23) & 0xFFu;
+    if (E == 0u) return uvec2(b & 0x80000000u, 0u);
+    uvec2 m = shl64(uvec2(0u, b & 0x7FFFFFu), 29);
+    return uvec2((b & 0x80000000u) | (uint(int(E) - 127 + 1023) << 20) | m.x, m.y);
+}
+
+// ============================================================ os controles, como o setup do plugin (0x180011b70)
+const float GRAU = 0.017453292519943295;
+int TIPO;        // o número do AE (1, 3, 4, 5, 7, 8, 9, 11..20)
+int RUIDO;       // 1 Block (só sem Best), 2 Linear, 3 Soft Linear, 4 Spline, 666 o Block da qualidade Best
+int OVERFLOW;    // 1..10 (Invert soma 4; 9 e 10 = o Soft Clamp simétrico dos tipos de meio-tom)
+float CONTRASTE, BRILHO, SUBINF, R, F, FX, FY, RC, RS, M_D, M_E, M_F, M_10, W0, FRAC;
+int N;
+vec2 OFF;        // o Offset Turbulence, em px da camada
+float LARG, ALT; // a camada, em px dela
+
+/** O parâmetro FIXED como o plugin recebe: raw/65536 em float32. */
+float fixo(float v) { return float(int(round(v * 65536.0))) / 65536.0; }
+
+void preparar(vec2 cheia, float esc) {
+    int tipos[17] = int[17](1, 3, 4, 5, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20);
+    TIPO = tipos[clamp(tipo, 0, 16)];
+    RUIDO = clamp(ruido, 0, 3) + 1;
+    LARG = cheia.x / esc;
+    ALT = cheia.y / esc;
+    OFF = offset * vec2(LARG, ALT);
+    CONTRASTE = fixo(contraste) * 2.55;
+    BRILHO = fixo(brilho) * 2.55;
+    float cx = fixo(complexidade);
+    OVERFLOW = clamp(overflow, 0, 3) + 1;
+    if (CONTRASTE <= 0.0) { CONTRASTE = 0.0; cx = 1.0; }
+    if (RUIDO == 1) RUIDO = 666;   // a qualidade Best
+    SUBINF = fixo(influencia) * 0.01;
+    R = 100.0 / fixo(subEscala);
+    if (inverter) { OVERFLOW += 4; BRILHO = -BRILHO; }
+    if (TIPO == 1 || TIPO == 7 || TIPO == 8 || TIPO == 9 || TIPO == 14 || TIPO == 17) {
+        if (OVERFLOW == 2) OVERFLOW = 9;
+        else if (OVERFLOW == 6) OVERFLOW = 10;
+    }
+    float ex = uniforme ? fixo(escala) : fixo(largura);
+    float ey = uniforme ? fixo(escala) : fixo(altura);
+    FY = 1.5 / ey;
+    FX = 1.5 / ex;
+    F = min(FX, FY);
+    float a = fixo(rotacao) * GRAU;
+    float c = cos(a), s = sin(a);
+    M_F = s * FX;
+    M_10 = -FY * c;
+    M_D = FX * c;
+    M_E = FY * s;
+    float a2 = fixo(subRotacao) * GRAU;
+    RC = cos(a2) * R;
+    RS = sin(a2) * R;
+    if (cx > 4.0) {
+        float fq = F;
+        for (int i = 1; i < 40; i++) {
+            if (int(floor(cx + 2.0)) <= i) break;
+            fq *= R;
+            if (1.2 <= fq) {
+                float c2 = (1.2 - fq / R) / (fq - fq / R) + float(i - 1);
+                cx = max(min(cx, c2), 4.0);
+                break;
+            }
+        }
+    }
+    W0 = F * 0.35;
+    N = int(floor(cx));
+    FRAC = cx - float(N);
+    float norma = 0.0;
+    {
+        float t = 1.0, p = 1.0;
+        for (int k = 0; k < 20; k++) { if (k >= N) break; t += p; p *= SUBINF; }
+        if (FRAC > 0.0) t += FRAC * p;
+        norma = 1.0 / t;
+    }
+    if (TIPO == 1 || TIPO == 7 || TIPO == 8 || TIPO == 9 || TIPO == 17) CONTRASTE *= norma;
+    else if (TIPO == 16) CONTRASTE *= 4.0;
+    else if (TIPO == 20) CONTRASTE = norma * 6.0 * CONTRASTE;
+}
+
+// ============================================================ a grade (passe 0)
+const uint LCG_A = 0x41C64E6Du;
+const uint LCG_C = 0x3039u;
+const int QUARTO = 5898240;          // 90° em 16.16
+
+float sorteio(uint s) { return float((s >> 16u) & 0x7FFFu) * (1.0 / 16384.0) - 1.0; }
+
+/** 0x180011890: a B-spline do plugin, na ordem dele (× 0,19). */
+float bspline(float p0, float p1, float p2, float p3, float t) {
+    float u = 1.0 - t;
+    float t2 = t * t;
+    float t3 = t2 * t * 3.0;
+    return ((((t3 - t2 * 6.0) + 4.0) * p1 + u * u * u * p0) + ((t2 * 3.0 - t3) + t * 3.0 + 1.0) * p2
+            + t2 * t * p3) * 0.19;
+}
+
+uint sementeDaChave(uint chave, uint periodo) {
+    int k = int(chave);
+    uint m = k >= 0 ? uint(k) % periodo : (periodo - (0u - chave) % periodo) % periodo;
+    return 0x0DAA96F5u - m * 0x145EB7C3u;
+}
+
+float valorDaGrade(int n) {
+    float e = fixo(evolucao);
+    int ie = int(e * 65536.0 + (e < 0.0 ? -0.5 : 0.5));
+    int q = int(floor(float(ie) / float(QUARTO)));
+    int resto = ie - q * QUARTO;
+    if (resto < 0) { q -= 1; resto += QUARTO; }
+    if (resto >= QUARTO) { q += 1; resto -= QUARTO; }
+    float fr = float(resto) / float(QUARTO);
+    uint periodo = 0x7E900000u;
+    int rev = int(revolucoes + 0.5);
+    if (ciclo && rev > 0) periodo = uint(rev) * 0x1680000u;
+    uint c = uint(int(semente + 0.5)) + uint(q) * uint(QUARTO);
+    uint A = 1u, C = 0u, a = LCG_A, b = LCG_C;
+    uint passos = uint(n + 1);
+    while (passos > 0u) {
+        if ((passos & 1u) != 0u) { A = a * A; C = a * C + b; }
+        b = a * b + b;
+        a = a * a;
+        passos >>= 1u;
+    }
+    float r[6];
+    for (int j = 0; j < 6; j++) r[j] = sorteio(A * sementeDaChave(c + uint(j - 2) * 0x5A0000u, periodo) + C);
+    float t = sorteio(A * 0xBC8CB5u + C) + fr;
+    if (t < 0.0) return bspline(r[0], r[1], r[2], r[3], t + 1.0);
+    if (t > 1.0) return bspline(r[2], r[3], r[4], r[5], t + -1.0);
+    return bspline(r[1], r[2], r[3], r[4], t);
+}
+
+// A grade no buffer: 24 bits por valor (RGB), na faixa ±1,25 (o plugin fica em ±1,14).
+vec4 codifica(float v) {
+    uint q = uint(clamp((v + 1.25) / 2.5, 0.0, 1.0) * 16777215.0 + 0.5);
+    return vec4(float(q >> 16u), float((q >> 8u) & 255u), float(q & 255u), 255.0) / 255.0;
+}
+float G(int n) {
+    vec3 c = floor(texelFetch(grade, ivec2(n & 63, n >> 6), 0).rgb * 255.0 + 0.5);
+    return (c.r * 65536.0 + c.g * 256.0 + c.b) / 16777215.0 * 2.5 - 1.25;
+}
+
+/** A constante da oitava em double, reduzida por 2048 (o período da grade), em 11 + 20 bits. */
+vec4 guardar(uint b) {
+    return vec4(float(b & 255u), float((b >> 8) & 255u), float((b >> 16) & 255u), float(b >> 24)) / 255.0;
+}
+uint lerUint(int i) {
+    uvec4 c = uvec4(texelFetch(grade, ivec2(i, 64), 0) * 255.0 + 0.5);
+    return c.x | (c.y << 8) | (c.z << 16) | (c.w << 24);
+}
+uint reduz2048(uvec2 d) {
+    uvec2 t = dEscala2(d, -11);
+    int fl = dTrunc(t);
+    uvec2 m = dSub(d, dEscala2(dDeInt(fl), 11));
+    if (dSinal(m) == 1u && !dZero(m)) m = dSoma(m, uvec2(0x40A00000u, 0u));   // + 2048
+    return uint(max(dTrunc(dEscala2(m, 20)), 0)) & 0x7FFFFFFFu;
+}
+
+/** As constantes das oitavas 1..22 (texel 2k = x, 2k + 1 = y), como o plugin: ox += dx; dx *= r, em double. */
+vec4 constanteDaOitava(int texel) {
+    uvec2 fxD = dDiv(dDeFloat(1.5), dDeFloat(uniforme ? fixo(escala) : fixo(largura)));
+    uvec2 fyD = dDiv(dDeFloat(1.5), dDeFloat(uniforme ? fixo(escala) : fixo(altura)));
+    uvec2 rD = dDiv(dDeFloat(100.0), dDeFloat(fixo(subEscala)));
+    vec2 so = subOffset * vec2(LARG, ALT);
+    uvec2 dx = dDeFloat(-so.x);
+    uvec2 dy = dDeFloat(so.y);
+    if (perspectiva) {
+        uvec2 k = dSub(D_UM, rD);
+        dx = dSub(dx, dMul(dDeFloat(OFF.x - LARG * 0.5), k));
+        dy = dSoma(dMul(dDeFloat(OFF.y - ALT * 0.5), k), dy);
+    }
+    dx = dMul(dx, fxD);
+    dy = dMul(dy, fyD);
+    float a = fixo(rotacao) * GRAU;
+    uvec2 c = dDeFloat(cos(a)), s = dDeFloat(sin(a));
+    uvec2 d0 = dx;
+    dx = dSub(dMul(c, d0), dMul(s, dy));
+    dy = dSoma(dMul(c, dy), dMul(s, d0));
+    if (!centro) { dy = dSoma(dy, D_Y0); dx = dSoma(dx, D_X0); }
+    uvec2 ox = D_X0, oy = D_Y0;
+    int k = texel / 2;
+    for (int i = 0; i < 22 + z0; i++) {
+        if (i >= k) break;
+        ox = dSoma(ox, dx);
+        oy = dSoma(oy, dy);
+        dx = dMul(dx, rD);
+        dy = dMul(dy, rD);
+    }
+    return guardar(reduz2048((texel & 1) == 0 ? ox : oy));
+}
+
+vec2 oitava(int k) {   // k = 1..22
+    uint x = lerUint(2 * (k - 1)), y = lerUint(2 * (k - 1) + 1);
+    return vec2(float(x >> 20) + float(x & 0xFFFFFu) / 1048576.0, float(y >> 20) + float(y & 0xFFFFFu) / 1048576.0);
+}
+
+// ============================================================ os ruídos
+float L(int a, int b) {
+    a &= 2047;
+    b &= 2047;
+    return G((((a ^ (b >> 5)) & 63) << 6) + ((b ^ (a >> 5)) & 63));
+}
+
+float suave(float f) { return f < 0.0 ? 0.0 : (f > 1.0 ? 1.0 : (3.0 - (f + f)) * (f * f)); }
+
+float bloco(float x, float y) { return L(int(floor(x)), int(floor(y))); }
+
+/** 0x1800110c0: o Block da qualidade Best — a borda de largura w mistura com o vizinho. */
+float blocoAA(float w, float x, float y) {
+    float fi = floor(x), fj = floor(y);
+    int i = int(fi), j = int(fj);
+    float fx = x - fi, fy = y - fj;
+    float c = L(i, j);
+    float uw = 1.0 - w;
+    float wx = 0.0, nx = 0.0, wy = 0.0, ny = 0.0;
+    bool algum = false;
+    if (fx < w) { wx = 1.0 - fx / w; nx = L(i - 1, j); algum = true; }
+    else if (fx > uw) { wx = (fx - uw) / w; nx = L(i + 1, j); algum = true; }
+    if (fy < w) { wy = 1.0 - fy / w; ny = L(i, j - 1); algum = true; }
+    else if (fy > uw) { wy = (fy - uw) / w; ny = L(i, j + 1); algum = true; }
+    return algum ? ((nx * wx + c) + ny * wy) / ((wx + 1.0) + wy) : c;
+}
+
+float linear(float x, float y) {
+    float fi = floor(x), fj = floor(y);
+    int i = int(fi), j = int(fj);
+    float fx = x - fi, fy = y - fj;
+    return (fx * L(i + 1, j) + (1.0 - fx) * L(i, j)) * (1.0 - fy) + ((1.0 - fx) * L(i, j + 1) + fx * L(i + 1, j + 1)) * fy;
+}
+
+float macio(float x, float y) {
+    float fi = floor(x), fj = floor(y);
+    int i = int(fi), j = int(fj);
+    float sx = suave(x - fi), sy = suave(y - fj);
+    return (sx * L(i + 1, j) + (1.0 - sx) * L(i, j)) * (1.0 - sy) + (sx * L(i + 1, j + 1) + (1.0 - sx) * L(i, j + 1)) * sy;
+}
+
+/** Spline (0x1800106c0) e, com `grad`, o gradiente de 0x180010a90 (passo 0,001 × 400): vec3(valor, gx, gy). */
+vec3 spline(float x, float y, bool grad) {
+    float fi = floor(x), fj = floor(y);
+    int i = int(fi), j = int(fj);
+    float fx = x - fi, fy = y - fj;
+    float c0[4];
+    float c1[4];
+    for (int p = 0; p < 4; p++) {
+        float a = L(i - 1, j + p - 1), b = L(i, j + p - 1), c = L(i + 1, j + p - 1), d = L(i + 2, j + p - 1);
+        c0[p] = bspline(a, b, c, d, fx);
+        c1[p] = grad ? bspline(a, b, c, d, fx + 0.001) : 0.0;
+    }
+    float s = bspline(c0[0], c0[1], c0[2], c0[3], fy);
+    if (!grad) return vec3(s, 0.0, 0.0);
+    float gy = (bspline(c0[0], c0[1], c0[2], c0[3], fy + 0.001) - s) * 400.0;
+    float gx = (bspline(c1[0], c1[1], c1[2], c1[3], fy) - s) * 400.0;
+    return vec3(s, gx, gy);
+}
+
+/** O ruído da oitava (w = a largura da borda do Block da qualidade Best). O Block lê no meio da célula (+0,5). */
+float ruidoEm(float x, float y, float w) {
+    if (RUIDO == 666) return blocoAA(w, x + 0.5, y + 0.5);
+    if (RUIDO == 1) return bloco(x + 0.5, y + 0.5);
+    if (RUIDO == 2) return linear(x, y);
+    if (RUIDO == 3) return macio(x, y);
+    return spline(x, y, false).x;
+}
+
+/** 0x180011500: vec3(valor, gx, gy). */
+vec3 gradiente(float x, float y, float w) {
+    if (RUIDO == 666 || RUIDO == 1) {
+        float v0 = ruidoEm(x, y, w);
+        return vec3(v0, (ruidoEm(x + 17.0, y + 93.0, w) - v0) * 0.1, (ruidoEm(x + 3.0, y + 73.0, w) - v0) * 0.1);
+    }
+    if (RUIDO == 2) {
+        float v0 = linear(x, y);
+        return vec3(v0, linear(x + 0.2, y) - v0, linear(x, y + 0.2) - v0);
+    }
+    if (RUIDO == 3) {
+        float fi = floor(x), fj = floor(y);
+        int i = int(fi), j = int(fj);
+        float fx = x - fi, fy = y - fj;
+        float a = L(i, j), b = L(i + 1, j), c = L(i, j + 1), d = L(i + 1, j + 1);
+        float sx = suave(fx), sy = suave(fy);
+        float l0 = a * (1.0 - sx) + b * sx;
+        float l1 = c * (1.0 - sx) + d * sx;
+        float s = l0 * (1.0 - sy) + l1 * sy;
+        float sy2 = suave(fy + 0.001);
+        float gy = (((1.0 - sy2) * l0 + sy2 * l1) - s) * 150.0;
+        float sx2 = suave(fx + 0.001);
+        float gx = (((c * (1.0 - sx2) + d * sx2) * sy + (a * (1.0 - sx2) + b * sx2) * (1.0 - sy)) - s) * 150.0;
+        return vec3(s, gx, gy);
+    }
+    return spline(x, y, true);
+}
+
+float degrau(float n) {   // o do Rocky: smoothstep de −0,15 a 0,15
+    float t = (n - -0.15) / 0.3;
+    return n >= -0.15 ? (n <= 0.15 ? (3.0 - (t + t)) * t * t : 1.0) : 0.0;
+}
+
+// ============================================================ as oitavas de cada tipo
+float fractal(vec2 P) {
+    vec2 d = P - OFF;
+    float u = d.y * M_E + d.x * M_D;
+    float v = d.y * M_10 + d.x * M_F;
+    float W1 = W0 * R;   // a largura da oitava 1
+
+    // o começo de cada tipo
+    float acc = 0.0, aux = 1.0, amp2 = SUBINF, peso = 1.0, wsub = 1.0;
+    float p = 0.0, q = 0.0, A = 0.0, B = 0.0;
+    if (TIPO == 3 || TIPO == 4 || TIPO == 5 || TIPO == 12 || TIPO == 13) acc = 1.0;
+    if (TIPO == 12) { p = u; q = v; }
+    if (TIPO == 13) {
+        float u2 = u + ruidoEm(u + 91.0, v, W1);
+        float v2 = v + ruidoEm(v + 37.0, u, W1);
+        u = u2;
+        v = v2;
+    }
+    if (TIPO == 14) peso = pow(1.0 - abs(ruidoEm(u, v, W1)), 7.0) * 0.16 + 0.95;
+    if (TIPO == 15 || TIPO == 16) acc = spline(u, v, false).x * 0.5 + 0.5;
+    if (TIPO == 17) { float b = spline(u, v, false).x; wsub = b * 4.0 * b + 1.0; }
+    if (TIPO == 18) { acc = ruidoEm(u + 191.0, v + 137.0, W1) * 0.5 + 0.5; amp2 = SUBINF + SUBINF; }
+    if (TIPO == 19) acc = abs(ruidoEm(u + 191.0, v + 137.0, W1));
+    float isub = floor(wsub), fsub = wsub - isub;
+
+    float amp = 1.0, ampR = 1.0, w = W0;
+    int total = N + (FRAC > 0.0 ? 1 : 0);
+    for (int k = 1; k <= 21; k++) {
+        if (k > total) break;
+        bool fr = k > N;
+        float m = fr ? FRAC : 1.0;
+        w *= R;
+        vec2 o = oitava(k);
+        float x = u + o.x, y = v + o.y;
+        float pu = 0.0, pv = 0.0;
+        if (TIPO == 1) {
+            acc += ruidoEm(x, y, w) * amp * m;
+        } else if (TIPO == 3 || TIPO == 4 || TIPO == 5) {
+            float n = ruidoEm(x, y, w);
+            float f = TIPO == 3 ? n * n : (TIPO == 4 ? suave(abs(n)) : 2.0 - 2.0 / (abs(n) + 1.0));
+            acc *= 1.0 - f * (amp * m);
+        } else if (TIPO == 7 || TIPO == 8 || TIPO == 9) {
+            if (fr) {
+                acc += ruidoEm(x, y, w) * amp * m;
+            } else {
+                vec3 g = gradiente(x, y, TIPO == 7 ? W1 : w);   // o Dynamic simples passa a oitava 1 fixa
+                acc += g.x * amp;
+                if (TIPO == 8) { float A2 = g.y + B; B = g.z - A; A = A2; pu = A; pv = B; }
+                else if (TIPO == 9) { pu = -g.z * 1.5; pv = g.y * 1.5; }
+                else { pu = g.y; pv = g.z; }
+            }
+        } else if (TIPO == 11) {
+            acc = max(acc, abs(ruidoEm(x, y, w)) * (amp * m));
+        } else if (TIPO == 12) {
+            float a2 = ruidoEm(q, -p, w);
+            float b2 = ruidoEm(p, q, w);
+            float n = ruidoEm(u + b2 + o.x, v + a2 + o.y, w);
+            float f = (2.0 - 2.0 / (abs(n) + 1.0)) * (amp * m);
+            acc *= 1.0 - f;
+            p += acc * amp * SUBINF;
+            q += acc * amp * SUBINF;
+        } else if (TIPO == 13 || TIPO == 15 || TIPO == 16) {
+            acc *= 1.0 - abs(ruidoEm(x, y, w)) * (amp * m);
+        } else if (TIPO == 14) {
+            aux += fr ? FRAC * ampR : ampR;
+            acc += (degrau(ruidoEm(x, y, w)) - 0.5) * ampR * m;
+            ampR = ampR * peso * SUBINF;
+        } else if (TIPO == 17) {
+            float b2 = ruidoEm((isub + 1.0) * x, (isub + 1.0) * y, w);
+            float a2 = ruidoEm(isub * x, isub * y, w);
+            acc += (a2 * (1.0 - fsub) + b2 * fsub) * amp * m;
+        } else if (TIPO == 18) {
+            acc += (0.5 - abs(ruidoEm(x, y, w))) * (1.0 - acc) * acc * amp2 * m;
+            amp2 *= SUBINF;
+        } else if (TIPO == 19) {
+            acc += abs(ruidoEm(x, y, w)) * acc * amp2 * m;
+            amp2 *= SUBINF;
+        } else if (TIPO == 20) {
+            vec3 g = gradiente(x, y, w);
+            acc += max(abs(g.z), abs(g.y)) * amp2 * m;
+            amp2 *= SUBINF;
+        }
+        amp *= SUBINF;
+        if (TIPO == 12) { float u2 = u * RC - RS * v; v = RS * u + RC * v; u = u2; }
+        else if (TIPO == 7 || TIPO == 8 || TIPO == 9) { float u2 = (u * RC - RS * v) + pu; v = (RS * u + RC * v) + pv; u = u2; }
+        else { float u2 = u * RC - RS * v; v = v * RC + RS * u; u = u2; }
+    }
+    if (TIPO == 14) acc /= aux;
+
+    if (TIPO == 1 || TIPO == 7 || TIPO == 8 || TIPO == 9 || TIPO == 14 || TIPO == 17) return acc * CONTRASTE + 127.5;
+    if (TIPO == 3 || TIPO == 4 || TIPO == 5 || TIPO == 13 || TIPO == 15) return (1.0 - acc) * CONTRASTE;
+    if (TIPO == 12) return 253.0 - acc * CONTRASTE;
+    if (TIPO == 18 || TIPO == 19) return 255.0 - acc * CONTRASTE;
+    return acc * CONTRASTE;   // Max, Terrain, Threads
+}
+
+/** 0x18000db80: o valor + Brightness -> o byte, pelo Overflow. */
+float saida(float v, int modo) {
+    if (modo == 1 || modo == 4) return v > 255.0 ? 255.0 : (v >= 0.0 ? floor(v) : 0.0);
+    if (modo == 2 || modo == 6) {
+        if (v <= 0.0) return modo == 2 ? 0.0 : 255.0;
+        float a = v * (1.0 / 255.0);
+        a = (a - (a * a) / (a + 1.0)) * 255.0;
+        if (modo == 2) return a > 255.0 ? 255.0 : (a >= 0.0 ? floor(a) : 0.0);
+        return a > 255.0 ? 0.0 : (a < 0.0 ? 255.0 : float(~int(floor(a)) & 255));
+    }
+    if (modo == 3 || modo == 7) {
+        int b = int(v);   // trunc
+        int o = ((b >> 8) & 1) != 0 ? (~b & 255) : (b & 255);
+        return float(modo == 3 ? o : (~o & 255));
+    }
+    if (modo == 5 || modo == 8) return v > 255.0 ? 0.0 : (v < 0.0 ? 255.0 : float(~int(v) & 255));
+    float dd = abs(v - 127.5) * (2.0 / 255.0);
+    dd = dd - (dd * dd) / (dd + 1.0);
+    if (v < 127.5) dd = -dd;
+    if (modo == 9) {
+        float a = dd * 127.5 + 127.5;
+        return a > 255.0 ? 255.0 : (a >= 0.0 ? floor(a) : 0.0);
+    }
+    float a = dd * 255.0 * 0.5 + 127.5;
+    return a > 255.0 ? 0.0 : (a >= 0.0 ? float(~int(a) & 255) : 255.0);
+}
+
+void main() {
+    z0 = min(acIteration, 0);
+    vec2 cheia = vec2(textureSize(inputImg, 0));
+    float esc = max(acEscalaDePixel, 1e-4);
+    preparar(cheia, esc);
+    if (acPass == 0) {
+        ivec2 o = ivec2(gl_FragCoord.xy);
+        if (o.y < 64) { fragColor = codifica(valorDaGrade(o.y * 64 + o.x)); return; }
+        fragColor = o.x < 44 ? constanteDaOitava(o.x) : vec4(0.0);
+        return;
+    }
+    vec4 original = texture(inputImg, acScreenNorm);
+    if (original.a <= 0.0) { fragColor = vec4(0.0); return; }
+    // O pixel da camada (o AE conta da linha 0 = topo; de pé, a linha 0 é a base), em px da camada.
+    vec2 pb = floor(acScreenNorm * acResolution);
+    if (acEntradaDePe != 0) pb.y = cheia.y - 1.0 - pb.y;
+    float g = saida(fractal(pb / esc) + BRILHO, OVERFLOW) / 255.0;
+    fragColor = vec4(vec3(g), original.a);
+}
+
+    ]]></shader>
+</effect>

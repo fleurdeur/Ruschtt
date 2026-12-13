@@ -1,0 +1,204 @@
+{
+ "id": "true-8bit-ae",
+ "name": "8Bit AE",
+ "category": "color",
+ "description": "Retro 8-bit / pixel art look: big pixels, color reduction with your own palette of up to 8 colors or automatic levels, ordered dithering, pixel outlines and scanlines.",
+ "params": [
+  {
+   "id": "pSize",
+   "label": "Pixel Size (px)",
+   "type": "float",
+   "default": 6.0,
+   "min": 1.0,
+   "max": 500.0,
+   "step": 1.0
+  },
+  {
+   "id": "pal",
+   "label": "Palette",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "Auto",
+    "Custom",
+    "Gray"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0
+   ]
+  },
+  {
+   "id": "levels",
+   "label": "Auto Levels",
+   "type": "float",
+   "default": 4.0,
+   "min": 2.0,
+   "max": 10.0,
+   "step": 1.0
+  },
+  {
+   "id": "count",
+   "label": "Color Count",
+   "type": "float",
+   "default": 8.0,
+   "min": 2.0,
+   "max": 8.0,
+   "step": 1.0
+  },
+  {
+   "id": "c1",
+   "label": "Color 1",
+   "type": "color",
+   "default": "#FF0F0F1B"
+  },
+  {
+   "id": "c2",
+   "label": "Color 2",
+   "type": "color",
+   "default": "#FF565A75"
+  },
+  {
+   "id": "c3",
+   "label": "Color 3",
+   "type": "color",
+   "default": "#FFC6B7BE"
+  },
+  {
+   "id": "c4",
+   "label": "Color 4",
+   "type": "color",
+   "default": "#FFFAFBF6"
+  },
+  {
+   "id": "c5",
+   "label": "Color 5",
+   "type": "color",
+   "default": "#FFE43B44"
+  },
+  {
+   "id": "c6",
+   "label": "Color 6",
+   "type": "color",
+   "default": "#FFFEAE34"
+  },
+  {
+   "id": "c7",
+   "label": "Color 7",
+   "type": "color",
+   "default": "#FF3E8948"
+  },
+  {
+   "id": "c8",
+   "label": "Color 8",
+   "type": "color",
+   "default": "#FF2CE8F5"
+  },
+  {
+   "id": "dither",
+   "label": "Dither",
+   "type": "choice",
+   "default": 2.0,
+   "options": [
+    "None",
+    "Bayer 2x2",
+    "Bayer 4x4",
+    "Noise"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0,
+    3.0
+   ]
+  },
+  {
+   "id": "dAmt",
+   "label": "Dither Strength",
+   "type": "float",
+   "default": 0.5,
+   "min": 0.0,
+   "max": 2.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "contrast",
+   "label": "Contrast",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 3.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "sat",
+   "label": "Saturation",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 3.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "outline",
+   "label": "Pixel Outline",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "grid",
+   "label": "Pixel Grid",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "scan",
+   "label": "Scanlines",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "alphaSteps",
+   "label": "Hard Alpha",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "mixAmt",
+   "label": "Effect Mix",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "overdrawOn",
+   "label": "Overdraw",
+   "type": "switch",
+   "default": false
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 amSize;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float pSize;\nuniform float pal;\nuniform float levels;\nuniform float count;\nlayout(color) uniform half4 c1;\nlayout(color) uniform half4 c2;\nlayout(color) uniform half4 c3;\nlayout(color) uniform half4 c4;\nlayout(color) uniform half4 c5;\nlayout(color) uniform half4 c6;\nlayout(color) uniform half4 c7;\nlayout(color) uniform half4 c8;\nuniform float dither;\nuniform float dAmt;\nuniform float contrast;\nuniform float sat;\nuniform float outline;\nuniform float grid;\nuniform float scan;\nuniform float alphaSteps;\nuniform float mixAmt;\nuniform float overdrawOn;\n    float2 l2s(float2 v) { return (float4(v, 0.0, 1.0) * amzLayerToScreen()).xy; }\n    float4 at(float2 uv) { return amzTexture(0, l2s(clamp(uv, 0.0, 1.0))); }\n    float hh(float2 p) { return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }\n    float bayer2(float2 c) { float2 m = mod(c, 2.0); return (m.x + 2.0 * m.y == 0.0) ? 0.0 : (m.x + 2.0 * m.y == 1.0 ? 2.0 : (m.x + 2.0 * m.y == 2.0 ? 3.0 : 1.0)); }\n    float bayer4(float2 c) {\n        float2 m = mod(c, 4.0);\n        float a = bayer2(m);\n        float b = bayer2(floor(m / 2.0));\n        return a * 4.0 + b;\n    }\n    float thr(float2 c) {\n        if (int(dither) == 1) return (bayer2(c) + 0.5) / 4.0 - 0.5;\n        if (int(dither) == 2) return (bayer4(c) + 0.5) / 16.0 - 0.5;\n        if (int(dither) == 3) return hh(c) - 0.5;\n        return 0.0;\n    }\n    float3 palC(int i) {\n        if (i == 0) return c1.rgb; if (i == 1) return c2.rgb; if (i == 2) return c3.rgb; if (i == 3) return c4.rgb;\n        if (i == 4) return c5.rgb; if (i == 5) return c6.rgb; if (i == 6) return c7.rgb; return c8.rgb;\n    }\n    float dist2(float3 a, float3 b) { float3 d = a - b; return dot(d * d, float3(0.3, 0.59, 0.11)); }\n    float3 look(float3 c) {\n        float L = dot(c, float3(0.299, 0.587, 0.114));\n        c = mix(float3(L), c, sat);\n        return clamp((c - 0.5) * contrast + 0.5, 0.0, 1.0);\n    }\n    void nmFxMain() {\n        float2 W = layer;\n        float2 uv = amzLayerNorm();\n        float4 src = at(uv);\n        float ps = max(floor(pSize + 0.5), 1.0);\n        float2 cell = floor(uv * W / ps);\n        float2 cuv = (cell + 0.5) * ps / W;\n        float4 c = at(cuv);\n        float a = c.a;\n        float3 col = a > 0.0001 ? look(c.rgb / a) : float3(0.0);\n        float t = thr(cell) * dAmt;\n        float3 q;\n        if (int(pal) == 1) {\n            int n = int(clamp(floor(count + 0.5), 2.0, 8.0));\n            float b1 = 1e9, b2 = 1e9;\n            float3 p1 = float3(0.0), p2 = float3(0.0);\n            for (int i = 0; i < 8; i++) {\n                if (i >= n) break;\n                float3 pc = palC(i);\n                float d = dist2(col, pc);\n                if (d < b1) { b2 = b1; p2 = p1; b1 = d; p1 = pc; }\n                else if (d < b2) { b2 = d; p2 = pc; }\n            }\n            float r = sqrt(b1) / max(sqrt(b1) + sqrt(b2), 1e-5);\n            q = (r + t * 0.9 > 0.5 && int(dither) != 0) ? p2 : p1;\n            if (int(dither) == 0) q = p1;\n        } else {\n            float lv = max(floor(levels + 0.5), 2.0) - 1.0;\n            if (int(pal) == 2) col = float3(dot(col, float3(0.299, 0.587, 0.114)));\n            q = clamp(floor(col * lv + 0.5 + t), 0.0, lv) / lv;\n        }\n        if (outline > 0.0) {\n            float4 nx = at((cell + float2(1.5, 0.5)) * ps / W);\n            float4 ny = at((cell + float2(0.5, 1.5)) * ps / W);\n            float dd = max(abs(nx.a - a), abs(ny.a - a));\n            float3 cxx = nx.a > 0.0001 ? nx.rgb / nx.a : float3(0.0);\n            float3 cyy = ny.a > 0.0001 ? ny.rgb / ny.a : float3(0.0);\n            dd = max(dd, max(length(cxx - col), length(cyy - col)) * 0.8);\n            q *= 1.0 - outline * smoothstep(0.25, 0.6, dd);\n        }\n        float2 inC = fract(uv * W / ps);\n        if (grid > 0.0 && ps >= 3.0) {\n            float amzSource_gl = step(inC.x, 1.0 / ps) + step(inC.y, 1.0 / ps);\n            q *= 1.0 - grid * 0.6 * clamp(amzSource_gl, 0.0, 1.0);\n        }\n        if (scan > 0.0) q *= 1.0 - scan * 0.5 * step(0.5, mod(cell.y, 2.0));\n        float oa = mix(a, step(0.5, a), clamp(alphaSteps, 0.0, 1.0));\n        float4 res = float4(q * oa, oa);\n        amzOutput = mix(src, res, clamp(mixAmt, 0.0, 1.0));\n    }\n    void amzRender() {\n        nmFxMain();\n        if (!(overdrawOn>0.5)) amzOutput *= amzTexture(0, amzScreenNorm()).a;\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+}

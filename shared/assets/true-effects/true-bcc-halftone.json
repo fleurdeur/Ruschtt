@@ -1,0 +1,117 @@
+{
+ "id": "true-bcc-halftone",
+ "name": "BCC Halftone",
+ "category": "stylize",
+ "description": "Dot screen with animated light controlling dot size",
+ "params": [
+  {
+   "id": "dotsMode",
+   "label": "Dots",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "Black",
+    "White"
+   ],
+   "optionValues": [
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "id": "dotsFrequency",
+   "label": "Dots Frequency",
+   "type": "float",
+   "default": 45.0,
+   "min": 0.5,
+   "max": 200.0,
+   "step": 0.1
+  },
+  {
+   "id": "dotsAngle",
+   "label": "Dots Angle",
+   "type": "float",
+   "default": 33.0,
+   "min": -180.0,
+   "max": 180.0,
+   "step": 0.1
+  },
+  {
+   "id": "dotsRelWidth",
+   "label": "Dots Rel Width",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.1,
+   "max": 5.0,
+   "step": 0.01
+  },
+  {
+   "id": "dotsSharpness",
+   "label": "Dots Sharpness",
+   "type": "float",
+   "default": 4.0,
+   "min": 0.0,
+   "max": 20.0,
+   "step": 0.1
+  },
+  {
+   "id": "dotsLighten",
+   "label": "Dots Lighten",
+   "type": "float",
+   "default": 0.0,
+   "min": -1.0,
+   "max": 1.0,
+   "step": 0.01
+  },
+  {
+   "id": "smoothSource",
+   "label": "Smooth Source",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 2.0,
+   "step": 0.01
+  },
+  {
+   "id": "color1",
+   "label": "Color1",
+   "type": "color",
+   "default": "#FFFFFFFF"
+  },
+  {
+   "id": "color0",
+   "label": "Color0",
+   "type": "color",
+   "default": "#FF000000"
+  },
+  {
+   "id": "shiftX",
+   "label": "Dots Shift X",
+   "type": "float",
+   "default": 0.0,
+   "min": -500.0,
+   "max": 500.0,
+   "step": 0.1
+  },
+  {
+   "id": "shiftY",
+   "label": "Dots Shift Y",
+   "type": "float",
+   "default": 0.0,
+   "min": -500.0,
+   "max": 500.0,
+   "step": 0.1
+  },
+  {
+   "id": "alpha",
+   "label": "Alpha",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 amSize;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float dotsMode;\nuniform float dotsFrequency;\nuniform float dotsAngle;\nuniform float dotsRelWidth;\nuniform float dotsSharpness;\nuniform float dotsLighten;\nuniform float smoothSource;\nlayout(color) uniform half4 color1;\nlayout(color) uniform half4 color0;\nuniform float shiftX;\nuniform float shiftY;\nuniform float alpha;\n    const float3 LUMA = float3(0.2126, 0.7152, 0.0722);\n    float greyScale(float3 c){ return dot(c, LUMA); }\n    float2x2 rot(float a){ float s=sin(a), c=cos(a); return float2x2(c,-s,s,c); }\n    float smoothLum(float2 uv){\n      if(smoothSource <= 0.0) return greyScale(amzTexture(0, uv).rgb);\n      float2 texel = 1.0 / getTexSize((screen.zw/1.0));\n      float r = clamp(smoothSource, 0.0, 2.0);\n      float2 o = texel * r;\n      float acc = 0.0; float w = 0.0;\n      for(int j=-1;j<=1;j++){\n        for(int i=-1;i<=1;i++){\n          float ww = (i==0 && j==0) ? 2.0 : 1.0;\n          acc += greyScale(amzTexture(0, uv + float2(i,j)*o).rgb) * ww;\n          w += ww;\n        }\n      }\n      return acc / max(w, 1.0);\n    }\n    void amzRender(){\n      float2 uv = amzScreenNorm();\n      float4 src = amzTexture(0, uv);\n      float lum = smoothLum(uv);\n      float ang = radians(dotsAngle);\n      float2 shiftPx = float2(shiftX, -shiftY);\n      float2 uvShift = uv + shiftPx / screen.zw;\n      float2 p = (uvShift - 0.5) * screen.zw;\n      float2 s = rot(ang) * p;\n      float2 st = s / max(screen.zw.y, 1.0);\n      float freq = max(dotsFrequency, 0.0001);\n      float2 grid = st * freq;\n      float2 f = fract(grid) - 0.5;\n      f.x *= dotsRelWidth;\n      float dist = length(f);\n      float rLuma = clamp(1.0 - lum + dotsLighten, 0.0, 1.0);\n      float radius = 0.5 * rLuma;\n      float edge = 0.01 / max(dotsSharpness, 0.0001);\n      float dotMask = 1.0 - smoothstep(radius - edge, radius + edge, dist);\n      if(int(dotsMode) == 1) dotMask = 1.0 - dotMask;\n      float3 c0 = color0.rgb;\n      float3 c1 = color1.rgb;\n      float3 halftone = mix(c1, c0, dotMask);\n      float a = src.a * alpha;\n      amzOutput = float4(halftone, 1.0) * a;\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+}

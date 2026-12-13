@@ -1,0 +1,168 @@
+{
+ "id": "true-sunset",
+ "name": "Sunset",
+ "category": "stylize",
+ "description": "Generates a sunset over the sea with waves.",
+ "params": [
+  {
+   "id": "scalex",
+   "label": "Scale Normalize",
+   "type": "switch",
+   "default": true
+  },
+  {
+   "id": "positionn",
+   "label": "Offset",
+   "type": "point",
+   "default": [
+    0.0,
+    0.0
+   ],
+   "min": -10000.0,
+   "max": 10000.0,
+   "step": 0.01,
+   "componentMin": [
+    -10000.0,
+    -10000.0
+   ],
+   "componentMax": [
+    10000.0,
+    10000.0
+   ]
+  },
+  {
+   "id": "progressc",
+   "label": "Progress",
+   "type": "float",
+   "default": 0.5,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.005,
+   "percent": true
+  },
+  {
+   "id": "progressd",
+   "label": "Sun Intensify",
+   "type": "float",
+   "default": 5.0,
+   "min": 0.0,
+   "max": 20.0,
+   "step": 0.05,
+   "percent": true
+  },
+  {
+   "id": "progresse",
+   "label": "Wave Evolution",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1000.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "progressb",
+   "label": "Wave Sinus",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "progressa",
+   "label": "Wave Cosinus",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "wavex",
+   "label": "Wave Height",
+   "type": "float",
+   "default": 1.2,
+   "min": 0.0,
+   "max": 10.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "scale",
+   "label": "Scale",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.1,
+   "max": 20.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "bright",
+   "label": "Brightness",
+   "type": "float",
+   "default": 1.0,
+   "min": 1.0,
+   "max": 3.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "alpha",
+   "label": "Alpha",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "angle",
+   "label": "Rotate",
+   "type": "angle",
+   "default": 0.0,
+   "min": -3600.0,
+   "max": 3600.0,
+   "step": 0.5
+  },
+  {
+   "id": "color1",
+   "label": "Color Wave",
+   "type": "color",
+   "default": "#FF9B7530"
+  },
+  {
+   "id": "color2",
+   "label": "Color Sky",
+   "type": "color",
+   "default": "#FF907744"
+  },
+  {
+   "id": "color3",
+   "label": "Color Sun",
+   "type": "color",
+   "default": "#FFFFA100"
+  },
+  {
+   "id": "blendMode",
+   "label": "Blending Mode",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "NORMAL",
+    "MULTIPLY",
+    "SCREEN"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0
+   ]
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 amSize;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nuniform shader backdrop;\nfloat4 amzSample_comp(float2 uv) { return float4(backdrop.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);if(tex==1) return amzSample_comp(uv);return float4(0.0); }\nuniform float scalex;\nuniform float2 positionn;\nuniform float progressc;\nuniform float progressd;\nuniform float progresse;\nuniform float progressb;\nuniform float progressa;\nuniform float wavex;\nuniform float scale;\nuniform float bright;\nuniform float alpha;\nuniform float angle;\nlayout(color) uniform half4 color1;\nlayout(color) uniform half4 color2;\nlayout(color) uniform half4 color3;\nuniform float blendMode;\n    float4 newLayer( float4 a, float4 b) {\n    return a * (1. - b.a) + b;\n    }\n    float2x2 rot2m(float a){\n float s = sin(a);\n float c = cos(a);\n return float2x2(c, -s, s, c);\n    }\n    float2 l2s( float2 v ) {\n        return (float4(v,0.,1.)*amzLayerToScreen()).xy;\n    }\n        const float PI = 3.14159265;\n        const float MAX_RAYMARCH_DIST = 150.0;\n        const float MIN_RAYMARCH_DELTA = 0.00015;\n        const float GRADIENT_DELTA = 0.015;\n        float waveHeight1 = 0.005;\n        float waveHeight2 = 0.004;\n        float waveHeight3 = 0.001;\n        float3 mod289(float3 x) {\n          return x - floor(x * (1.0 / 289.0)) * 289.0;\n        }\n        float2 mod289(float2 x) {\n          return x - floor(x * (1.0 / 289.0)) * 289.0;\n        }\n        float3 permute(float3 x) {\n          return mod289(((x*34.0)+1.0)*x);\n        }\n        float snoise(float2 v)\n          {\n          const float4 C = float4(0.211324865405187,\n                              0.366025403784439,\n                             -0.577350269189626,\n                              0.024390243902439);\n          float2 i = floor(v + dot(v, C.yy) );\n          float2 x0 = v - i + dot(i, C.xx);\n          float2 i1;\n          i1 = (x0.x > x0.y) ? float2(1.0, 0.0) : float2(0.0, 1.0);\n          float4 x12 = x0.xyxy + C.xxzz;\n          x12.xy -= i1;\n          i = mod289(i);\n          float3 p = permute( permute( i.y + float3(0.0, i1.y, 1.0 ))\n          + i.x + float3(0.0, i1.x, 1.0 ));\n          float3 m = max(0.5 - float3(dot(x0,x0), dot(x12.xy,x12.xy), dot(x12.zw,x12.zw)), 0.0);\n          m = m*m ;\n          m = m*m ;\n          float3 x = 2.0 * fract(p * C.www) - 1.0;\n          float3 h = abs(x) - 0.5;\n          float3 ox = floor(x + 0.5);\n          float3 a0 = x - ox;\n          m *= 1.79284291400159 - 0.85373472095314 * ( a0*a0 + h*h );\n          float3 g;\n          g.x = a0.x * x0.x + h.x * x0.y;\n          g.yz = a0.yz * x12.xz + h.yz * x12.yw;\n          return 130.0 * dot(m, g);\n        }\n        float map(float3 p) {\n         return p.y + (0.5 + waveHeight1 + waveHeight2 + waveHeight3)\n          + snoise(float2(p.x + progresse * 0.4, p.z + progresse * 0.6)) * waveHeight1\n          + snoise(float2(p.x * 1.6 - progresse * 0.4, p.z * 1.7 - progresse * 0.6)) * waveHeight2\n            + snoise(float2(p.x * 6.6 - progresse * 1.0, p.z * 2.7 + progresse * 1.176)) * waveHeight3;\n        }\n        float3 gradientNormalFast(float3 p, float map_p) {\n            return normalize(float3(\n                map_p - map(p - float3(GRADIENT_DELTA, 0, 0)),\n                map_p - map(p - float3(0, GRADIENT_DELTA, 0)),\n                map_p - map(p - float3(0, 0, GRADIENT_DELTA))));\n        }\n        float intersect(float3 p, float3 ray_dir, out float map_p, out int iterations) {\n         iterations = 0;\n         if (ray_dir.y >= 0.0) { return -1.0; }\n         float distMin = (- 0.5 - p.y) / ray_dir.y;\n         float distMid = distMin;\n         for (int i = 0; i < 50; i++) {\n          distMid += max(0.05 + float(i) * 0.002, map_p);\n          map_p = map(p + ray_dir * distMid);\n          if (map_p > 0.0) {\n           distMin = distMid + map_p;\n          } else {\n           float distMax = distMid + map_p;\n           for (int i = 0; i < 10; i++) {\n            distMid = distMin + (distMax - distMin) / 2.0;\n            map_p = map(p + ray_dir * distMid);\n            if (abs(map_p) < MIN_RAYMARCH_DELTA) return distMid;\n            if (map_p > 0.0) {\n             distMin = distMid + map_p;\n            } else {\n             distMax = distMid + map_p;\n            }\n           }\n           return distMid;\n          }\n         }\n         return distMin;\n        }\n    void amzRender()\n    {\n        float4 texColor = amzTexture(0,amzScreenNorm());\n        float4 texColorX = float4(0.0,0.0,0.0,1.0) * texColor.a;\n        float2 satriyaid;\n        satriyaid = ((float2(amzScreenNorm().x,1.0-amzScreenNorm().y)*screen.zw)-amzLayerCenter())/layer;\n        satriyaid.y*=layer.y/layer.x;\n        satriyaid /= (scalex>0.5)? (scale+5.0) : scale;\n        satriyaid *= rot2m((180.0+angle)*0.0174533);\n        satriyaid += float2((0.0+positionn.x), (35.0+positionn.y))*float2(-1.,1.)/500.;\n     float4 fragColor;\n               float waveHeight = cos(1.0 * 0.03) * wavex + 1.6;\n         waveHeight1 *= waveHeight;\n         waveHeight2 *= waveHeight;\n         waveHeight3 *= waveHeight;\n         float2 position = satriyaid;\n         float3 ray_start = float3(0, 0.2, -2);\n         float3 ray_dir = normalize(float3(position,0) - ray_start);\n         ray_start.y = cos(progressa * 0.5) * 0.2 - 0.25 + sin(progressb * 2.0) * 0.05;\n         const float dayspeed = 0.04;\n         float subtime = max(-0.16, sin(1.0 * dayspeed) * 0.2);\n         float middayperc = progressc * 0.3 - 0.15;\n         float3 light1_pos = ((float3(0.0, middayperc * 200.0, 200.0)));\n         float sunperc = pow(max(0.0, min(dot(ray_dir, normalize(light1_pos)), 1.0)), 190.0 + max(0.0,light1_pos.y * 4.3));\n         float3 suncolor = ((1.0 - max(0.0, middayperc)) * float3(color3.r, color3.g, middayperc + color3.b) + max(0.0, middayperc) * float3(1.0, 1.0, 1.0) * progressd);\n         float3 skycolor = (float3(color2.rgb));\n         float3 skycolor_now = suncolor * sunperc + (skycolor * (middayperc * 1.6 + 0.5)) * (1.0 - sunperc);\n         float4 color = float4(0.0, 0.0, 0.0, 1.0);\n         float map_p;\n         int iterations;\n         float dist = intersect(ray_start, ray_dir, map_p, iterations);\n         if (dist > 0.0) {\n          float3 p = ray_start + ray_dir * dist;\n          float3 light1_dir = normalize(light1_pos - p);\n                 float3 n = gradientNormalFast(p, map_p);\n          float3 ambient = skycolor_now * 0.1;\n                 float3 diffuse1 = (float3(color1.rgb)*0.5) * max(0.0, dot(light1_dir, n) * 2.8);\n          float3 r = reflect(light1_dir, n);\n          float3 specular1 = (float3(color1.rgb)*0.5) * (0.8 * pow(max(0.0, dot(r, ray_dir)), 200.0));\n          float fog = min(max(p.z * 0.07, 0.0), 1.0);\n                 color.rgb = (float3(4.,4.,4.) * diffuse1 + specular1 + ambient) * (1.0 - fog) + skycolor_now * fog;\n             } else {\n                 color.rgb = skycolor_now.rgb;\n             }\n         fragColor = color;\n     float darken = 1.0;\n     if(progressc <= 0.0) { darken -= smoothstep(progressc,0.9,1.0); }\n     float4 factor = mix(texColorX,fragColor,darken);\n        float4 resultfinal;\n        if( int(blendMode)==0 ) {\n            resultfinal = (factor * bright) * texColor.a;\n        } else if( int(blendMode)==1 ) {\n            factor *= bright;\n            float4 c = factor + float4(1.)*(1.-factor.a);\n            resultfinal = float4((texColor.rgb/texColor.a)*c.rgb,1.0) * texColor.a;\n        } else if( int(blendMode)==2 ) {\n            factor *= bright;\n            resultfinal = float4( 1.-((1.-(texColor.rgb/texColor.a))*(1.-factor.rgb)),1.0) * texColor.a;\n        }\n     amzOutput = mix(texColor, resultfinal, alpha);\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+}

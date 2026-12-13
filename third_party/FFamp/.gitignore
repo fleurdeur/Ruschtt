@@ -1,0 +1,7 @@
+build/
+tests/out/
+.DS_Store
+build-fuzz/
+tests/fuzz/corpus/
+tests/fuzz/findings/
+tests/fuzz/logs/

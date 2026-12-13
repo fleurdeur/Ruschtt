@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ============================================================================
+   CHAVE POR LUMINÂNCIA
+  ============================================================================
+
+  Recorta pelo CLARO/ESCURO em vez de pela cor.
+
+  Parece menos glamouroso que o chroma key, e na prática é mais usado: metade do
+  material de sobreposição que circula — fumaça, fogo, fagulha, luz vazando,
+  transição de luz — vem em vídeo de fundo PRETO, sem canal alfa. Não há cor para
+  chavear ali; há brilho.
+
+  ============================================================================
+   OS QUATRO MODOS, E PARA QUE SERVE CADA UM
+  ============================================================================
+
+  - **Tira o escuro** — o caso acima. O preto do fundo sai, a fumaça fica.
+  - **Tira o claro** — o inverso: material em fundo branco (tinta, nanquim).
+  - **Tira o parecido** — some uma FAIXA de brilho e mantém o resto. Serve para
+    tirar um cinza médio no meio do caminho.
+  - **Tira o diferente** — guarda só a faixa. É o modo de isolar uma luz.
+
+  ============================================================================
+   POR QUE "SUAVIDADE" E "APARAR" SÃO SEPARADOS
+  ============================================================================
+
+  Suavidade é a RAMPA: sobre quantos tons o alfa vai de 0 a 1. Ela decide se a
+  borda é dura (serrilhada) ou macia (fantasmagórica).
+
+  Aparar é deslocar o alfa inteiro depois de pronto, para apertar ou afrouxar o
+  recorte sem mexer na maciez. É com ele que se tira a franja escura que sobra
+  em volta da fumaça — e fazer isso mexendo no limiar comeria o meio-tom junto.
+
+  Os cinco controles do Luma Key do After Effects (Key Type, Threshold,
+  Tolerance, Edge Thin, Edge Feather). O "Ver a máscara" saiu (22/09/2026).
+-->
+<effect
+    id="nova.effect.lumakey"
+    name="Chave por luminância"
+    name-en="Luma Key"
+    desc="Recorta pelo brilho: tira o fundo preto de fumaça, fogo e luz."
+    desc-en="Keys on light or dark instead of on a colour."
+    category="matte"
+    tags="chave,luma,recorte,fumaça,overlay,alfa">
+
+    <params>
+        <texture id="inputImg" src="content" />
+
+        <selector id="mode" label="O que sai" default="0"
+                  options="O escuro|O claro|O parecido|O diferente" />
+        <slider id="cut" label="Threshold"
+                default="0.22" min="0.0" max="1.0" step="0.01" snap="0.5" />
+        <slider id="softness" label="Suavidade"
+                default="0.12" min="0.0" max="1.0" step="0.01" snap="0.0" />
+        <slider id="choke" label="Apertar / afrouxar"
+                default="0.0" min="-0.5" max="0.5" step="0.01" snap="0.0" />
+        <slider id="band" label="Largura da faixa"
+                default="0.2" min="0.01" max="1.0" step="0.01" />
+    </params>
+
+    <!-- Amostra: a paisagem, que tem os escuros que a chave tira (vitrine, 0.665.0). -->
+    <preview amostra="paisagem" />
+
+    <shader><![CDATA[
+
+// Rec.709 — os mesmos pesos que a TV e o vídeo digital usam. Média simples dos
+// canais pareceria errada: o olho enxerga o verde muito mais que o azul, e um
+// céu azul apareceria escuro demais na máscara.
+const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+
+void main() {
+    vec4 cor = texture(inputImg, acScreenNorm);
+    float luz = dot(cor.rgb, LUMA);
+
+    // A rampa nunca é zero: com suavidade 0 a transição vira um degrau de um
+    // tom, e degrau em máscara é serrilhado na borda.
+    float rampa = max(softness, 0.004);
+    float alfa = 1.0;
+
+    if (mode == 0) {
+        alfa = smoothstep(cut - rampa, cut + rampa, luz);
+    } else if (mode == 1) {
+        alfa = 1.0 - smoothstep(cut - rampa, cut + rampa, luz);
+    } else {
+        // Distância até o tom escolhido, em tons. Os dois últimos modos são o
+        // mesmo cálculo, um invertido do outro.
+        float dist = abs(luz - cut);
+        float dentroDaFaixa = 1.0 - smoothstep(band * 0.5 - rampa, band * 0.5 + rampa, dist);
+        alfa = mode == 2 ? 1.0 - dentroDaFaixa : dentroDaFaixa;
+    }
+
+    // Apertar/afrouxar: desloca o alfa já pronto. Feito DEPOIS da rampa de
+    // propósito — mexer no limiar para o mesmo fim engoliria o meio-tom.
+    alfa = clamp(alfa + choke, 0.0, 1.0);
+
+    fragColor = vec4(cor.rgb, cor.a * alfa);
+}
+
+    ]]></shader>
+</effect>
+

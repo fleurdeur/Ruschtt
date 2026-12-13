@@ -1,0 +1,518 @@
+{
+ "id": "true-cc-card-dance",
+ "name": "CC Card Dance",
+ "category": "stylize",
+ "description": "Splits the layer into a grid of 3D cards whose position, rotation and scale are driven by two gradient maps, like After Effects Card Dance: each of X, Y, Z position, X, Y, Z rotation and X, Y scale picks Gradient 1, Gradient 2 or random with a multiplier and offset. Gradients can be the layer brightness, the layers below, linear, radial, animated noise or waves. Back side shows the layer or a color, with perspective and lighting.",
+ "params": [
+  {
+   "id": "autop",
+   "label": "Auto Progress",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "aSpeed",
+   "label": "Speed AutoProg",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "progress",
+   "label": "Evolution",
+   "type": "float",
+   "default": 0.0,
+   "min": -100000.0,
+   "max": 100000.0,
+   "step": 0.01
+  },
+  {
+   "id": "rows",
+   "label": "Rows",
+   "type": "float",
+   "default": 6.0,
+   "min": 1.0,
+   "max": 200.0,
+   "step": 1.0
+  },
+  {
+   "id": "cols",
+   "label": "Columns",
+   "type": "float",
+   "default": 8.0,
+   "min": 1.0,
+   "max": 200.0,
+   "step": 1.0
+  },
+  {
+   "id": "gap",
+   "label": "Card Gap",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 0.9,
+   "step": 0.005,
+   "percent": true
+  },
+  {
+   "id": "backMode",
+   "label": "Back Side",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "Layer",
+    "Color"
+   ],
+   "optionValues": [
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "id": "backCol",
+   "label": "Back Color",
+   "type": "color",
+   "default": "#FF1E2239"
+  },
+  {
+   "id": "g1",
+   "label": "Gradient 1",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "Layer Luma",
+    "Layers Below Luma",
+    "Linear",
+    "Radial",
+    "Noise",
+    "Wave"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0
+   ]
+  },
+  {
+   "id": "g2",
+   "label": "Gradient 2",
+   "type": "choice",
+   "default": 4.0,
+   "options": [
+    "Layer Luma",
+    "Layers Below Luma",
+    "Linear",
+    "Radial",
+    "Noise",
+    "Wave"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0
+   ]
+  },
+  {
+   "id": "gAngle",
+   "label": "Linear / Wave Angle",
+   "type": "angle",
+   "default": 0.0,
+   "min": -3600.0,
+   "max": 3600.0,
+   "step": 0.5
+  },
+  {
+   "id": "noiseScale",
+   "label": "Noise Size (Cards)",
+   "type": "float",
+   "default": 3.0,
+   "min": 0.1,
+   "max": 100.0,
+   "step": 0.1
+  },
+  {
+   "id": "waveCount",
+   "label": "Wave Count",
+   "type": "float",
+   "default": 1.5,
+   "min": 0.0,
+   "max": 50.0,
+   "step": 0.01
+  },
+  {
+   "id": "seed",
+   "label": "Random Seed",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 9999.0,
+   "step": 1.0
+  },
+  {
+   "id": "xSrc",
+   "label": "X Position Source",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "Off",
+    "Gradient 1",
+    "Gradient 2",
+    "Random"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0,
+    3.0
+   ]
+  },
+  {
+   "id": "xMul",
+   "label": "X Position Multiplier (px)",
+   "type": "float",
+   "default": 100.0,
+   "min": -100000.0,
+   "max": 100000.0,
+   "step": 0.5
+  },
+  {
+   "id": "xOff",
+   "label": "X Position Offset (px)",
+   "type": "float",
+   "default": 0.0,
+   "min": -100000.0,
+   "max": 100000.0,
+   "step": 0.5
+  },
+  {
+   "id": "ySrc",
+   "label": "Y Position Source",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "Off",
+    "Gradient 1",
+    "Gradient 2",
+    "Random"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0,
+    3.0
+   ]
+  },
+  {
+   "id": "yMul",
+   "label": "Y Position Multiplier (px)",
+   "type": "float",
+   "default": 100.0,
+   "min": -100000.0,
+   "max": 100000.0,
+   "step": 0.5
+  },
+  {
+   "id": "yOff",
+   "label": "Y Position Offset (px)",
+   "type": "float",
+   "default": 0.0,
+   "min": -100000.0,
+   "max": 100000.0,
+   "step": 0.5
+  },
+  {
+   "id": "zSrc",
+   "label": "Z Position Source",
+   "type": "choice",
+   "default": 1.0,
+   "options": [
+    "Off",
+    "Gradient 1",
+    "Gradient 2",
+    "Random"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0,
+    3.0
+   ]
+  },
+  {
+   "id": "zMul",
+   "label": "Z Position Multiplier (px)",
+   "type": "float",
+   "default": 300.0,
+   "min": -100000.0,
+   "max": 100000.0,
+   "step": 0.5
+  },
+  {
+   "id": "zOff",
+   "label": "Z Position Offset (px)",
+   "type": "float",
+   "default": 0.0,
+   "min": -100000.0,
+   "max": 100000.0,
+   "step": 0.5
+  },
+  {
+   "id": "rxSrc",
+   "label": "X Rotation Source",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "Off",
+    "Gradient 1",
+    "Gradient 2",
+    "Random"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0,
+    3.0
+   ]
+  },
+  {
+   "id": "rxMul",
+   "label": "X Rotation Multiplier",
+   "type": "angle",
+   "default": 180.0,
+   "min": -36000.0,
+   "max": 36000.0,
+   "step": 0.5
+  },
+  {
+   "id": "rxOff",
+   "label": "X Rotation Offset",
+   "type": "angle",
+   "default": 0.0,
+   "min": -36000.0,
+   "max": 36000.0,
+   "step": 0.5
+  },
+  {
+   "id": "rySrc",
+   "label": "Y Rotation Source",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "Off",
+    "Gradient 1",
+    "Gradient 2",
+    "Random"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0,
+    3.0
+   ]
+  },
+  {
+   "id": "ryMul",
+   "label": "Y Rotation Multiplier",
+   "type": "angle",
+   "default": 180.0,
+   "min": -36000.0,
+   "max": 36000.0,
+   "step": 0.5
+  },
+  {
+   "id": "ryOff",
+   "label": "Y Rotation Offset",
+   "type": "angle",
+   "default": 0.0,
+   "min": -36000.0,
+   "max": 36000.0,
+   "step": 0.5
+  },
+  {
+   "id": "rzSrc",
+   "label": "Z Rotation Source",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "Off",
+    "Gradient 1",
+    "Gradient 2",
+    "Random"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0,
+    3.0
+   ]
+  },
+  {
+   "id": "rzMul",
+   "label": "Z Rotation Multiplier",
+   "type": "angle",
+   "default": 90.0,
+   "min": -36000.0,
+   "max": 36000.0,
+   "step": 0.5
+  },
+  {
+   "id": "rzOff",
+   "label": "Z Rotation Offset",
+   "type": "angle",
+   "default": 0.0,
+   "min": -36000.0,
+   "max": 36000.0,
+   "step": 0.5
+  },
+  {
+   "id": "sxSrc",
+   "label": "X Scale Source",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "Off",
+    "Gradient 1",
+    "Gradient 2",
+    "Random"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0,
+    3.0
+   ]
+  },
+  {
+   "id": "sxMul",
+   "label": "X Scale Multiplier",
+   "type": "float",
+   "default": 0.5,
+   "min": -20.0,
+   "max": 20.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "sxOff",
+   "label": "X Scale Offset",
+   "type": "float",
+   "default": 1.0,
+   "min": -20.0,
+   "max": 20.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "sySrc",
+   "label": "Y Scale Source",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "Off",
+    "Gradient 1",
+    "Gradient 2",
+    "Random"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0,
+    3.0
+   ]
+  },
+  {
+   "id": "syMul",
+   "label": "Y Scale Multiplier",
+   "type": "float",
+   "default": 0.5,
+   "min": -20.0,
+   "max": 20.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "syOff",
+   "label": "Y Scale Offset",
+   "type": "float",
+   "default": 1.0,
+   "min": -20.0,
+   "max": 20.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "persp",
+   "label": "Perspective",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.05,
+   "max": 10.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "lightAngle",
+   "label": "Light Direction",
+   "type": "angle",
+   "default": 135.0,
+   "min": -3600.0,
+   "max": 3600.0,
+   "step": 0.5
+  },
+  {
+   "id": "lightInt",
+   "label": "Light Intensity",
+   "type": "float",
+   "default": 0.8,
+   "min": 0.0,
+   "max": 3.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "ambient",
+   "label": "Ambient",
+   "type": "float",
+   "default": 0.55,
+   "min": 0.0,
+   "max": 2.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "specular",
+   "label": "Specular",
+   "type": "float",
+   "default": 0.3,
+   "min": 0.0,
+   "max": 3.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "quality",
+   "label": "Quality",
+   "type": "float",
+   "default": 1.0,
+   "min": 1.0,
+   "max": 4.0,
+   "step": 1.0
+  },
+  {
+   "id": "overdrawOn",
+   "label": "Overdraw",
+   "type": "switch",
+   "default": false
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 amSize;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nuniform shader backdrop;\nfloat4 amzSample_refComp(float2 uv) { return float4(backdrop.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);if(tex==1) return amzSample_refComp(uv);return float4(0.0); }\nuniform float autop;\nuniform float aSpeed;\nuniform float progress;\nuniform float rows;\nuniform float cols;\nuniform float gap;\nuniform float backMode;\nlayout(color) uniform half4 backCol;\nuniform float g1;\nuniform float g2;\nuniform float gAngle;\nuniform float noiseScale;\nuniform float waveCount;\nuniform float seed;\nuniform float xSrc;\nuniform float xMul;\nuniform float xOff;\nuniform float ySrc;\nuniform float yMul;\nuniform float yOff;\nuniform float zSrc;\nuniform float zMul;\nuniform float zOff;\nuniform float rxSrc;\nuniform float rxMul;\nuniform float rxOff;\nuniform float rySrc;\nuniform float ryMul;\nuniform float ryOff;\nuniform float rzSrc;\nuniform float rzMul;\nuniform float rzOff;\nuniform float sxSrc;\nuniform float sxMul;\nuniform float sxOff;\nuniform float sySrc;\nuniform float syMul;\nuniform float syOff;\nuniform float persp;\nuniform float lightAngle;\nuniform float lightInt;\nuniform float ambient;\nuniform float specular;\nuniform float quality;\nuniform float overdrawOn;\n    float2 advRot(float2 q, float a) { float cs = cos(a), sn = sin(a); return float2(cs * q.x - sn * q.y, sn * q.x + cs * q.y); }\n    float2 l2s(float2 v) { return (float4(v, 0.0, 1.0) * amzLayerToScreen()).xy; }\n    float pxs() { return screen.zw.x / max(screen.zw.x, 1.0); }\n    float4 layerAt(float2 uv) { return (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) ? amzTexture(0, l2s(uv)) : float4(0.0); }\n    float TT() { return (autop>0.5) ? progress + time * (aSpeed * 0.5) : progress; }\n    float h21(float2 p) { return fract(sin(dot(p, float2(127.1, 311.7)) + seed * 17.13) * 43758.5453123); }\n    float vn(float2 p) {\n        float2 i = floor(p), f = fract(p);\n        f = f * f * (3.0 - 2.0 * f);\n        return mix(mix(h21(i), h21(i + float2(1.0, 0.0)), f.x), mix(h21(i + float2(0.0, 1.0)), h21(i + float2(1.0, 1.0)), f.x), f.y);\n    }\n    float luma(float3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }\n    float2 W; float2 G; float2 CS; float2 HS;\n    float gradV(int ty, float2 uv) {\n        float2 d = advRot(float2(1.0, 0.0), radians(gAngle));\n        if (ty == 0) return luma(layerAt(uv).rgb);\n        if (ty == 1) return luma(amzTexture(1, clamp(l2s(uv), 0.0, 1.0)).rgb);\n        if (ty == 2) return clamp(dot((uv - 0.5) * W, d) / max(abs(d.x) * W.x + abs(d.y) * W.y, 1.0) + 0.5, 0.0, 1.0);\n        if (ty == 3) return clamp(length((uv - 0.5) * W) / max(0.5 * length(W), 1.0), 0.0, 1.0);\n        float t = TT();\n        if (ty == 4) {\n            float2 p = uv * G / max(noiseScale, 0.1);\n            return clamp(mix(vn(p + float2(t * 0.9, t * 0.55)), vn(p * 2.1 + float2(-t * 0.7, t * 1.1)), 0.35) * 1.15 - 0.075, 0.0, 1.0);\n        }\n        return 0.5 + 0.5 * sin((dot(uv - 0.5, d) * waveCount + t) * 6.28318531);\n    }\n    float pick(int s, float a, float b, float r) { return s == 1 ? a : (s == 2 ? b : (s == 3 ? r : 0.0)); }\n    float3 rotX(float3 v, float a) { float c = cos(a), s = sin(a); return float3(v.x, c * v.y - s * v.z, s * v.y + c * v.z); }\n    float3 rotY(float3 v, float a) { float c = cos(a), s = sin(a); return float3(c * v.x + s * v.z, v.y, -s * v.x + c * v.z); }\n    float3 rotZ(float3 v, float a) { float c = cos(a), s = sin(a); return float3(c * v.x - s * v.y, s * v.x + c * v.y, v.z); }\n    float3 rotF(float3 v, float3 r) { return rotZ(rotY(rotX(v, r.x), r.y), r.z); }\n    float3 rotI(float3 v, float3 r) { return rotX(rotY(rotZ(v, -r.z), -r.y), -r.x); }\n    void amzRender() {\n        W = layer;\n        float ps = pxs();\n        G = float2(max(floor(cols + 0.5), 1.0), max(floor(rows + 0.5), 1.0));\n        CS = W / G;\n        HS = 0.5 * CS * (1.0 - clamp(gap, 0.0, 0.95));\n        float2 P = (amzLayerNorm() - 0.5) * W;\n        float D = 2.0 * max(W.x, W.y) / max(persp, 0.05);\n        float3 O = float3(0.0, 0.0, D);\n        float3 dr = normalize(float3(P, -D));\n        float zx = (int(zSrc) > 0 ? abs(zMul) : 0.0) + abs(zOff);\n        float xyS = (int(xSrc) > 0 ? abs(xMul) : 0.0) + abs(xOff) + (int(ySrc) > 0 ? abs(yMul) : 0.0) + abs(yOff);\n        float smax = max(max((int(sxSrc) > 0 ? abs(sxMul) : 0.0) + abs(sxOff), (int(sySrc) > 0 ? abs(syMul) : 0.0) + abs(syOff)), 0.01);\n        float hd = length(HS) * smax;\n        float zTop = zx * ps + hd, zBot = -zx * ps - hd;\n        float q = floor(clamp(quality, 1.0, 4.0) + 0.5);\n        float Mmax = q < 1.5 ? 3.0 : (q < 2.5 ? 6.0 : (q < 3.5 ? 10.0 : 16.0));\n        float Kmax = q < 1.5 ? 1.0 : (q < 3.5 ? 2.0 : 3.0);\n        float cmin = min(CS.x, CS.y);\n        float KW = clamp(1.0 + ceil((xyS * ps + hd * max(smax - 1.0, 0.0)) / cmin), 1.0, Kmax);\n        float tTop = (D - zTop) / max(-dr.z, 1e-4), tBot = (D - zBot) / max(-dr.z, 1e-4);\n        float shift = length(dr.xy) * (tBot - max(tTop, 0.0));\n        float M = clamp(ceil(shift / cmin) + 1.0, 1.0, Mmax);\n        float bestT = 1e9;\n        float4 bestCol = float4(0.0);\n        float3 bestN = float3(0.0, 0.0, 1.0);\n        for (int k = 0; k < 16; k++) {\n            float fk = float(k);\n            if (fk >= M) break;\n            float tk = M > 1.0 ? mix(max(tTop, 0.0), tBot, fk / (M - 1.0)) : D / max(-dr.z, 1e-4);\n            if (tk > bestT + 2.0 * hd) break;\n            float3 X = O + dr * tk;\n            float2 cc = floor((X.xy + 0.5 * W) / CS);\n            for (int dy = -3; dy <= 3; dy++) {\n                for (int dx = -3; dx <= 3; dx++) {\n                    if (abs(float(dx)) > KW || abs(float(dy)) > KW) continue;\n                    float2 cell = cc + float2(float(dx), float(dy));\n                    if (cell.x < 0.0 || cell.y < 0.0 || cell.x >= G.x || cell.y >= G.y) continue;\n                    float2 cuv = (cell + 0.5) / G;\n                    float2 c0 = (cuv - 0.5) * W;\n                    float a1 = gradV(int(g1), cuv), a2 = gradV(int(g2), cuv), rr = h21(cell + 3.7);\n                    float3 C = float3(c0 + float2(pick(int(xSrc), a1, a2, rr) * xMul + xOff, -(pick(int(ySrc), a1, a2, rr) * yMul + yOff)) * ps,\n                                  (pick(int(zSrc), a1, a2, rr) * zMul + zOff) * ps);\n                    float3 Rt = radians(float3(pick(int(rxSrc), a1, a2, rr) * rxMul + rxOff, pick(int(rySrc), a1, a2, rr) * ryMul + ryOff, -(pick(int(rzSrc), a1, a2, rr) * rzMul + rzOff)));\n                    float2 Sc = float2(pick(int(sxSrc), a1, a2, rr) * sxMul + sxOff, pick(int(sySrc), a1, a2, rr) * syMul + syOff);\n                    if (abs(Sc.x) < 1e-3 || abs(Sc.y) < 1e-3) continue;\n                    float3 o = rotI(O - C, Rt);\n                    float3 d = rotI(dr, Rt);\n                    if (abs(d.z) < 1e-5) continue;\n                    float t = -o.z / d.z;\n                    if (t <= 0.0 || t >= bestT) continue;\n                    float2 lp = o.xy + d.xy * t;\n                    float2 lim = HS * abs(Sc);\n                    if (abs(lp.x) > lim.x || abs(lp.y) > lim.y) continue;\n                    bool front = d.z < 0.0;\n                    float2 tp = lp / Sc;\n                    float4 col;\n                    if (front) col = layerAt((c0 + tp) / W + 0.5);\n                    else {\n                        float4 m = layerAt((c0 + float2(-tp.x, tp.y)) / W + 0.5);\n                        col = int(backMode) == 1 ? float4(backCol.rgb, 1.0) * m.a : m;\n                    }\n                    if (col.a < 0.002) continue;\n                    float2 e = (lim - abs(lp)) / max(1.0, 0.0001);\n                    col *= clamp(min(e.x, e.y), 0.0, 1.0);\n                    bestT = t; bestCol = col;\n                    bestN = rotF(float3(0.0, 0.0, front ? 1.0 : -1.0), Rt);\n                }\n            }\n        }\n        float4 R = float4(0.0);\n        if (bestT < 1e8) {\n            float la = radians(lightAngle);\n            float3 L = normalize(float3(cos(la), sin(la), 1.2));\n            float3 N = bestN;\n            float dif = max(dot(N, L), 0.0);\n            float flat0 = L.z;\n            float sp = pow(max(dot(reflect(-L, N), -dr), 0.0), 30.0);\n            float3 base = bestCol.rgb / max(bestCol.a, 0.0001);\n            float sh = ambient + (1.0 - ambient) * dif / max(flat0, 0.1);\n            float3 c = base * mix(1.0, sh, clamp(lightInt, 0.0, 3.0)) + float3(sp * specular);\n            R = float4(clamp(c, 0.0, 1.0) * bestCol.a, bestCol.a);\n        }\n        amzOutput = R;\n        if (!(overdrawOn>0.5)) amzOutput *= amzTexture(0, amzScreenNorm()).a;\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+}

@@ -1,0 +1,165 @@
+{
+ "id": "true-turbulent-displace-ae",
+ "name": "Turbulent Displace AE",
+ "category": "distort",
+ "description": "After Effects style Turbulent Displace: Turbulent, Bulge, Twist (plus Smoother versions), Vertical, Horizontal and Cross displacement with edge pinning, complexity and a seamless looping Evolution.",
+ "params": [
+  {
+   "id": "autop",
+   "label": "Auto Progress",
+   "type": "switch",
+   "default": true
+  },
+  {
+   "id": "autoSpeed",
+   "label": "Speed AutoProg",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "evolution",
+   "label": "Evolution",
+   "type": "angle",
+   "default": 0.0,
+   "min": -360000.0,
+   "max": 360000.0,
+   "step": 1.0
+  },
+  {
+   "id": "dispMode",
+   "label": "Displacement",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "Turbulent",
+    "Bulge",
+    "Twist",
+    "Turbulent Smoother",
+    "Bulge Smoother",
+    "Twist Smoother",
+    "Vertical",
+    "Horizontal",
+    "Cross"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0
+   ]
+  },
+  {
+   "id": "amount",
+   "label": "Amount",
+   "type": "float",
+   "default": 0.05,
+   "min": 0.0,
+   "max": 0.5,
+   "step": 0.001,
+   "percent": true
+  },
+  {
+   "id": "size",
+   "label": "Size",
+   "type": "float",
+   "default": 0.25,
+   "min": 0.01,
+   "max": 2.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "offset",
+   "label": "Offset (Turbulence)",
+   "type": "point",
+   "default": [
+    0.0,
+    0.0
+   ],
+   "min": -10000.0,
+   "max": 10000.0,
+   "step": 0.01,
+   "componentMin": [
+    -10000.0,
+    -10000.0
+   ],
+   "componentMax": [
+    10000.0,
+    10000.0
+   ]
+  },
+  {
+   "id": "pinning",
+   "label": "Pinning",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "None",
+    "Pin All",
+    "Pin Top and Bottom",
+    "Pin Left and Right",
+    "Pin All Locked",
+    "Pin Top and Bottom Locked",
+    "Pin Left and Right Locked"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0
+   ]
+  },
+  {
+   "id": "cycleEvo",
+   "label": "Cycle Evolution",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "cycle",
+   "label": "Cycle (Revolutions)",
+   "type": "float",
+   "default": 1.0,
+   "min": 1.0,
+   "max": 16.0,
+   "step": 1.0
+  },
+  {
+   "id": "seed",
+   "label": "Random Seed",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 9999.0,
+   "step": 1.0
+  },
+  {
+   "id": "overdrawOn",
+   "label": "Overdraw",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "complexity",
+   "label": "Complexity",
+   "type": "float",
+   "default": 3.0,
+   "min": 1.0,
+   "max": 6.0,
+   "step": 0.01
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 amSize;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float autop;\nuniform float autoSpeed;\nuniform float evolution;\nuniform float dispMode;\nuniform float amount;\nuniform float size;\nuniform float2 offset;\nuniform float pinning;\nuniform float cycleEvo;\nuniform float cycle;\nuniform float seed;\nuniform float overdrawOn;\nuniform float complexity;\n    float2 l2s(float2 v) { return (float4(v, 0.0, 1.0) * amzLayerToScreen()).xy; }\n    float prog(float p) { return (autop>0.5) ? p + time * (autoSpeed * 90.0) : p; }\n    float pxs() { return screen.zw.x / max(screen.zw.x, 1.0); }\n    float4 sampleLayer(float2 uv) {\n        float2 ins = step(float2(0.0), uv) * step(uv, float2(1.0));\n        return amzTexture(0, l2s(clamp(uv, 0.0, 1.0))) * (ins.x * ins.y);\n    }\n    float hash3d(float3 p) {\n        p = fract(p * 0.3183099 + float3(0.1, 0.2, 0.3));\n        p *= 17.0;\n        return fract(p.x * p.y * p.z * (p.x + p.y + p.z));\n    }\n    float3 noised(float3 x, float period, float cycleOn, float smoother) {\n        float3 p = floor(x);\n        float3 w = fract(x);\n        float3 u, du;\n        if (smoother > 0.5) {\n            u = w * w * w * (w * (w * 6.0 - 15.0) + 10.0);\n            du = 30.0 * w * w * (w * (w - 2.0) + 1.0);\n        } else {\n            u = w * w * (3.0 - 2.0 * w);\n            du = 6.0 * w * (1.0 - w);\n        }\n        float z0 = p.z, z1 = p.z + 1.0;\n        if (cycleOn > 0.5) { z0 = mod(z0, period); z1 = mod(z1, period); }\n        float a = hash3d(float3(p.x, p.y, z0));\n        float b = hash3d(float3(p.x + 1.0, p.y, z0));\n        float c = hash3d(float3(p.x, p.y + 1.0, z0));\n        float d = hash3d(float3(p.x + 1.0, p.y + 1.0, z0));\n        float e = hash3d(float3(p.x, p.y, z1));\n        float f = hash3d(float3(p.x + 1.0, p.y, z1));\n        float g = hash3d(float3(p.x, p.y + 1.0, z1));\n        float h = hash3d(float3(p.x + 1.0, p.y + 1.0, z1));\n        float k1 = b - a, k2 = c - a, k3 = e - a, k4 = a - b - c + d;\n        float k5 = a - c - e + g, k6 = a - b - e + f, k7 = -a + b + c - d + e - f - g + h;\n        float v = a + k1 * u.x + k2 * u.y + k3 * u.z + k4 * u.x * u.y + k5 * u.y * u.z + k6 * u.z * u.x + k7 * u.x * u.y * u.z;\n        float dx = du.x * (k1 + k4 * u.y + k6 * u.z + k7 * u.y * u.z);\n        float dy = du.y * (k2 + k5 * u.z + k4 * u.x + k7 * u.z * u.x);\n        return float3(v, dx, dy);\n    }\n    float2 turbulentWarp(float2 uv) {\n        float2 W = layer;\n        float aspect = W.x / max(W.y, 1.0);\n        float Hp = max(W.y / pxs(), 1.0);\n        int mode = int(dispMode);\n        float smoother = (mode == 3 || mode == 4 || mode == 5) ? 1.0 : 0.0;\n        float amt = max(amount, 0.0);\n        float cell = max(size, 1e-3);\n        float2 off = float2(offset.x, -offset.y) / Hp;\n        float2 amzLocal_pos = (float2(uv.x * aspect, uv.y) - off) / cell;\n        float z = prog(evolution) / 360.0;\n        float cycleOn = (cycleEvo>0.5) ? 1.0 : 0.0;\n        float period = max(floor(cycle + 0.5), 1.0);\n        float3 sd = floor(seed + 0.5) * float3(13.0, 71.0, 0.0);\n        float2 disp = float2(0.0);\n        float norm = 0.0, amp = 1.0;\n        float gain = smoother > 0.5 ? 0.4 : 0.5;\n        float2 p = amzLocal_pos;\n        float zScale = 1.0;\n        for (int i = 0; i < 6; i++) {\n            float wgt = clamp(complexity - float(i), 0.0, 1.0) * amp;\n            if (wgt > 0.0) {\n                float3 q = float3(p, z * zScale) + sd;\n                float3 n = noised(q, period, cycleOn, smoother);\n                float2 d;\n                if (mode == 1 || mode == 4) d = n.yz * 0.5;\n                else if (mode == 2 || mode == 5) d = float2(-n.z, n.y) * 0.5;\n                else if (mode == 6) d = float2(0.0, (n.x - 0.5) * 2.0);\n                else if (mode == 7) d = float2((n.x - 0.5) * 2.0, 0.0);\n                else if (mode == 8) {\n                    float cx = noised(float3(sd.x, q.y, q.z), period, cycleOn, smoother).x;\n                    float cy = noised(float3(q.x, sd.y + 41.0, q.z), period, cycleOn, smoother).x;\n                    d = float2(cx - 0.5, cy - 0.5) * 2.0;\n                } else {\n                    float v2 = noised(q + float3(31.7, 17.3, 0.0), period, cycleOn, smoother).x;\n                    d = float2(n.x - 0.5, v2 - 0.5) * 2.0;\n                }\n                disp += d * wgt;\n                norm += wgt;\n            }\n            amp *= gain;\n            p = float2(p.x * 1.6 - p.y * 1.2, p.x * 1.2 + p.y * 1.6);\n            zScale *= 2.0;\n            period *= 2.0;\n        }\n        float2 d = disp / max(norm, 1e-4);\n        float len = length(d);\n        if (len > 1.0) d /= len;\n        d *= amt;\n        float m = max(2.0 * amt, 1e-3);\n        float wx = smoothstep(0.0, m, min(uv.x * aspect, (1.0 - uv.x) * aspect));\n        float wy = smoothstep(0.0, m, min(uv.y, 1.0 - uv.y));\n        if (int(pinning) == 1) { d.x *= wx; d.y *= wy; }\n        else if (int(pinning) == 2) { d.y *= wy; }\n        else if (int(pinning) == 3) { d.x *= wx; }\n        else if (int(pinning) == 4) { d *= min(wx, wy); }\n        else if (int(pinning) == 5) { d *= wy; }\n        else if (int(pinning) == 6) { d *= wx; }\n        d.x /= aspect;\n        return uv + d;\n    }\n    void nmMain() {\n        amzOutput = sampleLayer(turbulentWarp(amzLayerNorm()));\n    }\n    void amzRender() {\n        nmMain();\n        if (!(overdrawOn>0.5)) amzOutput *= amzTexture(0, amzScreenNorm()).a;\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+}

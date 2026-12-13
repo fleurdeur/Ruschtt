@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Hexágonos: quebra a imagem numa grade de hexágonos, cada um de uma cor só.
+
+  Irmão do `crystallize.xml` (que faz células IRREGULARES, tipo Voronoi) —
+  aqui a grade é REGULAR. A rede hexagonal sai combinando duas grades
+  retangulares simples, uma deslocada meio passo da outra: em cada ponto, o
+  hexágono mais perto é o vizinho mais próximo entre as duas grades. É a
+  técnica padrão pra grade hexagonal em shader, sem precisar de geometria
+  de hexágono nenhuma — só duas divisões inteiras e uma comparação.
+
+  A borda usa o mesmo truque de `crystallize.xml`: a diferença entre a
+  distância ao centro mais perto e ao segundo mais perto encolhe pra zero
+  bem na fronteira entre duas células. Não é a distância exata até a borda
+  do hexágono, mas fica perto o bastante pra ler como grade.
+-->
+<effect
+    id="nova.effect.hexagons"
+    name="Hexágonos"
+    name-en="Hexagons"
+    desc="Transforma a imagem numa grade de hexágonos coloridos."
+    desc-en="Tiles the image into a hexagonal mosaic."
+    category="stylize"
+    blend="mode"
+    tags="hexagono,hexágono,colmeia,favo,mosaico,grade,ladrilho">
+
+    <params>
+        <texture id="inputImg" src="content" />
+
+        <slider id="cellSize" label="Tamanho da célula"
+                default="40.0" min="6.0" max="200.0" step="1.0" />
+
+        <slider id="rotation" label="Rotação da grade"
+                default="0.0" min="-180.0" max="180.0" step="1.0" type="angle" snap="0.0" />
+
+        <slider id="edgeWidth" label="Contorno"
+                default="0.05" min="0.0" max="0.4" step="0.005" snap="0.0" />
+        <color id="edgeColor" label="Cor do contorno" default="#000000" />
+
+    </params>
+
+    <shader><![CDATA[
+
+const float SQRT3 = 1.7320508;
+
+void main() {
+    vec4 original = texture(inputImg, acScreenNorm);
+
+    float size = max(cellSize, 2.0) * acEscalaDePixel;
+    vec2 metade = acResolution * 0.5;
+
+    float ang = radians(rotation);
+    mat2 turn = mat2(cos(ang), -sin(ang), sin(ang), cos(ang));
+    vec2 p = turn * (acScreenNorm * acResolution - metade) + metade;
+
+    // Duas grades retangulares simples, uma deslocada meia célula da outra
+    // nos dois eixos — a união das duas É uma grade hexagonal.
+    vec2 s = vec2(size, size * SQRT3);
+    vec2 candidateA = (floor(p / s) + 0.5) * s;
+    vec2 q = p - s * 0.5;
+    vec2 candidateB = (floor(q / s) + 0.5) * s + s * 0.5;
+
+    float dA = length(p - candidateA);
+    float dB = length(p - candidateB);
+    vec2 center = dA < dB ? candidateA : candidateB;
+    float bestDist = min(dA, dB);
+    float secondDist = max(dA, dB);
+
+    // Desgira o centro achado pra amostrar no lugar certo da imagem original.
+    mat2 turnBack = mat2(cos(-ang), -sin(-ang), sin(-ang), cos(-ang));
+    vec2 centerScreen = turnBack * (center - metade) + metade;
+    vec4 hex = texture(inputImg, clamp(centerScreen / acResolution, 0.0, 1.0));
+
+    if (edgeWidth > 0.0) {
+        float border = smoothstep(0.0, max(edgeWidth, 0.001) * size, secondDist - bestDist);
+        hex.rgb = mix(edgeColor.rgb, hex.rgb, border);
+    }
+
+    fragColor = hex;
+}
+
+    ]]></shader>
+</effect>
+

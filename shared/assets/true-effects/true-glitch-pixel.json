@@ -1,0 +1,84 @@
+{
+ "id": "true-glitch-pixel",
+ "name": "Glitch Pixel",
+ "category": "distort",
+ "description": "Breaks the layer into glitch pixel blocks with RGB shifts.",
+ "params": [
+  {
+   "id": "repeat",
+   "label": "Repat Strength",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "progressa",
+   "label": "Strength",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.025,
+   "percent": true
+  },
+  {
+   "id": "progress",
+   "label": "Evolution",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1000.0,
+   "step": 0.02,
+   "percent": true
+  },
+  {
+   "id": "scale",
+   "label": "Scale",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.1,
+   "max": 5.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "angle",
+   "label": "Seed",
+   "type": "angle",
+   "default": 0.0,
+   "min": -3600.0,
+   "max": 3600.0,
+   "step": 0.5
+  },
+  {
+   "id": "progressr",
+   "label": "R",
+   "type": "float",
+   "default": 0.08,
+   "min": -10.0,
+   "max": 100.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "progressg",
+   "label": "G",
+   "type": "float",
+   "default": 0.07,
+   "min": -10.0,
+   "max": 100.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "progressb",
+   "label": "B",
+   "type": "float",
+   "default": 0.0,
+   "min": -10.0,
+   "max": 100.0,
+   "step": 0.01,
+   "percent": true
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 amSize;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float repeat;\nuniform float progressa;\nuniform float progress;\nuniform float scale;\nuniform float angle;\nuniform float progressr;\nuniform float progressg;\nuniform float progressb;\n    float4 newLayer( float4 a, float4 b) {\n    return a * (1. - b.a) + b;\n    }\n    float2x2 rot2m(float a){\n float s = sin(a);\n float c = cos(a);\n return float2x2(c, -s, s, c);\n    }\n    float2 l2s( float2 v ) {\n        return (float4(v,0.,1.)*amzLayerToScreen()).xy;\n    }\n   float hash(float2 p) {\n     float h = dot(p,float2(127.1,311.7));\n     return -1.0 + 2.0*fract(sin(h)*43758.5453123);\n    }\n    float noise(float2 p) {\n     float2 i = floor(p);\n     float2 f = fract(p);\n     float2 u = f*f*(3.0-2.0*f);\n     return mix(mix(hash( i + float2(0.0,0.0) ),\n      hash( i + float2(1.0,0.0) ), u.x),\n     mix( hash( i + float2(0.0,1.0) ),\n      hash( i + float2(1.0,1.0) ), u.x), u.y);\n    }\n    float noise(float2 p, int oct) {\n     float2x2 m = float2x2( 1.6, 1.2, -1.2, 1.6 );\n     float f = 0.0;\n     for(int i = 1; i < 3; i++){\n      float mul = 1.0/pow(2.0, float(i));\n      f += mul*noise(p);\n      p = m*p;\n     }\n     return f;\n    }\n    void amzRender()\n    {\n        float4 texColor = amzTexture(0,amzScreenNorm().st);\n     float4 result;\n     float2 uvv = amzScreenNorm().st;\n        float glitch = (repeat>0.5)? pow(cos((progressa+7.5)*0.5)*1.2+1.0, 1.2) : progressa;\n        if(noise(0.5+float2(0, 0))*glitch > 0.62){\n      uvv.y = mod(uvv.y+noise(float2(1.0*4.0, 0)), 1.2);\n     }\n        float2 satriyaid = ((float2(amzScreenNorm().x,1.0-amzScreenNorm().y)*screen.zw)-amzLayerCenter())/layer;\n        satriyaid.y*=layer.y/layer.x;\n     float2 hp = float2(progress, uvv.y);\n        hp /= scale;\n        hp *= rot2m((0.0+angle)*0.0174533);\n     float nh = noise(hp*7.0+progress*10.0, 3) * (noise(hp+3.0*0.3)*0.8);\n     nh += noise(hp*100.0+10.0*10.0, 3)*0.02;\n     float rnd = 0.0;\n     if(glitch > 0.0){\n      rnd = hash(uvv);\n      if(glitch < 1.0){\n       rnd *= glitch;\n      }\n     }\n     nh *= glitch + rnd;\n     float r = amzTexture(0, uvv+float2(nh, progressr)*nh).r;\n     float g = amzTexture(0, uvv+float2(nh-progressg, 0.0)*nh).g;\n     float b = amzTexture(0, uvv+float2(nh, progressb)*nh).b;\n     float3 col = float3(r, g, b);\n     result = float4(col.rgb, 1.0);\n            float4 targetLuma = result;\n            const float3 luminanceWeighting = float3(0.2126, 0.7152, 0.0722);\n            float luma = dot(targetLuma.rgb, luminanceWeighting);\n            float lowThresholdB = (0.06*(1.0+0.05))-0.001;\n            float lowThresholdA = lowThresholdB-max(0.05,0.00001);\n            float highThresholdA = (1.0*(1.0+0.05)-0.05)+0.001;\n            float highThresholdB = highThresholdA+max(0.05,0.00001);\n            float lowBlend = smoothstep( lowThresholdA, lowThresholdB, luma );\n            float highBlend = 1. - smoothstep( highThresholdA, highThresholdB, luma );\n            float lumafx = min(lowBlend,highBlend);\n            float4 fxLuma = targetLuma*lumafx;\n     amzOutput = newLayer(texColor, fxLuma) * texColor.a;\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+}

@@ -1,0 +1,116 @@
+{
+ "id": "true-vhs-noise",
+ "name": "VHS Noise",
+ "category": "stylize",
+ "description": "Generates VHS noise.",
+ "params": [
+  {
+   "id": "progress",
+   "label": "Noise Evolution",
+   "type": "float",
+   "default": 1.0,
+   "min": -1000.0,
+   "max": 1000.0,
+   "step": 0.01
+  },
+  {
+   "id": "scale",
+   "label": "Scale",
+   "type": "float",
+   "default": 0.5,
+   "min": 0.1,
+   "max": 50.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "position",
+   "label": "Offset",
+   "type": "point",
+   "default": [
+    0.0,
+    0.0
+   ],
+   "min": -10000.0,
+   "max": 10000.0,
+   "step": 0.01,
+   "componentMin": [
+    -10000.0,
+    -10000.0
+   ],
+   "componentMax": [
+    10000.0,
+    10000.0
+   ]
+  },
+  {
+   "id": "stretch",
+   "label": "Stretch",
+   "type": "point",
+   "default": [
+    1.0,
+    1.0
+   ],
+   "min": 0.01,
+   "max": 10.0,
+   "step": 0.01,
+   "componentMin": [
+    0.01,
+    0.01
+   ],
+   "componentMax": [
+    10.0,
+    10.0
+   ]
+  },
+  {
+   "id": "bright",
+   "label": "Brightness",
+   "type": "float",
+   "default": 1.5,
+   "min": 1.0,
+   "max": 3.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "alpha",
+   "label": "Alpha",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "color1",
+   "label": "Color BG",
+   "type": "color",
+   "default": "#FF000000"
+  },
+  {
+   "id": "color2",
+   "label": "Color FG",
+   "type": "color",
+   "default": "#FFFFFFFF"
+  },
+  {
+   "id": "blendMode",
+   "label": "Blending Mode",
+   "type": "choice",
+   "default": 2.0,
+   "options": [
+    "NORMAL",
+    "MULTIPLY",
+    "SCREEN"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0
+   ]
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 amSize;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float progress;\nuniform float scale;\nuniform float2 position;\nuniform float2 stretch;\nuniform float bright;\nuniform float alpha;\nlayout(color) uniform half4 color1;\nlayout(color) uniform half4 color2;\nuniform float blendMode;\n    float4 newLayer( float4 a, float4 b) {\n    return a * (1. - b.a) + b;\n    }\n    float2x2 rot2m(float a){\n float s = sin(a);\n float c = cos(a);\n return float2x2(c, -s, s, c);\n    }\n    float2 l2s( float2 v ) {\n        return (float4(v,0.,1.)*amzLayerToScreen()).xy;\n    }\n          float hash11(float a)\n        {\n            return fract(53.156*sin(a*45.45))-.5;\n        }\n        float dispnoise(float a)\n        {\n            float a1 = hash11(floor(a)),a2=hash11(ceil(a));\n            return .03*mix(a1,a2,pow(fract(a),8.));\n        }\n        float noise(float a)\n        {\n            float a1 = hash11(floor(a)),a2=hash11(ceil(a));\n            return mix(a1+.5,a2+.5,pow(fract(a),50.));\n        }\n        float hash21(float2 a)\n        {\n            return fract(sin(dot(a,float2(12.9898,78.233))+progress)*43758.5453);\n        }\n        float perlin(float2 a)\n        {\n            a*=float2(100.,500.);\n            float a1 = hash21(floor(a));\n            float a2 = hash21(floor(a)+float2(1,0));\n            float a3 = hash21(floor(a)+float2(0,1));\n         float a4 = hash21(ceil(a));\n          return pow(mix(mix(a1,a2,fract(a.x)),mix(a3,a4,fract(a.x)),fract(a.y)),2.);\n        }\n        float4 grade(float4 color)\n        {\n          color = pow(color,float4(2.2));\n            color*= float4(1.3,.7,.89,1);\n            color = pow(color,float4(.4));\n            return 1.3*color;\n        }\n    void amzRender()\n    {\n        float4 texColor = amzTexture(0,amzScreenNorm());\n        float4 texColorX = float4(0.0,0.0,0.0,1.0) * texColor.a;\n        float2 image_size = getTexSize((screen.zw/1.0));\n        float maxF = max(screen.zw.x, screen.zw.y);\n        float2 texelSize = 1.0 / float2(maxF, maxF);\n        float2 satriyaid = ((float2(amzScreenNorm().x,1.0-amzScreenNorm().y)*screen.zw)-amzLayerCenter())/layer;\n        satriyaid.y *=layer.y/layer.x;\n        float2 scaleVec;\n        scaleVec = float2(scale*stretch.x,scale*stretch.y);\n        satriyaid /= scaleVec;\n        satriyaid += float2((-375.0+position.x), ((progress*50.0)+position.y))*float2(-1.,1.)/500.;\n     float4 fragColor;\n            float2 uv = satriyaid;\n            float disp = dispnoise(.7*uv.y+mod(progress,200.)*.2);\n            uv.x+=disp;\n             if(hash11(floor(progress*4.)/4.)>.47)\n          uv.y+=.5*hash11(floor(progress*8.)/4.);\n            uv =fract(uv);\n            float4 color = float4(0,0,0,1);\n            color = grade(color);\n             if(hash11(uv.y+floor((progress+uv.y)*16.)/16.)>.497)\n                 color+=hash11(floor(100.*(uv.x-progress)))+.5;\n          color = mix(color,float4(.3),max(0.,sin(uv.y*20.)*perlin(.3*uv)*.5));\n             fragColor = color;\n             if(abs(satriyaid.y)>screen.zw.y-50.*noise(5.*progress+(uv.y>.5?0.:10.)))\n             fragColor=float4(perlin(uv)+.5);\n            const float3 luminanceWeighting = float3(0.2126, 0.7152, 0.0722);\n            float4 gradmap;\n            float luminance = dot(fragColor.rgb, luminanceWeighting);\n            gradmap = mix(color1,color2,luminance)*fragColor.a;\n     float4 factor = mix(texColorX,gradmap,1.0);\n        float4 resultfinal;\n        if( int(blendMode)==0 ) {\n            resultfinal = (factor * bright) * texColor.a;\n        } else if( int(blendMode)==1 ) {\n            factor *= bright;\n            float4 c = factor + float4(1.)*(1.-factor.a);\n            resultfinal = float4((texColor.rgb/texColor.a)*c.rgb,1.0) * texColor.a;\n        } else if( int(blendMode)==2 ) {\n            factor *= bright;\n            resultfinal = float4( 1.-((1.-(texColor.rgb/texColor.a))*(1.-factor.rgb)),1.0) * texColor.a;\n        }\n     amzOutput = mix(texColor, resultfinal, alpha);\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+}

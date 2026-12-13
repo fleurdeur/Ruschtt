@@ -1,0 +1,112 @@
+{
+  "id": "qualifier",
+  "name": "HSL Qualifier",
+  "aliases": [
+    "Qualifier",
+    "Secondary"
+  ],
+  "category": "color",
+  "description": "HSL qualifier matte (hue center/width/softness, saturation and luminance ranges) with matte finesse blur, invert, matte/gray views, and an exposure grade applied inside the selection.",
+  "params": [
+    {
+      "id": "hueC",
+      "label": "Hue Center",
+      "type": "angle",
+      "default": 210,
+      "min": 0,
+      "max": 360,
+      "step": 1
+    },
+    {
+      "id": "hueW",
+      "label": "Hue Width",
+      "type": "float",
+      "default": 40.0,
+      "min": 0,
+      "max": 180,
+      "step": 1
+    },
+    {
+      "id": "hueSoft",
+      "label": "Hue Softness",
+      "type": "float",
+      "default": 20.0,
+      "min": 0,
+      "max": 90,
+      "step": 1
+    },
+    {
+      "id": "satLo",
+      "label": "Sat Low",
+      "type": "float",
+      "default": 0.1,
+      "min": 0,
+      "max": 1,
+      "step": 0.01
+    },
+    {
+      "id": "satHi",
+      "label": "Sat High",
+      "type": "float",
+      "default": 0.9,
+      "min": 0,
+      "max": 1,
+      "step": 0.01
+    },
+    {
+      "id": "lumLo",
+      "label": "Luma Low",
+      "type": "float",
+      "default": 0.05,
+      "min": 0,
+      "max": 1,
+      "step": 0.01
+    },
+    {
+      "id": "lumHi",
+      "label": "Luma High",
+      "type": "float",
+      "default": 0.95,
+      "min": 0,
+      "max": 1,
+      "step": 0.01
+    },
+    {
+      "id": "softness",
+      "label": "Matte Blur",
+      "type": "float",
+      "default": 0.0,
+      "min": 0,
+      "max": 12,
+      "step": 0.5
+    },
+    {
+      "id": "gradeStops",
+      "label": "Grade Stops",
+      "type": "float",
+      "default": 0.0,
+      "min": -3,
+      "max": 3,
+      "step": 0.01
+    },
+    {
+      "id": "invert",
+      "label": "Invert",
+      "type": "switch",
+      "default": false
+    },
+    {
+      "id": "view",
+      "label": "View",
+      "type": "choice",
+      "default": 0,
+      "options": [
+        "Grade",
+        "Matte",
+        "Gray Background"
+      ]
+    }
+  ],
+  "sksl": "uniform shader image;\nuniform float2 size;\nuniform float time;\nuniform float hueC;\nuniform float hueW;\nuniform float hueSoft;\nuniform float satLo;\nuniform float satHi;\nuniform float lumLo;\nuniform float lumHi;\nuniform float softness;\nuniform float invert;\nuniform float view;\nuniform float gradeStops;\nfloat3 rgb2hsl(float3 c) {\n    float mx = max(c.r, max(c.g, c.b));\n    float mn = min(c.r, min(c.g, c.b));\n    float l = (mx + mn) * 0.5;\n    if (mx == mn) return float3(0.0, 0.0, l);\n    float d = mx - mn;\n    float s = l > 0.5 ? d / (2.0 - mx - mn) : d / (mx + mn);\n    float h = 0.0;\n    if (mx == c.r) h = (c.g - c.b) / d + (c.g < c.b ? 6.0 : 0.0);\n    else if (mx == c.g) h = (c.b - c.r) / d + 2.0;\n    else h = (c.r - c.g) / d + 4.0;\n    return float3(h * 60.0, s, l);\n}\nfloat matteAt(float3 rgb) {\n    float3 hsl = rgb2hsl(rgb);\n    float dh = abs(hsl.x - hueC);\n    dh = min(dh, 360.0 - dh);\n    float hm = 1.0 - smoothstep(hueW, hueW + max(hueSoft, 0.001), dh);\n    float sm = smoothstep(satLo, satLo + 0.08, hsl.y) * (1.0 - smoothstep(satHi - 0.08, satHi, hsl.y));\n    float lm = smoothstep(lumLo, lumLo + 0.08, hsl.z) * (1.0 - smoothstep(lumHi - 0.08, lumHi, hsl.z));\n    return hm * sm * lm;\n}\nhalf4 main(float2 coord) {\n    half4 c = image.eval(coord);\n    if (c.a <= 0.0) return c;\n    float3 rgb = float3(c.rgb) / float(c.a);\n    float m = matteAt(rgb);\n    if (softness > 0.01) {\n        float r = softness;\n        float acc = m;\n        float3 s1 = float3(image.eval(coord + float2(r, 0.0)).rgb) / max(float(image.eval(coord + float2(r, 0.0)).a), 0.0001);\n        acc += matteAt(s1);\n        acc += matteAt(float3(image.eval(coord - float2(r, 0.0)).rgb) / max(float(image.eval(coord - float2(r, 0.0)).a), 0.0001));\n        acc += matteAt(float3(image.eval(coord + float2(0.0, r)).rgb) / max(float(image.eval(coord + float2(0.0, r)).a), 0.0001));\n        acc += matteAt(float3(image.eval(coord - float2(0.0, r)).rgb) / max(float(image.eval(coord - float2(0.0, r)).a), 0.0001));\n        m = acc / 5.0;\n    }\n    if (invert > 0.5) m = 1.0 - m;\n    float3 out = rgb;\n    if (view > 0.5 && view < 1.5) {\n        out = float3(m);\n    } else if (view > 1.5) {\n        out = mix(float3(0.5), rgb, m);\n    } else {\n        out = rgb * mix(1.0, pow(2.0, gradeStops), m);\n    }\n    out = clamp(out, 0.0, 1.0);\n    return half4(half3(out) * c.a, c.a);\n}",
+  "since": "5.27.7"
+}

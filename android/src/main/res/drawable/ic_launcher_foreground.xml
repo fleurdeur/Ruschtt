@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Ruschtt mark: a cut monogram built from one continuous stroke.
+         Sharpened: bolder main stroke, soft shadow underlay, brighter slash. -->
+    <path
+        android:pathData="M73,35.5 H47 A10,10 0 0 0 47,55.5 H60.5 A10,10 0 0 1 60.5,75.5 H34.5"
+        android:strokeColor="#55000000"
+        android:strokeWidth="11.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M73,35.5 H47 A10,10 0 0 0 47,55.5 H60.5 A10,10 0 0 1 60.5,75.5 H34.5"
+        android:strokeColor="#FFF6E9DB"
+        android:strokeWidth="11"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M80,24 L28,84"
+        android:strokeColor="#FF10151B"
+        android:strokeWidth="13"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M79,26 L30,82"
+        android:strokeColor="#FFFF6B4A"
+        android:strokeWidth="5.5"
+        android:strokeLineCap="round" />
+</vector>

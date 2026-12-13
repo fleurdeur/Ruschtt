@@ -1,0 +1,2 @@
+5.33.5
+- Freeze fixes: engine queries time out instead of hanging, wedged render thread is replaced automatically, memory pressure frees the preview cache for real.

@@ -1,0 +1,557 @@
+{
+ "id": "true-mesh-warp-ae",
+ "name": "Mesh Warp AE",
+ "category": "distort",
+ "description": "Bends the layer with a smooth 3 x 3 to 5 x 5 mesh, like Mesh Warp in After Effects. Drag the mesh points in the Warp Editor under Add Effect.",
+ "params": [
+  {
+   "id": "grid",
+   "label": "Grid",
+   "type": "float",
+   "default": 4.0,
+   "min": 3.0,
+   "max": 5.0,
+   "step": 1.0
+  },
+  {
+   "id": "edgeMode",
+   "label": "Edges",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "Clear",
+    "Clamp",
+    "Repeat",
+    "Mirror"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0,
+    3.0
+   ]
+  },
+  {
+   "id": "feather",
+   "label": "Edge Feather",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.1
+  },
+  {
+   "id": "showGrid",
+   "label": "Show Mesh",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "m00",
+   "label": "Row 1 Col 1",
+   "type": "point",
+   "default": [
+    0.0,
+    0.0
+   ],
+   "min": -3.0,
+   "max": 3.0,
+   "step": 0.001,
+   "componentMin": [
+    -3.0,
+    -3.0
+   ],
+   "componentMax": [
+    3.0,
+    3.0
+   ]
+  },
+  {
+   "id": "m01",
+   "label": "Row 1 Col 2",
+   "type": "point",
+   "default": [
+    0.0,
+    0.0
+   ],
+   "min": -3.0,
+   "max": 3.0,
+   "step": 0.001,
+   "componentMin": [
+    -3.0,
+    -3.0
+   ],
+   "componentMax": [
+    3.0,
+    3.0
+   ]
+  },
+  {
+   "id": "m02",
+   "label": "Row 1 Col 3",
+   "type": "point",
+   "default": [
+    0.0,
+    0.0
+   ],
+   "min": -3.0,
+   "max": 3.0,
+   "step": 0.001,
+   "componentMin": [
+    -3.0,
+    -3.0
+   ],
+   "componentMax": [
+    3.0,
+    3.0
+   ]
+  },
+  {
+   "id": "m03",
+   "label": "Row 1 Col 4",
+   "type": "point",
+   "default": [
+    0.0,
+    0.0
+   ],
+   "min": -3.0,
+   "max": 3.0,
+   "step": 0.001,
+   "componentMin": [
+    -3.0,
+    -3.0
+   ],
+   "componentMax": [
+    3.0,
+    3.0
+   ]
+  },
+  {
+   "id": "m04",
+   "label": "Row 1 Col 5",
+   "type": "point",
+   "default": [
+    0.0,
+    0.0
+   ],
+   "min": -3.0,
+   "max": 3.0,
+   "step": 0.001,
+   "componentMin": [
+    -3.0,
+    -3.0
+   ],
+   "componentMax": [
+    3.0,
+    3.0
+   ]
+  },
+  {
+   "id": "m10",
+   "label": "Row 2 Col 1",
+   "type": "point",
+   "default": [
+    0.0,
+    0.0
+   ],
+   "min": -3.0,
+   "max": 3.0,
+   "step": 0.001,
+   "componentMin": [
+    -3.0,
+    -3.0
+   ],
+   "componentMax": [
+    3.0,
+    3.0
+   ]
+  },
+  {
+   "id": "m11",
+   "label": "Row 2 Col 2",
+   "type": "point",
+   "default": [
+    0.0,
+    0.0
+   ],
+   "min": -3.0,
+   "max": 3.0,
+   "step": 0.001,
+   "componentMin": [
+    -3.0,
+    -3.0
+   ],
+   "componentMax": [
+    3.0,
+    3.0
+   ]
+  },
+  {
+   "id": "m12",
+   "label": "Row 2 Col 3",
+   "type": "point",
+   "default": [
+    0.0,
+    0.0
+   ],
+   "min": -3.0,
+   "max": 3.0,
+   "step": 0.001,
+   "componentMin": [
+    -3.0,
+    -3.0
+   ],
+   "componentMax": [
+    3.0,
+    3.0
+   ]
+  },
+  {
+   "id": "m13",
+   "label": "Row 2 Col 4",
+   "type": "point",
+   "default": [
+    0.0,
+    0.0
+   ],
+   "min": -3.0,
+   "max": 3.0,
+   "step": 0.001,
+   "componentMin": [
+    -3.0,
+    -3.0
+   ],
+   "componentMax": [
+    3.0,
+    3.0
+   ]
+  },
+  {
+   "id": "m14",
+   "label": "Row 2 Col 5",
+   "type": "point",
+   "default": [
+    0.0,
+    0.0
+   ],
+   "min": -3.0,
+   "max": 3.0,
+   "step": 0.001,
+   "componentMin": [
+    -3.0,
+    -3.0
+   ],
+   "componentMax": [
+    3.0,
+    3.0
+   ]
+  },
+  {
+   "id": "m20",
+   "label": "Row 3 Col 1",
+   "type": "point",
+   "default": [
+    0.0,
+    0.0
+   ],
+   "min": -3.0,
+   "max": 3.0,
+   "step": 0.001,
+   "componentMin": [
+    -3.0,
+    -3.0
+   ],
+   "componentMax": [
+    3.0,
+    3.0
+   ]
+  },
+  {
+   "id": "m21",
+   "label": "Row 3 Col 2",
+   "type": "point",
+   "default": [
+    0.0,
+    0.0
+   ],
+   "min": -3.0,
+   "max": 3.0,
+   "step": 0.001,
+   "componentMin": [
+    -3.0,
+    -3.0
+   ],
+   "componentMax": [
+    3.0,
+    3.0
+   ]
+  },
+  {
+   "id": "m22",
+   "label": "Row 3 Col 3",
+   "type": "point",
+   "default": [
+    0.0,
+    0.0
+   ],
+   "min": -3.0,
+   "max": 3.0,
+   "step": 0.001,
+   "componentMin": [
+    -3.0,
+    -3.0
+   ],
+   "componentMax": [
+    3.0,
+    3.0
+   ]
+  },
+  {
+   "id": "m23",
+   "label": "Row 3 Col 4",
+   "type": "point",
+   "default": [
+    0.0,
+    0.0
+   ],
+   "min": -3.0,
+   "max": 3.0,
+   "step": 0.001,
+   "componentMin": [
+    -3.0,
+    -3.0
+   ],
+   "componentMax": [
+    3.0,
+    3.0
+   ]
+  },
+  {
+   "id": "m24",
+   "label": "Row 3 Col 5",
+   "type": "point",
+   "default": [
+    0.0,
+    0.0
+   ],
+   "min": -3.0,
+   "max": 3.0,
+   "step": 0.001,
+   "componentMin": [
+    -3.0,
+    -3.0
+   ],
+   "componentMax": [
+    3.0,
+    3.0
+   ]
+  },
+  {
+   "id": "m30",
+   "label": "Row 4 Col 1",
+   "type": "point",
+   "default": [
+    0.0,
+    0.0
+   ],
+   "min": -3.0,
+   "max": 3.0,
+   "step": 0.001,
+   "componentMin": [
+    -3.0,
+    -3.0
+   ],
+   "componentMax": [
+    3.0,
+    3.0
+   ]
+  },
+  {
+   "id": "m31",
+   "label": "Row 4 Col 2",
+   "type": "point",
+   "default": [
+    0.0,
+    0.0
+   ],
+   "min": -3.0,
+   "max": 3.0,
+   "step": 0.001,
+   "componentMin": [
+    -3.0,
+    -3.0
+   ],
+   "componentMax": [
+    3.0,
+    3.0
+   ]
+  },
+  {
+   "id": "m32",
+   "label": "Row 4 Col 3",
+   "type": "point",
+   "default": [
+    0.0,
+    0.0
+   ],
+   "min": -3.0,
+   "max": 3.0,
+   "step": 0.001,
+   "componentMin": [
+    -3.0,
+    -3.0
+   ],
+   "componentMax": [
+    3.0,
+    3.0
+   ]
+  },
+  {
+   "id": "m33",
+   "label": "Row 4 Col 4",
+   "type": "point",
+   "default": [
+    0.0,
+    0.0
+   ],
+   "min": -3.0,
+   "max": 3.0,
+   "step": 0.001,
+   "componentMin": [
+    -3.0,
+    -3.0
+   ],
+   "componentMax": [
+    3.0,
+    3.0
+   ]
+  },
+  {
+   "id": "m34",
+   "label": "Row 4 Col 5",
+   "type": "point",
+   "default": [
+    0.0,
+    0.0
+   ],
+   "min": -3.0,
+   "max": 3.0,
+   "step": 0.001,
+   "componentMin": [
+    -3.0,
+    -3.0
+   ],
+   "componentMax": [
+    3.0,
+    3.0
+   ]
+  },
+  {
+   "id": "m40",
+   "label": "Row 5 Col 1",
+   "type": "point",
+   "default": [
+    0.0,
+    0.0
+   ],
+   "min": -3.0,
+   "max": 3.0,
+   "step": 0.001,
+   "componentMin": [
+    -3.0,
+    -3.0
+   ],
+   "componentMax": [
+    3.0,
+    3.0
+   ]
+  },
+  {
+   "id": "m41",
+   "label": "Row 5 Col 2",
+   "type": "point",
+   "default": [
+    0.0,
+    0.0
+   ],
+   "min": -3.0,
+   "max": 3.0,
+   "step": 0.001,
+   "componentMin": [
+    -3.0,
+    -3.0
+   ],
+   "componentMax": [
+    3.0,
+    3.0
+   ]
+  },
+  {
+   "id": "m42",
+   "label": "Row 5 Col 3",
+   "type": "point",
+   "default": [
+    0.0,
+    0.0
+   ],
+   "min": -3.0,
+   "max": 3.0,
+   "step": 0.001,
+   "componentMin": [
+    -3.0,
+    -3.0
+   ],
+   "componentMax": [
+    3.0,
+    3.0
+   ]
+  },
+  {
+   "id": "m43",
+   "label": "Row 5 Col 4",
+   "type": "point",
+   "default": [
+    0.0,
+    0.0
+   ],
+   "min": -3.0,
+   "max": 3.0,
+   "step": 0.001,
+   "componentMin": [
+    -3.0,
+    -3.0
+   ],
+   "componentMax": [
+    3.0,
+    3.0
+   ]
+  },
+  {
+   "id": "m44",
+   "label": "Row 5 Col 5",
+   "type": "point",
+   "default": [
+    0.0,
+    0.0
+   ],
+   "min": -3.0,
+   "max": 3.0,
+   "step": 0.001,
+   "componentMin": [
+    -3.0,
+    -3.0
+   ],
+   "componentMax": [
+    3.0,
+    3.0
+   ]
+  },
+  {
+   "id": "overdrawOn",
+   "label": "Overdraw",
+   "type": "switch",
+   "default": false
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 amSize;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float grid;\nuniform float edgeMode;\nuniform float feather;\nuniform float showGrid;\nuniform float2 m00;\nuniform float2 m01;\nuniform float2 m02;\nuniform float2 m03;\nuniform float2 m04;\nuniform float2 m10;\nuniform float2 m11;\nuniform float2 m12;\nuniform float2 m13;\nuniform float2 m14;\nuniform float2 m20;\nuniform float2 m21;\nuniform float2 m22;\nuniform float2 m23;\nuniform float2 m24;\nuniform float2 m30;\nuniform float2 m31;\nuniform float2 m32;\nuniform float2 m33;\nuniform float2 m34;\nuniform float2 m40;\nuniform float2 m41;\nuniform float2 m42;\nuniform float2 m43;\nuniform float2 m44;\nuniform float overdrawOn;\n    float2 l2s(float2 v) { return (float4(v, 0.0, 1.0) * amzLayerToScreen()).xy; }\n    float pxs() { return screen.zw.x / max(screen.zw.x, 1.0); }\n    float4 srcAt(float2 d) { return amzTexture(0, l2s(float2(d.x, 1.0 - d.y))); }\n    void crw5(float u, float n, out float w0, out float w1, out float w2, out float w3, out float w4) {\n        float x = u * (n - 1.0);\n        float i = clamp(floor(x), 0.0, n - 2.0);\n        float f = x - i;\n        float f2 = f * f, f3 = f2 * f;\n        float bm = 0.5 * (-f3 + 2.0 * f2 - f);\n        float b0 = 0.5 * (3.0 * f3 - 5.0 * f2 + 2.0);\n        float b1 = 0.5 * (-3.0 * f3 + 4.0 * f2 + f);\n        float b2 = 0.5 * (f3 - f2);\n        if (i < 0.5) { b0 += 2.0 * bm; b1 -= bm; bm = 0.0; }\n        if (i + 2.0 > n - 0.5) { b1 += 2.0 * b2; b0 -= b2; b2 = 0.0; }\n        float4 b = float4(bm, b0, b1, b2);\n        w0 = dot(b, float4(equal(float4(0.0) - i + 1.0, float4(0.0, 1.0, 2.0, 3.0))));\n        w1 = dot(b, float4(equal(float4(1.0) - i + 1.0, float4(0.0, 1.0, 2.0, 3.0))));\n        w2 = dot(b, float4(equal(float4(2.0) - i + 1.0, float4(0.0, 1.0, 2.0, 3.0))));\n        w3 = dot(b, float4(equal(float4(3.0) - i + 1.0, float4(0.0, 1.0, 2.0, 3.0))));\n        w4 = dot(b, float4(equal(float4(4.0) - i + 1.0, float4(0.0, 1.0, 2.0, 3.0))));\n    }\n    float gridN() { return clamp(floor(grid + 0.5), 3.0, 5.0); }\n    float2 disp(float2 s) {\n        float n = gridN();\n        float2 u = clamp(s, 0.0, 1.0);\n        float a0, a1, a2, a3, a4, c0, c1, c2, c3, c4;\n        crw5(u.x, n, a0, a1, a2, a3, a4);\n        crw5(u.y, n, c0, c1, c2, c3, c4);\n        float2 r0 = a0 * m00 + a1 * m01 + a2 * m02 + a3 * m03 + a4 * m04;\n        float2 r1 = a0 * m10 + a1 * m11 + a2 * m12 + a3 * m13 + a4 * m14;\n        float2 r2 = a0 * m20 + a1 * m21 + a2 * m22 + a3 * m23 + a4 * m24;\n        float2 r3 = a0 * m30 + a1 * m31 + a2 * m32 + a3 * m33 + a4 * m34;\n        float2 r4 = a0 * m40 + a1 * m41 + a2 * m42 + a3 * m43 + a4 * m44;\n        return c0 * r0 + c1 * r1 + c2 * r2 + c3 * r3 + c4 * r4;\n    }\n    float2 inv(float2 p) {\n        float2 s = p;\n        for (int k = 0; k < 10; k++) s = p - disp(s);\n        return s;\n    }\n    float2 tile(float2 s) {\n        if (int(edgeMode) == 1) return clamp(s, 0.0, 1.0);\n        if (int(edgeMode) == 2) return fract(s);\n        if (int(edgeMode) == 3) { float2 m = mod(s, 2.0); return mix(m, 2.0 - m, step(1.0, m)); }\n        return s;\n    }\n    void nmMain() {\n        float2 p = float2(amzLayerNorm().x, 1.0 - amzLayerNorm().y);\n        float2 s = inv(p);\n        float2 d = disp(s);\n        float err = length(s + d - p);\n        float4 c = srcAt(clamp(tile(s), 0.0, 1.0));\n        float2 px = 1.0 / max(layer, float2(1.0));\n        float h = 0.002;\n        float2 jx = float2(1.0, 0.0) + (disp(s + float2(h, 0.0)) - d) / h;\n        float2 jy = float2(0.0, 1.0) + (disp(s + float2(0.0, h)) - d) / h;\n        float det = jx.x * jy.y - jy.x * jx.y;\n        if (abs(det) < 1e-6) det = 1e-6;\n        float2 ix = float2(jy.y, -jx.y) / det;\n        float2 iy = float2(-jy.x, jx.x) / det;\n        float2 fw = max(abs(ix * px.x) + abs(iy * px.y), float2(1e-6));\n        if (int(edgeMode) == 0) {\n            float2 e = min(s, 1.0 - s) / fw;\n            float f = max(feather * pxs(), 0.75);\n            c *= clamp((min(e.x, e.y) + 0.5) / f, 0.0, 1.0);\n        }\n        if (err > 0.01) c = float4(0.0);\n        if ((showGrid>0.5)) {\n            float n = gridN() - 1.0;\n            float2 g = abs(fract(s * n + 0.5) - 0.5) / (fw * n);\n            float l = 1.0 - clamp(min(g.x, g.y) - 0.5, 0.0, 1.0);\n            bool inside = s.x > -0.001 && s.x < 1.001 && s.y > -0.001 && s.y < 1.001;\n            if (inside) c = mix(c, float4(0.0, 1.0, 0.66, 1.0), l * 0.85);\n        }\n        amzOutput = c;\n    }\n    void amzRender() {\n        nmMain();\n        if (!(overdrawOn>0.5)) amzOutput *= amzTexture(0, amzScreenNorm()).a;\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+}

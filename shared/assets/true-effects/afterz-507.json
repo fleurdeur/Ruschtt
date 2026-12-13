@@ -1,0 +1,130 @@
+{
+ "id": "afterz-507",
+ "name": "[Z+] Comet",
+ "category": "stylize",
+ "description": "Generates a comet flying through a colored tunnel.",
+ "params": [
+  {
+   "id": "typeComet",
+   "label": "Type",
+   "type": "choice",
+   "default": 0,
+   "shaderId": "amzp_typeComet",
+   "options": [
+    "TUNNEL",
+    "ONE AWAY"
+   ],
+   "optionValues": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "scale",
+   "label": "Scale",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_scale",
+   "min": 0.1,
+   "max": 50,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "progressa",
+   "label": "Progress",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_progressa",
+   "min": 0,
+   "max": 1000,
+   "step": 0.005,
+   "percent": true
+  },
+  {
+   "id": "position",
+   "label": "Position",
+   "type": "point",
+   "default": [
+    0,
+    0
+   ],
+   "shaderId": "amzp_position",
+   "min": -10000,
+   "max": 10000,
+   "step": 0.01
+  },
+  {
+   "id": "bright",
+   "label": "Brightness",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_bright",
+   "min": 1,
+   "max": 3,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "alpha",
+   "label": "Alpha",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_alpha",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "angle",
+   "label": "Rotate",
+   "type": "angle",
+   "default": 0,
+   "shaderId": "amzp_angle",
+   "min": -3600,
+   "max": 3600,
+   "step": 0.5
+  },
+  {
+   "id": "color1",
+   "label": "Base Color",
+   "type": "color",
+   "default": "#FFFF00FF",
+   "shaderId": "amzp_color1"
+  },
+  {
+   "id": "color2",
+   "label": "Color Tunnel 1",
+   "type": "color",
+   "default": "#FF00FFFF",
+   "shaderId": "amzp_color2"
+  },
+  {
+   "id": "color3",
+   "label": "Color Tunnel 2",
+   "type": "color",
+   "default": "#FFFFFFFF",
+   "shaderId": "amzp_color3"
+  },
+  {
+   "id": "blendMode",
+   "label": "Blending Mode",
+   "type": "choice",
+   "default": 0,
+   "shaderId": "amzp_blendMode",
+   "options": [
+    "NORMAL",
+    "MULTIPLY",
+    "SCREEN"
+   ],
+   "optionValues": [
+    0,
+    1,
+    2
+   ]
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 size;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float amzp_typeComet;\nuniform float amzp_scale;\nuniform float amzp_progressa;\nuniform float2 amzp_position;\nuniform float amzp_bright;\nuniform float amzp_alpha;\nuniform float amzp_angle;\nlayout(color) uniform half4 amzp_color1;\nlayout(color) uniform half4 amzp_color2;\nlayout(color) uniform half4 amzp_color3;\nuniform float amzp_blendMode;\n    float2x2 rot2m(float a){\n float s = sin(a);\n float c = cos(a);\n return float2x2(c, -s, s, c);\n    }\n    float2 l2s( float2 v ) {\n        return (float4(v,0.,1.)*amzLayerToScreen()).xy;\n    }\n    float vDrop(float2 uv,float t)\n    {\n        uv.x = uv.x*128.0;\n        float dx = fract(uv.x);\n        uv.x = floor(uv.x);\n        uv.y *= 0.05;\n        float o=sin(uv.x*215.4);\n        float s=cos(uv.x*33.1)*.3 +.7;\n        float trail = mix(95.0,35.0,s);\n        float yv = fract(uv.y + t*s + o) * trail;\n        yv = 1.0/yv;\n        yv = smoothstep(0.0,1.0,yv*yv);\n        yv = sin(yv*3.14159)*(s*5.0);\n        float d2 = sin(dx*3.14159);\n        return yv*(d2*d2);\n    }\n    void amzRender()\n    {\n        float4 texColor = amzTexture(0,amzScreenNorm());\n        float4 texColorX = float4(0.0,0.0,0.0,1.0) * texColor.a;\n        float2 satriyaid;\n        satriyaid = ((float2(amzScreenNorm().x,1.0-amzScreenNorm().y)*screen.zw)-amzLayerCenter())/layer;\n        satriyaid.y*=layer.y/layer.x;\n        satriyaid *= rot2m((0.0+amzp_angle)*0.0174533);\n        satriyaid += float2((0.0+amzp_position.x), (0.0+amzp_position.y))*float2(-1.,1.)/250.;\n     float4 fragColor;\n     float2 p = satriyaid;\n        p /= (amzp_scale-0.5);\n        float d = length(p)+0.1;\n     p = float2(atan(p.x, p.y) / 3.14159, 2.5 / d);\n        if (0.0>0.5)\n         p.y *= 0.5;\n        float t = amzp_progressa*0.4;\n        float3 col = float3(amzp_color1.rgb) * vDrop(p,t);\n        col += float3(amzp_color2.rgb) * vDrop(p,t+0.33);\n        col += float3(amzp_color3.rgb) * vDrop(p,t+0.66);\n     fragColor = float4(col*(d*d), 1.0);\n     float4 comet;\n     float2 uvX = satriyaid;\n        uvX /= (amzp_scale-0.5);\n     uvX.y = 1.-uvX.y;\n     if (0.0>0.5)\n            uvX.y = 1.0-uvX.y;\n        float3 colX = float3(amzp_color1.rgb);\n        uvX.x = uvX.x*64.0;\n        float dxX = fract(uvX.x);\n        uvX.x = floor(uvX.x);\n        float tX = amzp_progressa*0.4;\n        uvX.y *= 0.15;\n        float oX=sin(uvX.x*215.4);\n        float sX=cos(uvX.x*33.1)*.3 +.7;\n        float trailX = mix(95.0,35.0,sX);\n        float yvX = fract(uvX.y + tX*sX + oX) * trailX;\n        yvX = 1.0/yvX;\n        yvX = smoothstep(0.0,1.0,yvX*yvX);\n        yvX = sin(yvX*3.14159)*(sX*5.0);\n        float d2X = sin(dxX*3.14159);\n        yvX *= d2X*d2X;\n        colX = colX*yvX;\n        comet = float4(colX,1.0);\n        float4 factor;\n     if ( int(amzp_typeComet)==0 ) { factor = mix(texColorX,fragColor,amzp_alpha); }\n     else if ( int(amzp_typeComet)==1 ) { factor = mix(texColorX,comet,amzp_alpha); }\n        float4 resultfinal;\n        if( int(amzp_blendMode)==0 ) {\n            resultfinal = (factor * amzp_bright) * texColor.a;\n        } else if( int(amzp_blendMode)==1 ) {\n            factor *= amzp_bright;\n            float4 c = factor + float4(1.)*(1.-factor.a);\n            resultfinal = float4((texColor.rgb/texColor.a)*c.rgb,1.0) * texColor.a;\n        } else if( int(amzp_blendMode)==2 ) {\n            factor *= amzp_bright;\n            resultfinal = float4( 1.-((1.-(texColor.rgb/texColor.a))*(1.-factor.rgb)),1.0) * texColor.a;\n        }\n     amzOutput = resultfinal;\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n",
+ "stages": []
+}

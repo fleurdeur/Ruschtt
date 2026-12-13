@@ -1,0 +1,95 @@
+{
+ "id": "afterz-252",
+ "name": "Spectral Map",
+ "category": "color",
+ "description": "Maps each color in the layer into a custom spectrum of colors based on the brightness of the original color.",
+ "params": [
+  {
+   "id": "phase",
+   "label": "Phase",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_phase",
+   "min": -99,
+   "max": 99,
+   "step": 0.005
+  },
+  {
+   "id": "repeat",
+   "label": "Repeat",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_repeat",
+   "min": 0.1,
+   "max": 10,
+   "step": 0.01
+  },
+  {
+   "id": "alpha",
+   "label": "Alpha",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_alpha",
+   "min": 0,
+   "max": 1,
+   "step": 0.01
+  },
+  {
+   "id": "squeeze",
+   "label": "Squeeze",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_squeeze",
+   "min": 0,
+   "max": 1,
+   "step": 0.01
+  },
+  {
+   "id": "saturation",
+   "label": "Saturation",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_saturation",
+   "min": -1,
+   "max": 1,
+   "step": 0.005
+  },
+  {
+   "id": "redColor",
+   "label": "Color 1",
+   "type": "color",
+   "default": "#FFFF0000",
+   "shaderId": "amzp_redColor"
+  },
+  {
+   "id": "greenColor",
+   "label": "Color 2",
+   "type": "color",
+   "default": "#FF00FF00",
+   "shaderId": "amzp_greenColor"
+  },
+  {
+   "id": "blueColor",
+   "label": "Color 3",
+   "type": "color",
+   "default": "#FF0000FF",
+   "shaderId": "amzp_blueColor"
+  },
+  {
+   "id": "reverse",
+   "label": "Reverse",
+   "type": "switch",
+   "default": false,
+   "shaderId": "amzp_reverse"
+  },
+  {
+   "id": "scaleBrightness",
+   "label": "Scale Brightness",
+   "type": "switch",
+   "default": false,
+   "shaderId": "amzp_scaleBrightness"
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 size;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float amzp_phase;\nuniform float amzp_repeat;\nuniform float amzp_alpha;\nuniform float amzp_squeeze;\nuniform float amzp_saturation;\nlayout(color) uniform half4 amzp_redColor;\nlayout(color) uniform half4 amzp_greenColor;\nlayout(color) uniform half4 amzp_blueColor;\nuniform float amzp_reverse;\nuniform float amzp_scaleBrightness;\n        const float3 luminanceWeighting = float3(0.2126, 0.7152, 0.0722);\n        float mapChannel(float p, float f) {\n            float t = mod(p+10.,1.);\n            return clamp(abs(t-0.5)*4. - f, 0., 1.);\n        }\n        void amzRender() {\n            float3x3 rgb2yuv = float3x3(\n                 0.299, 0.587, 0.114,\n                -0.14713, -0.28886, 0.436,\n                 0.615, -0.51499, -0.10001\n            );\n            float3x3 yuv2rgb = float3x3(\n                1.0, 0.0, 1.13983,\n                1.0, -0.39465, -0.58060,\n                1.0, 2.03211, 0.0\n            );\n            float4 texColor = amzTexture(0,amzScreenNorm());\n            float luminance = dot(texColor.rgb, luminanceWeighting);\n            float bscale = (amzp_scaleBrightness>0.5) ? luminance : 1.0;\n            if((amzp_reverse>0.5)) {\n                luminance = 1.0 - luminance;\n            }\n            luminance = (luminance * amzp_repeat) + amzp_phase;\n            float f = mix(0.333, 0.1, amzp_squeeze );\n            float4 aa = mapChannel(luminance,f)*amzp_redColor;\n            float4 bb = mapChannel(luminance-1./3.0,f)*amzp_greenColor;\n            float4 cc = mapChannel(luminance-2./3.0,f)*amzp_blueColor;\n            float4 result = (aa+bb+cc);\n            float3 yuv = result.rgb * rgb2yuv;\n            yuv.yz = yuv.yz * (amzp_saturation+1.0);\n            result.rgb = yuv * yuv2rgb;\n            amzOutput = mix( texColor, result*float4(bscale,bscale,bscale,1.)*texColor.a, amzp_alpha);\n        }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n",
+ "stages": []
+}

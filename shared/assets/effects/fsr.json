@@ -1,0 +1,52 @@
+{
+  "id": "fsr",
+  "name": "FSR",
+  "aliases": [
+    "FidelityFX",
+    "Super resolution",
+    "EASU",
+    "RCAS"
+  ],
+  "category": "color",
+  "description": "AMD FidelityFX FSR 1.0 algorithms (EASU edge-adaptive spatial resampling and RCAS robust contrast-adaptive sharpening) reimplemented for Ruschtt.",
+  "params": [
+    {
+      "id": "mode",
+      "label": "Mode",
+      "type": "choice",
+      "default": 2,
+      "options": [
+        "EASU resample",
+        "RCAS sharpen",
+        "EASU + RCAS"
+      ]
+    },
+    {
+      "id": "sharpness",
+      "label": "Sharpness",
+      "type": "float",
+      "default": 0.25,
+      "min": 0,
+      "max": 4,
+      "step": 0.01
+    },
+    {
+      "id": "denoise",
+      "label": "Denoise",
+      "type": "switch",
+      "default": false
+    },
+    {
+      "id": "opacity",
+      "label": "Opacity",
+      "type": "float",
+      "default": 1,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "percent": true
+    }
+  ],
+  "sksl": "uniform shader image;\nuniform float2 size;\nuniform float time;\nuniform float mode;\nuniform float sharpness;\nuniform float denoise;\nuniform float opacity;\n// FSR 1.0 EASU + RCAS algorithms (AMD FidelityFX, MIT) reimplemented in SkSL.\nfloat3 tapAt(float2 p) { half4 s = image.eval(p + 0.5); return s.a > 0.0 ? float3(s.rgb) / float(s.a) : float3(0.0); }\nfloat lum2(float3 c) { return c.b * 0.5 + (c.r * 0.5 + c.g); }\nfloat easuWeight(float2 off, float2 pp, float2 dir, float2 len2, float lob, float clp) {\n    float2 v;\n    v.x = off.x * dir.x + off.y * dir.y;\n    v.y = off.x * (-dir.y) + off.y * dir.x;\n    v *= len2;\n    float d2 = min(v.x * v.x + v.y * v.y, clp);\n    float wB = 0.4 * d2 - 1.0;\n    float wA = lob * d2 - 1.0;\n    wB *= wB; wA *= wA;\n    wB = 1.5625 * wB - 0.5625;\n    return wB * wA;\n}\nvoid easuSet(inout float2 dir, inout float len, float2 pp, float w, float lA, float lB, float lC, float lD, float lE) {\n    float dc = lD - lC; float cb = lC - lB;\n    float lenX = max(abs(dc), abs(cb));\n    lenX = lenX > 0.0 ? 1.0 / lenX : 0.0;\n    float dirX = lD - lB;\n    dir.x += dirX * w;\n    lenX = clamp(abs(dirX) * lenX, 0.0, 1.0); lenX *= lenX;\n    len += lenX * w;\n    float ec = lE - lC; float ca = lC - lA;\n    float lenY = max(abs(ec), abs(ca));\n    lenY = lenY > 0.0 ? 1.0 / lenY : 0.0;\n    float dirY = lE - lA;\n    dir.y += dirY * w;\n    lenY = clamp(abs(dirY) * lenY, 0.0, 1.0); lenY *= lenY;\n    len += lenY * w;\n}\nfloat3 easu(float2 coord) {\n    float2 fp = floor(coord);\n    float2 pp = coord - fp;\n    float3 b = tapAt(fp + float2(0.0, -1.0));\n    float3 c = tapAt(fp + float2(1.0, -1.0));\n    float3 e = tapAt(fp + float2(-1.0, 0.0));\n    float3 f = tapAt(fp);\n    float3 g = tapAt(fp + float2(1.0, 0.0));\n    float3 h = tapAt(fp + float2(2.0, 0.0));\n    float3 i2 = tapAt(fp + float2(-1.0, 1.0));\n    float3 j = tapAt(fp + float2(0.0, 1.0));\n    float3 k = tapAt(fp + float2(1.0, 1.0));\n    float3 l = tapAt(fp + float2(2.0, 1.0));\n    float3 n = tapAt(fp + float2(0.0, 2.0));\n    float3 o = tapAt(fp + float2(1.0, 2.0));\n    float bL = lum2(b); float cL = lum2(c); float eL = lum2(e); float fL = lum2(f);\n    float gL = lum2(g); float hL = lum2(h); float iL = lum2(i2); float jL = lum2(j);\n    float kL = lum2(k); float lL = lum2(l); float nL = lum2(n); float oL = lum2(o);\n    float2 dir = float2(0.0); float len = 0.0;\n    easuSet(dir, len, pp, (1.0 - pp.x) * (1.0 - pp.y), bL, eL, fL, gL, jL);\n    easuSet(dir, len, pp, pp.x * (1.0 - pp.y), cL, fL, gL, hL, kL);\n    easuSet(dir, len, pp, (1.0 - pp.x) * pp.y, fL, iL, jL, kL, nL);\n    easuSet(dir, len, pp, pp.x * pp.y, gL, jL, kL, lL, oL);\n    float dir2len = dir.x * dir.x + dir.y * dir.y;\n    float zro = dir2len < (1.0 / 32768.0) ? 1.0 : 0.0;\n    float dirR = zro > 0.5 ? 1.0 : inversesqrt(dir2len);\n    dir.x = zro > 0.5 ? 1.0 : dir.x;\n    dir *= dirR;\n    len = len * 0.5; len *= len;\n    float stretch = (dir.x * dir.x + dir.y * dir.y) / max(abs(dir.x), abs(dir.y));\n    float2 len2 = float2(1.0 + (stretch - 1.0) * len, 1.0 - 0.5 * len);\n    float lob = 0.5 + (0.21 - 0.5) * len;\n    float clp = 1.0 / lob;\n    float3 mn4 = min(min(min(f, g), j), k);\n    float3 mx4 = max(max(max(f, g), j), k);\n    float3 aC = float3(0.0); float aW = 0.0;\n    float wb;\n    wb = easuWeight(float2(0.0, -1.0) - pp, pp, dir, len2, lob, clp); aC += b * wb; aW += wb;\n    wb = easuWeight(float2(1.0, -1.0) - pp, pp, dir, len2, lob, clp); aC += c * wb; aW += wb;\n    wb = easuWeight(float2(-1.0, 1.0) - pp, pp, dir, len2, lob, clp); aC += i2 * wb; aW += wb;\n    wb = easuWeight(float2(0.0, 1.0) - pp, pp, dir, len2, lob, clp); aC += j * wb; aW += wb;\n    wb = easuWeight(float2(0.0, 0.0) - pp, pp, dir, len2, lob, clp); aC += f * wb; aW += wb;\n    wb = easuWeight(float2(-1.0, 0.0) - pp, pp, dir, len2, lob, clp); aC += e * wb; aW += wb;\n    wb = easuWeight(float2(1.0, 1.0) - pp, pp, dir, len2, lob, clp); aC += k * wb; aW += wb;\n    wb = easuWeight(float2(2.0, 1.0) - pp, pp, dir, len2, lob, clp); aC += l * wb; aW += wb;\n    wb = easuWeight(float2(2.0, 0.0) - pp, pp, dir, len2, lob, clp); aC += h * wb; aW += wb;\n    wb = easuWeight(float2(1.0, 0.0) - pp, pp, dir, len2, lob, clp); aC += g * wb; aW += wb;\n    wb = easuWeight(float2(1.0, 2.0) - pp, pp, dir, len2, lob, clp); aC += o * wb; aW += wb;\n    wb = easuWeight(float2(0.0, 2.0) - pp, pp, dir, len2, lob, clp); aC += n * wb; aW += wb;\n    return clamp(aC / aW, mn4, mx4);\n}\nfloat3 rcas(float3 b, float3 d, float3 e, float3 f, float3 h) {\n    float bL = lum2(b); float dL = lum2(d); float eL = lum2(e); float fL = lum2(f); float hL = lum2(h);\n    float nz = 0.25 * bL + 0.25 * dL + 0.25 * fL + 0.25 * hL - eL;\n    float range = max(max(max(bL, dL), eL), max(fL, hL)) - min(min(min(bL, dL), eL), min(fL, hL));\n    nz = clamp(abs(nz) * (range > 0.0 ? 1.0 / range : 0.0), 0.0, 1.0);\n    nz = -0.5 * nz + 1.0;\n    float3 mn4 = min(min(min(b, d), f), h);\n    float3 mx4 = max(max(max(b, d), f), h);\n    float3 hitMin = min(mn4, e) / max(4.0 * mx4, 1e-6);\n    float3 hitMax = (1.0 - max(mx4, e)) / min(4.0 * mn4 - 4.0, -0.001);\n    float3 lobe3 = max(-hitMin, hitMax);\n    float lobe = clamp(max(lobe3.r, max(lobe3.g, lobe3.b)), -0.1875, 0.0) * pow(2.0, -sharpness);\n    if (denoise > 0.5) lobe *= nz;\n    float rcpL = 1.0 / (4.0 * lobe + 1.0);\n    return (lobe * (b + d + f + h) + e) * rcpL;\n}\nhalf4 main(float2 coord) {\n    half4 c = image.eval(coord);\n    if (c.a <= 0.0 || opacity <= 0.001) return c;\n    float3 base = float3(c.rgb) / float(c.a);\n    float3 outRgb = base;\n    if (mode < 0.5) {\n        outRgb = easu(coord);\n    } else if (mode < 1.5) {\n        outRgb = rcas(tapAt(coord + float2(0.0, -1.0)), tapAt(coord + float2(-1.0, 0.0)), base, tapAt(coord + float2(1.0, 0.0)), tapAt(coord + float2(0.0, 1.0)));\n    } else {\n        float3 e = easu(coord);\n        float3 bb = easu(coord + float2(0.0, -1.0));\n        float3 dd = easu(coord + float2(-1.0, 0.0));\n        float3 ff = easu(coord + float2(1.0, 0.0));\n        float3 hh = easu(coord + float2(0.0, 1.0));\n        outRgb = rcas(bb, dd, e, ff, hh);\n    }\n    float3 mixed = mix(base, clamp(outRgb, 0.0, 1.0), opacity);\n    return half4(half3(mixed) * c.a, c.a);\n}",
+  "since": "5.29.2"
+}

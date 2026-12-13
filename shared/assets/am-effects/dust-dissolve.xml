@@ -1,0 +1,465 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ============================================================================
+   DISSOLVER EM POEIRA
+  ============================================================================
+
+  Implementação ORIGINAL, própria da NovaVision — inspirada só no CONCEITO
+  visual de uma transição de "poeira/desintegração". Não porta nem reproduz
+  a matemática de nenhum plugin de terceiro.
+
+  ============================================================================
+   SEGUNDA CORREÇÃO: RUÍDO ORGÂNICO, NÃO GRADE DE BLOCOS
+  ============================================================================
+
+  A primeira versão usava um `smoothstep` largo (saiu mancha lisa). A
+  segunda trocou isso por células grandes numa grade (saiu um mosaico de
+  blocos quadrados — pior ainda, e o snow mandou o print certo pra provar:
+  o "Dust Transition" de verdade, com "Distortion Type: Fluid Noise", rasga
+  a imagem em VEIOS orgânicos, ramificados, tipo rachadura ou fumaça — nada
+  de grade, nada de gradiente liso.
+
+  A técnica que produz esse tipo de veio é conhecida como "domain warping":
+  usar um ruído fractal para DESLOCAR a entrada de outro ruído fractal,
+  algumas vezes seguidas. É uma técnica pública, descrita por Inigo Quilez
+  há mais de uma década e usada em incontáveis shaders de fogo/fumaça/
+  mármore — não veio de nenhum material de terceiro, é o jeito padrão da
+  indústria de conseguir esse visual.
+
+  A borda principal usa esse campo deformado com quase nenhuma suavização
+  (só antialiasing via `fwidth`) — é a PRÓPRIA forma do ruído deformado que
+  fica ramificada, sem precisar de mais nada em cima. Por cima dela, um
+  salpicado BEM mais fino (não mais em grade grande) solta alguns grãos
+  isolados um pouco antes da borda alcançar ali.
+
+  ============================================================================
+   TRANSIÇÃO = SÓ ALFA, A REGRA DESTE MOTOR
+  ============================================================================
+
+  Mesma nota de `linear-wipe.xml`: este efeito só decide o quanto a camada
+  aparece. Quem revela o que está embaixo é o compositor.
+
+  ============================================================================
+   TERCEIRA RODADA: "AINDA NÃO ESTÁ TÃO LEGAL"
+  ============================================================================
+
+  O material de referência (pasta de estudo de engenharia reversa, o snow
+  confirmou: terceiro, só CONCEITO) inclui uma lista de nomes de parâmetro
+  vistos no plugin original — não o algoritmo, não o shader, só os NOMES
+  dos controles que ele expõe (o próprio material é explícito nisso: "não
+  temos o código do compute em HLSL/GLSL", "reproduza o comportamento
+  observável, não código proprietário"). Essa lista é o que faltava: ela
+  mostra que o plugin de verdade separa MOVIMENTO em vento E gravidade (não
+  um "deriva" só), anima a distorção no TEMPO (não só no progresso), tem um
+  sistema de COLORIZAÇÃO por gradiente (não uma cor só) e tem FAÍSCAS
+  (`shine_*`) separadas do grão comum.
+
+  As quatro coisas abaixo são a resposta a essa lista — matemática própria,
+  técnicas públicas (domain warping, hash determinístico), nenhuma linha
+  vinda do material de terceiro:
+
+  - **Ondulação viva**: a MESMA função `ruidoOrganico` de antes, só que a
+    amostragem desliza um pouco no tempo (`acTime * distortionSpeed`). Sem
+    isso, o veio é uma forma congelada que só muda quando o progresso muda
+    — com isso, ele respira sozinho, mesmo com o vídeo parado num quadro.
+  - **Vento + gravidade**: a gravidade sempre puxa pra baixo (a mesma
+    convenção Y-para-baixo do resto do motor); o vento continua livre em
+    qualquer direção. Os dois somam no deslocamento da amostragem do
+    ruído.
+  - **Cor com gradiente**: a borda tem duas cores agora, não uma — quente
+    bem na linha da fronteira, esfriando um pouco além dela. É o "brasa"
+    em vez do "brilho monocromático".
+  - **Faíscas**: pontos esparsos e brilhantes, só perto da borda visível,
+    piscando — malha mais grossa que o grão fino, sorteada a cada fração
+    de segundo com a mesma técnica de quadro quantizado de
+    `film-grain.xml`.
+
+  ============================================================================
+   QUARTA RODADA: OS NOMES DOS RECURSOS DE SHADER
+  ============================================================================
+
+  Documento seguinte do mesmo pacote (`04_SHADERS`, o snow confirmou que
+  esse é pra ler — só o `SOURCE/*_DECOMPILED.c` não é): registra nomes de
+  programas/recursos GPU (`CSComputeDust`, `DustTextured`,
+  `DrawDustQuadIndexes`, `VSMain`/`PSMain`, uma etapa separada de
+  `CSCalcDistancesUInt`/`SearchDistance`) — de novo, sem HLSL, sem fórmula;
+  o documento é explícito que "sem isso, qualquer fórmula detalhada do
+  algoritmo seria especulação".
+
+  O que dá pra aproveitar DAÍ (não do código, da ARQUITETURA descrita): o
+  plugin de verdade desenha cada floco como um elemento GEOMÉTRICO próprio
+  (um quad, via `DrawDustQuadIndexes`), não um pixel apagado — é um sistema
+  de partículas de verdade, com compute shader e buffer estruturado
+  (`DustTextured`). Este motor não tem partícula nem compute shader (é
+  fragment shader por pixel, um efeito por vez) — reproduzir a arquitetura
+  literalmente não é possível nem necessário (o próprio documento diz isso:
+  "a arquitetura não precisa ser copiada como DX12"). O que dava pra
+  aproveitar do CONCEITO foi: os grãos soltos ganharam forma de MOTA
+  REDONDA, com ponto e raio sorteados por célula — mais perto da ideia de
+  "cada floco é uma coisa própria" do que o buraco quadrado de célula
+  inteira que tinha antes.
+
+  ============================================================================
+   QUINTA RODADA: "NÃO TEM COMO FAZER PARTÍCULA DE VERDADE?"
+  ============================================================================
+
+  Pergunta direta do snow. A resposta honesta tem duas partes:
+
+  1. Compute shader com buffer de partícula, do jeito que o plugin
+     original faz — não dá neste motor. Cada efeito daqui é um fragment
+     shader por pixel, sem estado que sobrevive de um quadro pro outro.
+  2. Mesmo que desse: simulação de física ITERATIVA (a posição de agora
+     depende da de um quadro atrás, que depende da de outro antes, e
+     assim por diante) não combina com um EDITOR DE VÍDEO, onde o cursor
+     pula pra qualquer instante da timeline sem aviso. Não dá pra "simular
+     só até ali" sem ter calculado tudo desde o início — e o app precisa
+     desenhar o quadro 900 tão rápido quanto o quadro 1.
+
+  O que dá pra fazer, sem as duas coisas: **poeira que parece voar**, sem
+  simular nada. Pra cada pixel bem perto de trás da fronteira (já devia
+  estar 100% sumido), a pergunta é "o que tinha um pouco atrás na direção
+  do vento/gravidade?" — e a resposta é direta, sem histórico nenhum:
+  amostra a imagem original um pouco pra trás na direção do movimento, e
+  mostra aquilo ali, esmaecendo com a distância. Pra qualquer instante da
+  timeline a pergunta tem resposta imediata, então funciona igual parado,
+  tocando pra frente ou com o cursor pulando — a MESMA vantagem de todo o
+  resto deste efeito ser "função pura do progresso e da posição", não uma
+  simulação acumulada.
+
+  ============================================================================
+   SEXTA RODADA: REFERÊNCIA DE VERDADE, NÃO SÓ NOMES DE RECURSO GPU
+  ============================================================================
+
+  Desta vez o snow mandou uma referência de VERDADE: uma sequência de frames
+  de um logo se desintegrando. Ampliando pixel a pixel (várias regiões,
+  vários instantes), a resposta pra "como fica granulado de verdade" mudou:
+  não é mota redonda por célula (o que a rodada anterior fazia) — é DITHER
+  ESTOCÁSTICO por pixel, cada um sobrevivendo ou não, sem contorno suave
+  nenhum. Isso é uma técnica de shader comum (transparência estocástica /
+  "screen-door"), verificada por simulação em Python contra os frames de
+  referência ANTES de escrever o shader — não é chute.
+
+  Motivada por uma pergunta separada do snow, também respondida com a mesma
+  simulação: dava pra ir além do shader e desenhar partícula GEOMÉTRICA de
+  verdade (quads via *instancing*, sem compute shader, sem estado entre
+  quadros — ver `docs` da investigação)? Dá, tecnicamente — mas ampliando a
+  referência ficou claro que a granulação dela é da ORDEM DO PIXEL, mais fina
+  do que qualquer quantidade razoável de partículas geométricas chegaria
+  perto (seriam necessárias dezenas de milhares delas, caro demais pra um
+  celular). O dither por pixel entrega a MESMA densidade de graça, sem
+  desenhar geometria nenhuma — por isso esta rodada ficou só no shader.
+-->
+<effect
+    id="nova.effect.dustdissolve"
+    name="Dissolver em poeira"
+    name-en="Dust Dissolve"
+    desc="A camada se rasga em veios orgânicos de poeira — não um gradiente, não uma grade de blocos."
+    desc-en="The layer tears apart along organic dust veins — not a gradient, not a block grid."
+    category="matte"
+    tags="transicao,poeira,dissolver,desintegrar,particulas,cinzas,veios,dust,ash,organico">
+
+    <params>
+        <texture id="inputImg" src="content" />
+
+        <slider id="completion" label="Transição (%)"
+                default="0.0" min="0.0" max="100.0" step="0.5" snap="0.0,50.0,100.0" />
+
+        <slider id="angle" label="Direção da varredura"
+                default="90.0" min="-180.0" max="180.0" step="1.0" type="angle"
+                snap="0.0,90.0,-90.0,180.0" />
+
+        <switch id="invert" label="Inverter" default="false" />
+
+        <!-- =========================== Poeira ============================ -->
+        <slider id="dustScale" group="Poeira" label="Escala do veio"
+                default="6.0" min="1.0" max="24.0" step="0.5" snap="6.0" />
+        <slider id="turbulence" group="Poeira" label="Ramificação"
+                default="0.65" min="0.0" max="1.0" step="0.01" snap="0.65" />
+        <!-- Larga o bastante pra virar a ZONA de dither inteira (sexta
+             rodada) — não é mais só uma faixa fina de motas soltas. -->
+        <slider id="grainSpread" group="Poeira" label="Largura da poeira"
+                default="0.22" min="0.0" max="0.6" step="0.005" snap="0.22" />
+        <slider id="grainDensity" group="Poeira" label="Densidade dos grãos"
+                default="0.5" min="0.0" max="1.0" step="0.01" snap="0.5" />
+
+        <!-- =========================== Movimento ============================ -->
+        <slider id="driftAngle" group="Movimento" label="Direção do vento"
+                default="-90.0" min="-180.0" max="180.0" step="1.0" type="angle" snap="-90.0" />
+        <slider id="driftStrength" group="Movimento" label="Força do vento"
+                default="0.3" min="0.0" max="1.0" step="0.01" snap="0.0" />
+        <slider id="gravityStrength" group="Movimento" label="Gravidade"
+                default="0.0" min="0.0" max="1.0" step="0.01" snap="0.0" />
+        <slider id="distortionSpeed" group="Movimento" label="Ondulação viva"
+                default="0.15" min="0.0" max="2.0" step="0.01" snap="0.0" />
+
+        <!-- =========================== Cor ============================ -->
+        <color id="glowColor" group="Cor" label="Cor na borda" default="#FF7A33" />
+        <color id="colorFar" group="Cor" label="Cor além da borda" default="#FFE9A8" />
+        <slider id="glowAmount" group="Cor" label="Intensidade"
+                default="0.3" min="0.0" max="1.0" step="0.01" snap="0.3" />
+
+        <!-- =========================== Brilho ============================ -->
+        <slider id="shineAmount" group="Brilho" label="Faíscas"
+                default="0.25" min="0.0" max="1.0" step="0.01" snap="0.0" />
+        <slider id="shineDensity" group="Brilho" label="Densidade das faíscas"
+                default="0.4" min="0.0" max="1.0" step="0.01" snap="0.4" />
+
+        <switch id="showMask" label="Ver a máscara" default="false" />
+    </params>
+
+    <!-- Só para a miniatura do catálogo — o padrão (completion=0) não muda a imagem. -->
+    <preview amostra="personagem">
+        <set param="completion" value="55.0" ate="5.0" />
+        <set param="glowAmount" value="0.5" />
+    </preview>
+
+    <shader><![CDATA[
+
+// hash/ruído — mesma técnica de `fractal-noise.xml`.
+float hash21(vec2 p) {
+    p = fract(p * vec2(127.1, 311.7));
+    p += dot(p, p + 34.23);
+    return fract(p.x * p.y);
+}
+
+float valueNoise(vec2 p) {
+    vec2 cell = floor(p);
+    vec2 f = fract(p);
+    vec2 w = f * f * (3.0 - 2.0 * f);
+    float a = hash21(cell);
+    float b = hash21(cell + vec2(1.0, 0.0));
+    float c = hash21(cell + vec2(0.0, 1.0));
+    float d = hash21(cell + vec2(1.0, 1.0));
+    return mix(mix(a, b, w.x), mix(c, d, w.x), w.y);
+}
+
+const int OITAVAS = 3;
+const float ALCANCE_DO_VOO = 0.06;
+
+// A soma da série de amplitude do fbm (0,5 + 0,25 + 0,125, três oitavas
+// caindo pela metade) — o TETO exato que `fbm()` consegue alcançar, nunca
+// 1,0. Usado pra renormalizar o ruído de volta pra 0..1 de verdade — ver o
+// comentário grande perto de `distanciaDaBorda`.
+const float TETO_DO_FBM = 0.875;
+
+// Quantas células de dither cabem na largura da tela — fixo, não depende de
+// `dustScale` nem da resolução de saída. Achado comparando com a referência:
+// fino o bastante pra ler como grão de poeira, grosso o bastante pra não
+// precisar de resolução de export pra aparecer na prévia.
+const float GRAO_POR_TELA = 340.0;
+
+float fbm(vec2 p) {
+    float soma = 0.0;
+    float amplitude = 0.5;
+    for (int i = 0; i < OITAVAS; i++) {
+        soma += amplitude * valueNoise(p);
+        p *= 2.03;
+        amplitude *= 0.5;
+    }
+    return soma;
+}
+
+/**
+ * "Domain warping": desloca a ENTRADA de um fbm pelo RESULTADO de outros
+ * dois — a técnica clássica (Inigo Quilez) para transformar ruído liso em
+ * veios ramificados, tipo rachadura, fumaça ou mármore. `forca` controla o
+ * quanto o deslocamento distorce; perto de zero o resultado quase não
+ * ramifica, alto e vira uma rede de veios cruzados.
+ */
+float ruidoOrganico(vec2 p, float forca) {
+    vec2 q = vec2(fbm(p), fbm(p + vec2(5.2, 1.3)));
+    vec2 r = vec2(
+        fbm(p + forca * q + vec2(1.7, 9.2)),
+        fbm(p + forca * q + vec2(8.3, 2.8))
+    );
+    return fbm(p + forca * r);
+}
+
+void main() {
+    vec4 cor = texture(inputImg, acScreenNorm);
+
+    // Direção base — mesma projeção normalizada de `linear-wipe.xml`.
+    float rad = radians(angle);
+    vec2 eixo = vec2(cos(rad), sin(rad));
+    vec2 centrado = (acScreenNorm - 0.5) * vec2(acAspect, 1.0);
+    float alcance = max(0.5 * (acAspect * abs(eixo.x) + abs(eixo.y)), 0.0001);
+    float posicaoBase = (dot(centrado, eixo) + alcance) / (2.0 * alcance);
+
+    float progresso = clamp(completion * 0.01, 0.0, 1.0);
+
+    // Vento (qualquer direção) e gravidade (sempre pra BAIXO, Y+ neste
+    // motor) somam no deslocamento da amostragem do ruído — dois campos de
+    // força de verdade, não um "deriva" só fazendo as duas coisas.
+    float radVento = radians(driftAngle);
+    vec2 eixoVento = vec2(cos(radVento), sin(radVento));
+    vec2 deslocVento = eixoVento * driftStrength * progresso * 0.6;
+    vec2 deslocGravidade = vec2(0.0, gravityStrength) * progresso * 0.6;
+    vec2 deslocMovimento = deslocVento + deslocGravidade;
+
+    // Ondulação viva: a amostragem desliza sozinha no tempo, então o veio
+    // respira mesmo com o progresso parado — sem isto, a forma é uma
+    // fotografia congelada do ruído, só reagindo quando `completion` muda.
+    vec2 deslocTempo = vec2(1.0, 0.7) * acTime * distortionSpeed * 0.05;
+
+    vec2 uvRuido = acScreenNorm * dustScale + deslocMovimento + deslocTempo;
+    float forcaWarp = mix(0.4, 3.5, turbulence);
+    // Renormalizado pelo TETO_DO_FBM: sem isso, `ruido` nunca passa de 0,875
+    // (a soma da série de amplitude), e "campo" abaixo nunca alcança 1,0 nem
+    // no canto mais favorável da tela — ver o comentário grande adiante.
+    float ruido = ruidoOrganico(uvRuido, forcaWarp) / TETO_DO_FBM;
+
+    // Puro ruído pareceria aleatório demais; pura direção pareceria uma
+    // cortina lisa atrás de textura. A mistura dá "segue essa direção, mas
+    // rasgando de um jeito orgânico" — o veio, não a mancha.
+    float campo = mix(posicaoBase, ruido, 0.7);
+
+    /*
+     * ========================================================================
+     *  SEXTA RODADA: POEIRA DE VERDADE — REFERÊNCIA REAL, NÃO SÓ NOMES
+     * ========================================================================
+     *
+     * Desta vez o snow mandou uma referência de VERDADE: uma sequência de
+     * frames de um logo se desintegrando. Ampliando pixel a pixel (várias
+     * regiões, vários instantes), a granulação NÃO é feita de motas com
+     * forma/tamanho variável (o que a rodada anterior fazia) — é um DITHER
+     * ESTOCÁSTICO por pixel: cada pixel individual sobrevive ou não, na
+     * resolução nativa da imagem, SEM nenhum contorno suave de "grão" e SEM
+     * antialiasing nenhum — é exatamente esse aspecto "serrilhado, granulado"
+     * que faz ler como areia/poeira de verdade, e não como uma mancha lisa
+     * com uma borda tremida.
+     *
+     * A troca: em vez de uma faixa ESTREITA com motas redondas por célula (a
+     * rodada anterior), uma zona bem mais LARGA onde a PROBABILIDADE de cada
+     * pixel sobreviver cai suavemente com a distância além da frente
+     * (`distanciaDaBorda`) — testada contra um hash de ALTA frequência, na
+     * resolução da TELA (não da célula grossa do veio). Sem partícula
+     * geométrica nenhuma, sem buffer novo: é a mesma ideia de sempre
+     * (`hash21`, já existe no arquivo), só decidindo pixel a pixel em vez de
+     * célula a célula. Verificado por simulação em Python contra os frames
+     * de referência antes de escrever este shader.
+     */
+    /*
+     * ========================================================================
+     *  "MESMO EM 100% AINDA FICA COM RESTOS" (relato do snow, 26/09/2026)
+     * ========================================================================
+     *
+     * Bati na conta antes de mexer: mesmo com `ruido` renormalizado acima,
+     * `campo` só chega a EXATAMENTE 1,0 no pixel mais favorável da tela — e
+     * "distanciaDaBorda == 0" ali é o MEIO da zona de dither (50% de chance
+     * de sobreviver), não o fim dela. Faltava empurrar o progresso um pouco
+     * ALÉM de 1,0 — o tanto exato é METADE da largura da zona
+     * (`larguraDaZona`), que é a distância que falta pra `posicaoNaZona`
+     * zerar de vez. Por isso a folga é proporcional a `grainSpread` (o
+     * controle já existente, "Largura da poeira") e não um número fixo — se
+     * a pessoa aumentar a zona, a folga cresce junto, sozinha.
+     */
+    float larguraDaZona = max(grainSpread, 0.0001);
+    float progressoEfetivo = progresso * (1.0 + larguraDaZona * 0.5);
+    float distanciaDaBorda = campo - progressoEfetivo;
+    // 0 = já bem depois de ter sumido; 1 = ainda bem antes de começar a
+    // sumir. A ZONA de dither em si é a faixa intermediária, onde isto vai
+    // suavemente de 0 a 1.
+    float posicaoNaZona = clamp(distanciaDaBorda / larguraDaZona + 0.5, 0.0, 1.0);
+
+    // `grainDensity` dobra de função: mais densidade achata a curva (mais
+    // pixel aguenta por mais tempo, a nuvem fica "cheia"); menos densidade
+    // deixa a curva mais em pé (poucos pixels aguentam, dissolve rápido e
+    // ralo). 2,2 e 0,5 achados comparando lado a lado com a referência.
+    float curvaDaZona = mix(2.2, 0.5, clamp(grainDensity, 0.0, 1.0));
+    float probabilidade = pow(posicaoNaZona, curvaDaZona);
+
+    // Hash por PIXEL DE TELA — frequência FIXA, independente da resolução de
+    // saída, pra o grão parecer do mesmo tamanho na prévia (720p) e no
+    // export (4K), do mesmo jeito que qualquer outro parâmetro deste efeito
+    // já é resolução-independente.
+    vec2 idPixel = floor(acScreenNorm * vec2(acAspect, 1.0) * GRAO_POR_TELA);
+    float ruidoDoPixel = hash21(idPixel);
+
+    float mascara = step(ruidoDoPixel, probabilidade);
+
+    /*
+     * POEIRA VOANDO — a aproximação de "partícula de verdade" que dá pra
+     * fazer NUM fragment shader por pixel, sem estado entre quadros.
+     *
+     * O plugin original tem compute shader escrevendo num buffer de
+     * partícula (`DustTextured`) e desenhando cada floco como um quad
+     * (`DrawDustQuadIndexes`) — só nomes de recurso GPU, não o algoritmo
+     * (o próprio material é explícito: "sem os dispatches, qualquer
+     * fórmula seria especulação"). Esse desenho não existe neste motor —
+     * é um efeito por vez, um pixel de saída por vez, sem buffer que
+     * sobrevive de um quadro pro outro. E mesmo que existisse, simulação
+     * de física ITERATIVA (posição = velocidade acumulada quadro a quadro)
+     * não combina com um editor onde o cursor pula pra qualquer instante
+     * — não dá pra "simular só até ali" sem calcular tudo antes.
+     *
+     * O que dá pra fazer sem nenhuma das duas coisas: pra cada pixel bem
+     * perto de trás da fronteira (já devia estar 100% sumido), pergunta
+     * "o que tinha um pouco ATRÁS na direção do vento/gravidade?" e mostra
+     * aquilo aqui, esmaecendo com a distância — como se aquele pedaço
+     * tivesse literalmente voado pra cá. Sem simular nada: pra qualquer
+     * instante, a pergunta "o que voou até aqui?" tem resposta direta,
+     * então funciona igual parado, tocando ou com o cursor pulando.
+     */
+    vec3 corDaPoeiraVoando = vec3(0.0);
+    float alfaDaPoeiraVoando = 0.0;
+    float idadeVoando = clamp(-distanciaDaBorda, 0.0, ALCANCE_DO_VOO);
+    // Direção real do movimento em espaço de TELA — não a versão já
+    // multiplicada pela escala do ruído (`deslocMovimento`), que não tem
+    // relação direta com distância na tela.
+    vec2 direcaoDoVoo = eixoVento * driftStrength + vec2(0.0, gravityStrength);
+    float forcaDoVoo = length(direcaoDoVoo);
+    if (idadeVoando > 0.0 && forcaDoVoo > 0.0001) {
+        vec2 uvVoo = acScreenNorm - (direcaoDoVoo / forcaDoVoo) * idadeVoando * 3.0;
+        vec4 amostraVoo = texture(inputImg, clamp(uvVoo, 0.0, 1.0));
+        corDaPoeiraVoando = amostraVoo.rgb;
+        alfaDaPoeiraVoando = amostraVoo.a * (1.0 - idadeVoando / ALCANCE_DO_VOO) * 0.6;
+    }
+    mascara = max(mascara, alfaDaPoeiraVoando);
+
+    if (invert) mascara = 1.0 - mascara;
+
+    if (showMask) {
+        fragColor = vec4(vec3(mascara), 1.0);
+        return;
+    }
+
+    vec3 corSaida = cor.rgb;
+    if (alfaDaPoeiraVoando > 0.0) {
+        // Nesta faixa quem aparece é a poeira que voou pra cá — não a cor
+        // ORIGINAL deste pixel (que já devia estar sumida). Mostrar a cor
+        // original ali pareceria um bug ressurgindo, não uma partícula.
+        corSaida = corDaPoeiraVoando;
+    }
+
+    // Brilho: só bem perto da fronteira visível/sumido — `pow` estreita a
+    // faixa que acende, senão vira uma faixa larga em vez de uma linha de
+    // borda incandescente.
+    float proximidadeDaBorda = pow(clamp(1.0 - abs(mascara * 2.0 - 1.0), 0.0, 1.0), 3.0);
+    if (glowAmount > 0.0) {
+        // Gradiente, não cor única: bem na linha da fronteira usa
+        // `glowColor` (a mais quente); um pouco ALÉM dela (já no lado que
+        // sumiu) esfria pra `colorFar`. `distanciaDaBorda` já é negativa
+        // desse lado, então `-distanciaDaBorda` cresce indo pra dentro da
+        // área dissolvida.
+        float t = smoothstep(0.0, max(grainSpread, 0.0001) * 2.0, -distanciaDaBorda);
+        vec3 corDaBorda = mix(glowColor.rgb, colorFar.rgb, clamp(t, 0.0, 1.0));
+        corSaida = mix(corSaida, corDaBorda, proximidadeDaBorda * glowAmount);
+    }
+
+    // Faíscas: pontos esparsos e brilhantes, só perto da borda, piscando —
+    // malha mais grossa que o grão fino, sorteada a cada fração de segundo
+    // com o mesmo "quadro quantizado" de `film-grain.xml`.
+    if (shineAmount > 0.0) {
+        float quadroDaFaisca = floor(acTime * 6.0);
+        vec2 celulaDaFaisca = floor(acScreenNorm * acResolution / acEscalaDePixel * 0.12);
+        float sorteio = hash21(celulaDaFaisca + quadroDaFaisca * 17.0);
+        float achou = step(1.0 - shineDensity * 0.06, sorteio);
+        corSaida += achou * proximidadeDaBorda * shineAmount;
+    }
+
+    fragColor = vec4(corSaida, cor.a * mascara);
+}
+
+    ]]></shader>
+</effect>
+

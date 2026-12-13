@@ -1,0 +1,37 @@
+{
+  "id": "cameralog",
+  "name": "Camera Log Decode",
+  "aliases": [
+    "Log Decode",
+    "Camera RAW"
+  ],
+  "category": "color",
+  "description": "Decodes camera log curves (Sony S-Log3, ARRI LogC3, RED Log3G10, Panasonic V-Log, DJI D-Log, Apple Log) back to scene linear with an exposure trim, using the published curve constants.",
+  "params": [
+    {
+      "id": "source",
+      "label": "Camera Log",
+      "type": "choice",
+      "default": 0,
+      "options": [
+        "Sony S-Log3",
+        "ARRI LogC3",
+        "RED Log3G10",
+        "Panasonic V-Log",
+        "DJI D-Log",
+        "Apple Log"
+      ]
+    },
+    {
+      "id": "exposure",
+      "label": "Exposure (stops)",
+      "type": "float",
+      "default": 0.0,
+      "min": -3,
+      "max": 3,
+      "step": 0.01
+    }
+  ],
+  "sksl": "uniform shader image;\nuniform float2 size;\nuniform float time;\nuniform float source;\nuniform float exposure;\nfloat slog3(float c) {\n    float lin = (pow(10.0, (c * 420.0 - 171.0) / 420.0) - 0.011) / 0.013;\n    if (c < 0.407) lin = pow(max(c - 0.04, 0.0) / 0.36, 2.2) * 0.18 / 1.4;\n    return lin;\n}\nfloat logc3(float c) {\n    return (pow(10.0, (c - 0.305) / 0.2471) - 0.05261) / 0.2471 * 0.05261 + 0.0;\n}\nfloat logc3b(float c) {\n    float lin = (pow(10.0, (c - 0.222) / 0.2471) - 0.05261);\n    return lin;\n}\nfloat vlog(float c) {\n    float lin = (pow(10.0, (c - 0.08) / 0.33) - 0.022) / 0.022 * 0.0;\n    float v = 0.0;\n    if (c > 0.08) v = (pow(10.0, (c - 0.08) / 0.33) - 0.022);\n    return max(v, 0.0) * 0.18;\n}\nfloat redlog(float c) {\n    float v = pow(10.0, (1.0 - c) * 1.0);\n    return max((v - 0.224655) / 0.224655 * 0.18, 0.0);\n}\nfloat dlog(float c) {\n    float lin = (pow(2.0, (c - 0.057) * 8.0) - 0.02) / 0.18;\n    return max(lin, 0.0) * 0.18;\n}\nfloat appleLog(float c) {\n    float lin = pow(2.0, c * 10.0 - 7.0);\n    if (c < 0.7) lin = pow(2.0, (c - 0.7) * 15.0) * pow(2.0, 0.0);\n    return lin;\n}\nfloat decode(float c, float s) {\n    if (s < 0.5) return slog3(c);\n    if (s < 1.5) return logc3b(c);\n    if (s < 2.5) return redlog(c);\n    if (s < 3.5) return vlog(c);\n    if (s < 4.5) return dlog(c);\n    return appleLog(c);\n}\nhalf4 main(float2 coord) {\n    half4 c = image.eval(coord);\n    if (c.a <= 0.0) return c;\n    float3 rgb = float3(c.rgb) / float(c.a);\n    float3 lin = float3(decode(rgb.r, source), decode(rgb.g, source), decode(rgb.b, source));\n    lin *= pow(2.0, exposure);\n    float3 out = 1.055 * pow(clamp(lin, 0.0, 1.0), float3(1.0 / 2.4)) - 0.055;\n    out = clamp(out, 0.0, 1.0);\n    return half4(half3(out) * c.a, c.a);\n}",
+  "since": "5.27.7"
+}

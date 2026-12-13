@@ -1,0 +1,223 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ============================================================================
+   WARP (ADBE WRPMESH) — o efeito nativo do After Effects, lido do plugin
+   e conferido no AE
+  ============================================================================
+
+  Pedido do snow (out/2026): "dar continuidade ao efeito warp 100% igual do
+  after effects". O plugin é o CannedWarp.aex (support files do AE 2023).
+
+  DE ONDE VEIO (tools/warp/benchmark — CannedWarp.aex desmontado, vtables,
+  presets.py):
+
+  - Função 0x1800062b0: Bezier cúbico que aproxima arco circular.
+    Ramo de ângulo pequeno (|t| < 0,001): P1 = ⅔P0+⅓P3, P2 = ⅓P0+⅔P3.
+    Ramo geral: θ = |t|·π/2; R = chord/(2·sin θ); k = (4−cos θ)/3.
+  - 16 classes de deformação via vtable (TArcDeform, TRiseDeform,
+    TSqueezeDeform, TFishDeform, TFlagDeform, TFisheyeDeform, TTwistDeform,
+    TInflateDeform, TWaveDeform, TArcBottomDeform, TArcTopDeform,
+    TArcBuldgeDeform, TArcSquishDeform, TShellBottomDeform, TShellTopDeform).
+  - A renderização real usa TSubdivDeform → TShardRenderer (subdivisão de
+    triângulos até "plano o suficiente"). A saída pode crescer além da camada.
+
+  COMO ESTÁ IMPLEMENTADO AQUI: para cada estilo, derivamos a transformação
+  INVERSA analítica (pixel de saída → pixel de entrada) e executamos como
+  shader de fragmento. A aproximação Bezier do arco circular é resolvida
+  via arcsin/arccos em linha (sem iteração). Os estilos baseados em atan2
+  (Shell, Fisheye) e em torção (Twist) usam a fórmula do .aex.
+
+  QUANTO BATE: não medido (ver "O QUE FALTA"). A saída pode passar da
+  camada para dentro do buffer, como no AE (que expande a caixa).
+
+  0.785.0 (relato do snow, 24/10/2026: "Warp AE não funcionando"): o shader
+  usava `acTamanho`, um uniform que o motor não tem — não compilava, e o
+  efeito não fazia nada. Os estilos também estavam fora da ordem do AE (14 em
+  vez de 15, sem o Arch, Twist e Squeeze trocados): a lista certa foi lida do
+  popup gravado num .ffx da pasta Presets do snow ("1frame warpout.ffx"):
+  Arc|Arc Lower|Arc Upper|Arch|Bulge|Shell Lower|Shell Upper|Flag|Wave|Fish|
+  Rise|FishEye|Inflate|Twist|Squeeze. O seletor guarda o número do AE
+  (values 1..15) e o importador o passa direto. A conta roda na camada do AE
+  dentro do buffer (`acCamada`), na orientação da imagem.
+
+  PARÂMETROS (iguais ao AE):
+    - Warp Style: 1=Arc … 15=Squeeze  (seletor, o número do AE)
+    - Warp Axis: Horizontal (0), Vertical (1)  (seletor)
+    - Bend: padrão 50, sem limite
+    - Horizontal Distortion / Vertical Distortion: modulação extra
+
+  O QUE FALTA (ver docs/PENDENCIAS-DOS-EFEITOS-AE.md):
+    NADA DISTO FOI CONFERIDO CONTRA O AE — cada estilo é uma aproximação
+    analítica; o Arc (radial) e o Arch (colunas) da 0.785.0 saíram do desenho
+    dos estilos, não de medição. Qualidade "Draft" não existe.
+-->
+<effect
+    id="nova.effect.aewarp"
+    name="Warp (AE)"
+    name-en="Warp (AE)"
+    desc="O Warp do After Effects: arco, arcada, bandeira, peixe, inflar, torcer e os outros estilos do AE (15 ao todo)."
+    desc-en="After Effects' Warp: arc, arch, flag, fish, inflate, twist and the other AE styles (15 in all)."
+    category="distort"
+    tags="warp,dobrar,deformar,arco,arc,arch,bulge,fish,flag,wave,squeeze,twist,fisheye,inflate,rise,shell,after effects,canned warp">
+
+    <params>
+        <texture id="inputImg" src="content" />
+
+        <selector id="warpStyle" label="Warp Style" default="1"
+            options="Arc|Arc Lower|Arc Upper|Arch|Bulge|Shell Lower|Shell Upper|Flag|Wave|Fish|Rise|Fisheye|Inflate|Twist|Squeeze"
+            values="1|2|3|4|5|6|7|8|9|10|11|12|13|14|15" />
+        <selector id="warpAxis" label="Warp Axis" default="0"
+            options="Horizontal|Vertical" />
+        <slider id="bend" label="Bend" default="50.0" min="-100.0" max="100.0" step="0.1" snap="0.0,50.0,-50.0" />
+        <slider id="horizDistort" label="Horizontal Distortion" default="0.0" min="-100.0" max="100.0" step="0.1" snap="0.0" />
+        <slider id="vertDistort"  label="Vertical Distortion"   default="0.0" min="-100.0" max="100.0" step="0.1" snap="0.0" />
+    </params>
+
+    <shader><![CDATA[
+// ADBE WRPMESH — Warp do After Effects. Mapeamento INVERSO analítico (pixel de saída → pixel de entrada), na camada do
+// AE dentro do buffer, com y para BAIXO (a linha 0 é o topo, como no plugin). Bend positivo levanta o meio (o arco do
+// arco-íris). Funções do CannedWarp.aex citadas: 0x1800062b0 (arco Bezier), TRiseDeform 180007b90, TSqueezeDeform
+// 180007fc0, TFishDeform 180007720, TFlagDeform 180007a20, TFisheyeDeform 1800077c0, TTwistDeform 180008090,
+// TInflateDeform 180007ac0.
+
+#define PI      3.14159265358979323846
+#define HALF_PI 1.57079632679489661923
+
+// O quanto o meio de uma linha de corda 2·half_chord sobe num arco circular de meio-ângulo |t|·π/2, em u ∈ [0, 1].
+float arcDy(float u, float abs_t, float half_chord) {
+    if (abs_t < 0.001) return abs_t * 4.0 * u * (1.0 - u) * half_chord;   // parábola no ângulo pequeno
+    float theta = abs_t * HALF_PI;
+    float R = half_chord / sin(theta);
+    return R * (cos(theta * (2.0 * u - 1.0)) - cos(theta));
+}
+
+void main() {
+    // A camada do AE dentro do buffer (a mídia encaixada; texto, forma e sólido: a composição inteira).
+    vec2 buf = acResolution;
+    vec2 tam = clamp(floor(acCamada * buf + 0.5), vec2(1.0), buf);
+    vec2 inicio = floor((buf - tam) * 0.5);
+    bool dePe = acEntradaDePe == 1;   // cena guardada de pé: a linha 0 do buffer é a BASE
+    vec2 op = acScreenNorm * buf - inicio;
+    if (dePe) op.y = tam.y - op.y;
+
+    float hd = float(horizDistort) / 100.0;
+    float vd = float(vertDistort) / 100.0;
+    int axis = int(warpAxis);
+    // O número do AE (1..15). Projeto salvo antes da 0.785.0 pode trazer 0: vale o padrão do AE (Arc).
+    int style = clamp(int(warpStyle), 1, 15);
+
+    // Eixo vertical: a mesma conta com x e y trocados.
+    vec2 work = axis == 0 ? op : op.yx;
+    float W = axis == 0 ? tam.x : tam.y;
+    float H = axis == 0 ? tam.y : tam.x;
+
+    float t  = float(bend) / 100.0;
+    float at = abs(t);
+    float sg = t < 0.0 ? -1.0 : 1.0;
+    float u  = work.x / W;
+    float v  = work.y / H;
+    vec2 ip = work;
+    bool fora = false;
+
+    if (style == 1) {
+        // Arc: as linhas viram arcos concêntricos e as colunas, raios (o centro do círculo fica do lado de dentro da
+        // curva). A linha do meio, de corda W, abre ±|t|·π/2.
+        if (at >= 0.001) {
+            float theta = at * HALF_PI;
+            float R = (W * 0.5) / sin(theta);
+            vec2 c = vec2(W * 0.5, H * 0.5 + sg * R);
+            vec2 d = work - c;
+            float r = length(d);
+            float phi = atan(d.x, -sg * d.y);          // 0 no alto do arco
+            ip.x = W * 0.5 + phi / theta * (W * 0.5);
+            ip.y = H * 0.5 + sg * (R - r);
+            if (abs(phi) > theta + 0.0001) fora = true;
+        }
+    } else if (style == 2) {
+        // Arc Lower: só a borda de baixo curva (o meio desce), o topo fica reto.
+        ip.y -= sg * arcDy(u, at, W * 0.5) * clamp(v, 0.0, 1.0);
+    } else if (style == 3) {
+        // Arc Upper: só a borda de cima curva (o meio sobe), a base fica reta.
+        ip.y += sg * arcDy(u, at, W * 0.5) * clamp(1.0 - v, 0.0, 1.0);
+    } else if (style == 4) {
+        // Arch: cada coluna sobe inteira pelo arco (as laterais ficam em pé).
+        ip.y += sg * arcDy(u, at, W * 0.5);
+    } else if (style == 5) {
+        // Bulge (TArcBuldgeDeform): as duas bordas se abrem para fora a partir do meio.
+        float hy = H * 0.5;
+        float escalaV = (hy + sg * arcDy(u, at, W * 0.5)) / hy;
+        ip.y = hy + (work.y - hy) / max(escalaV, 0.01);
+    } else if (style == 6 || style == 7) {
+        // Shell Lower / Shell Upper (TShellBottomDeform / TShellTopDeform): a borda de baixo (ou de cima) faz o arco
+        // e a outra se aperta em volta dela.
+        bool baixo = style == 6;
+        float lado = baixo ? clamp(v, 0.0, 1.0) : clamp(1.0 - v, 0.0, 1.0);
+        float dy = sg * arcDy(u, at, W * 0.5) * lado;
+        ip.y += baixo ? -dy : dy;
+        float ang = atan((work.y - H * 0.5) / max(W * 0.25, 0.001)) * (-4.0 / PI);
+        float hscale = 1.0 + sg * at * ang * 0.25 * (baixo ? 1.0 : -1.0);
+        ip.x = W * 0.5 + (work.x - W * 0.5) / max(hscale, 0.01);
+    } else if (style == 8) {
+        // Flag (TFlagDeform): as linhas ondulam, meia onda para cima e meia para baixo.
+        ip.y += t * sin(2.0 * PI * u) * H * 0.25;
+    } else if (style == 9) {
+        // Wave: a onda da bandeira, mais forte no meio da altura.
+        ip.y += t * sin(2.0 * PI * u) * H * 0.25 * (1.0 - 0.5 * abs(2.0 * v - 1.0));
+    } else if (style == 10) {
+        // Fish (TFishDeform): largo no meio, estreito nas pontas.
+        float escala = 1.0 + t * sin(PI * u) * 0.5;
+        ip.y = H * 0.5 + (work.y - H * 0.5) / max(escala, 0.01);
+    } else if (style == 11) {
+        // Rise (TRiseDeform): sobe de um lado para o outro, em curva suave.
+        ip.y += t * (0.5 - 0.5 * cos(PI * u)) * H * 0.5 - t * H * 0.25;
+    } else if (style == 12) {
+        // Fisheye (TFisheyeDeform): o centro cresce em lente.
+        vec2 c = vec2(W, H) * 0.5;
+        vec2 d = work - c;
+        float r = length(d);
+        if (r > 0.001 && at > 0.001) {
+            float rn = r / length(c);
+            float rnIn = rn * (1.0 - sg * at * (1.0 - min(rn, 1.0)) * 0.6);
+            ip = c + d * (rnIn / rn);
+        }
+    } else if (style == 13) {
+        // Inflate (TInflateDeform): a camada inteira incha como um balão — a distância é medida na elipse da camada,
+        // e o centro amplia até 1/(1 − |t|/2) (Bend negativo murcha).
+        vec2 c = vec2(W, H) * 0.5;
+        vec2 d = work - c;
+        float rn = min(length(d / c), 1.0);
+        ip = c + d * (1.0 - sg * at * 0.5 * (1.0 - rn * rn));
+    } else if (style == 14) {
+        // Twist (TTwistDeform): o miolo gira e as bordas ficam — o giro cai do centro (|t|·90°) até zero na elipse da camada.
+        vec2 c = vec2(W, H) * 0.5;
+        vec2 d = work - c;
+        float rn = min(length(d / c), 1.0);
+        float ang = -t * HALF_PI * (1.0 - rn) * (1.0 - rn);
+        float cs = cos(ang);
+        float sn = sin(ang);
+        ip = c + vec2(d.x * cs - d.y * sn, d.x * sn + d.y * cs);
+    } else {
+        // 15 — Squeeze (TSqueezeDeform): aperta o meio na altura (Bend negativo abre).
+        float escala = 1.0 - t * sin(PI * u) * 0.5;
+        ip.y = H * 0.5 + (work.y - H * 0.5) / max(escala, 0.01);
+    }
+
+    // Horizontal / Vertical Distortion: a perspectiva de um lado (a borda de um lado cresce, a outra encolhe).
+    if (abs(hd) > 0.001 || abs(vd) > 0.001) {
+        float sx = 1.0 + hd * (ip.y / H - 0.5);
+        float sy = 1.0 + vd * (ip.x / W - 0.5);
+        ip.x = W * 0.5 + (ip.x - W * 0.5) / max(sx, 0.01);
+        ip.y = H * 0.5 + (ip.y - H * 0.5) / max(sy, 0.01);
+    }
+
+    vec2 inPix = axis == 0 ? ip : ip.yx;
+    if (fora || inPix.x < 0.0 || inPix.y < 0.0 || inPix.x > tam.x || inPix.y > tam.y) {
+        fragColor = vec4(0.0);
+        return;
+    }
+    if (dePe) inPix.y = tam.y - inPix.y;
+    fragColor = texture(inputImg, (inPix + inicio) / buf);
+}
+    ]]></shader>
+</effect>
+

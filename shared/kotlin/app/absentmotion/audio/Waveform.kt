@@ -1,0 +1,101 @@
+package app.absentmotion.audio
+
+import app.absentmotion.platform.Context
+import app.absentmotion.globalState
+import androidx.compose.runtime.mutableStateMapOf
+import app.absentmotion.platform.Log
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.File
+import java.util.concurrent.Executors
+import kotlin.math.abs
+
+class AudioPeaks(val data: ByteArray) {
+    fun peak(fromMs: Double, toMs: Double): Float {
+        if (data.isEmpty()) return 0f
+        val a = (fromMs / BIN_MS).toInt().coerceIn(0, data.size - 1)
+        val b = (toMs / BIN_MS).toInt().coerceIn(a, data.size - 1)
+        var best = 0
+        for (i in a..b) best = maxOf(best, data[i].toInt() and 0xFF)
+        return best / 255f
+    }
+
+    companion object {
+        const val BIN_MS = 10
+    }
+}
+
+object Waveforms {
+    private val ready = globalState { mutableStateMapOf<String, AudioPeaks>() }
+    private val asked = HashMap<String, Long>()
+    private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "am-waveform").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }
+
+    fun peaks(uri: String): AudioPeaks? = ready[uri]
+
+    fun request(context: Context, uri: String) {
+        val now = System.currentTimeMillis()
+        synchronized(asked) {
+            val before = asked[uri]
+            if (before != null && (before == 0L || now - before < RETRY_MS)) return
+            asked[uri] = Long.MAX_VALUE
+        }
+        val app = context.applicationContext
+        worker.execute {
+            val peaks = load(app, uri)
+            ready[uri] = peaks
+            while (ready.size > 64) {
+                val eldest = ready.keys.firstOrNull() ?: break
+                if (eldest == uri) break
+                ready.remove(eldest)
+            }
+            synchronized(asked) { asked[uri] = if (peaks.data.isNotEmpty()) 0L else System.currentTimeMillis() }
+        }
+    }
+
+    private const val RETRY_MS = 30_000L
+    private const val MAX_BINS = 24 * 3600 * 1000 / AudioPeaks.BIN_MS
+
+    private fun cacheFile(context: Context, uri: String) = File(File(context.cacheDir, "waveforms"), "${uri.hashCode().toUInt().toString(16)}-${uri.length}.bin")
+
+    private fun load(context: Context, uri: String): AudioPeaks {
+        val file = cacheFile(context, uri)
+        val version = "pts|" + runCatching { app.absentmotion.media.fileVersion(context.contentResolver, android.net.Uri.parse(uri)) }.getOrNull().orEmpty()
+        runCatching {
+            DataInputStream(file.inputStream().buffered()).use { input ->
+                if (input.readUTF() == uri && input.readUTF() == version) return AudioPeaks(ByteArray(input.readInt()).also { input.readFully(it) })
+            }
+        }
+        val peaks = runCatching { decode(context, uri) }.onFailure { Log.w("AMAudio", "No waveform for $uri", it) }.getOrDefault(AudioPeaks(ByteArray(0)))
+        if (peaks.data.isNotEmpty()) runCatching {
+            file.parentFile?.mkdirs()
+            DataOutputStream(file.outputStream().buffered()).use { out ->
+                out.writeUTF(uri)
+                out.writeUTF(version)
+                out.writeInt(peaks.data.size)
+                out.write(peaks.data)
+            }
+        }
+        return peaks
+    }
+
+    private fun decode(context: Context, uri: String): AudioPeaks = PcmDecoder(context, uri).use(::peaksOf)
+
+    internal fun peaksOf(decoder: PcmSource): AudioPeaks {
+        var bytes = ByteArray(if (decoder.durationUs > 0) (decoder.durationUs / 1000 / AudioPeaks.BIN_MS).toInt() + 16 else 4096)
+        var maxBin = 0
+        while (true) {
+            val chunk = decoder.next() ?: break
+            val perBin = chunk.rate * AudioPeaks.BIN_MS / 1000.0
+            val first = chunk.ptsUs * chunk.rate / 1_000_000.0
+            for (i in 0 until chunk.frames) {
+                val bin = ((first + i) / perBin).toInt().coerceAtLeast(0)
+                if (bin >= MAX_BINS) break
+                if (bin >= bytes.size) bytes = bytes.copyOf(maxOf(bytes.size * 2, bin + 1))
+                val v = maxOf(abs(chunk.pcm[2 * i].toInt()), abs(chunk.pcm[2 * i + 1].toInt())) / 128
+                if (v > (bytes[bin].toInt() and 0xFF)) bytes[bin] = minOf(v, 255).toByte()
+                if (bin > maxBin) maxBin = bin
+            }
+        }
+        return AudioPeaks(bytes.copyOf(maxBin + 1))
+    }
+}

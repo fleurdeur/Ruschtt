@@ -1,0 +1,175 @@
+{
+ "id": "true-etching-ae",
+ "name": "Etching AE",
+ "category": "stylize",
+ "description": "Engraving / etching look like old banknotes and book prints: parallel ink lines that get thicker in dark areas and bend with the picture, optional cross lines, outlines and paper tint.",
+ "params": [
+  {
+   "id": "mixAmt",
+   "label": "Etching Mix",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "spacing",
+   "label": "Line Spacing (px)",
+   "type": "float",
+   "default": 6.0,
+   "min": 2.0,
+   "max": 200.0,
+   "step": 0.1
+  },
+  {
+   "id": "angle",
+   "label": "Line Angle",
+   "type": "angle",
+   "default": 30.0,
+   "min": -3600.0,
+   "max": 3600.0,
+   "step": 0.5
+  },
+  {
+   "id": "pattern",
+   "label": "Line Pattern",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "Straight",
+    "Wavy",
+    "Circles",
+    "Follow Image"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0,
+    3.0
+   ]
+  },
+  {
+   "id": "bend",
+   "label": "Line Bend",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 10.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "cx",
+   "label": "Center X",
+   "type": "float",
+   "default": 0.5,
+   "min": -1.0,
+   "max": 2.0,
+   "step": 0.005,
+   "percent": true
+  },
+  {
+   "id": "cy",
+   "label": "Center Y",
+   "type": "float",
+   "default": 0.5,
+   "min": -1.0,
+   "max": 2.0,
+   "step": 0.005,
+   "percent": true
+  },
+  {
+   "id": "contrast",
+   "label": "Contrast",
+   "type": "float",
+   "default": 1.2,
+   "min": 0.0,
+   "max": 5.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "bright",
+   "label": "Brightness",
+   "type": "float",
+   "default": 0.0,
+   "min": -1.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "thick",
+   "label": "Max Thickness",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 3.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "crossOn",
+   "label": "Cross Lines",
+   "type": "switch",
+   "default": true
+  },
+  {
+   "id": "crossTh",
+   "label": "Cross Lines Below",
+   "type": "float",
+   "default": 0.3,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "outline",
+   "label": "Outline",
+   "type": "float",
+   "default": 0.6,
+   "min": 0.0,
+   "max": 5.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "ink",
+   "label": "Ink Color",
+   "type": "color",
+   "default": "#FF15171C"
+  },
+  {
+   "id": "paper",
+   "label": "Paper Color",
+   "type": "color",
+   "default": "#FFF2EEDF"
+  },
+  {
+   "id": "colAmt",
+   "label": "Keep Image Color",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "keepAlpha",
+   "label": "Transparent Paper",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "overdrawOn",
+   "label": "Overdraw",
+   "type": "switch",
+   "default": false
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 amSize;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float mixAmt;\nuniform float spacing;\nuniform float angle;\nuniform float pattern;\nuniform float bend;\nuniform float cx;\nuniform float cy;\nuniform float contrast;\nuniform float bright;\nuniform float thick;\nuniform float crossOn;\nuniform float crossTh;\nuniform float outline;\nlayout(color) uniform half4 ink;\nlayout(color) uniform half4 paper;\nuniform float colAmt;\nuniform float keepAlpha;\nuniform float overdrawOn;\n    float2 l2s(float2 v) { return (float4(v, 0.0, 1.0) * amzLayerToScreen()).xy; }\n    float4 at(float2 uv) { return amzTexture(0, l2s(clamp(uv, 0.0, 1.0))); }\n    float lum(float4 c) { return c.a > 0.0001 ? dot(c.rgb / c.a, float3(0.299, 0.587, 0.114)) * c.a + (1.0 - c.a) : 1.0; }\n    float lines(float k, float t) {\n        float f = abs(fract(k) - 0.5) * 2.0;\n        float aa = 0.12;\n        return 1.0 - smoothstep(t - aa, t + aa, f);\n    }\n    void nmFxMain() {\n        float2 W = layer;\n        float2 uv = amzLayerNorm();\n        float2 p = uv * W;\n        float4 src = at(uv);\n        float L = lum(src);\n        float sp = max(spacing, 2.0);\n        float2 e = sp * 1.5 / W;\n        float Lb = (L + lum(at(uv + float2(e.x, 0.0))) + lum(at(uv - float2(e.x, 0.0))) + lum(at(uv + float2(0.0, e.y))) + lum(at(uv - float2(0.0, e.y)))) / 5.0;\n        float tone = clamp((L - 0.5) * contrast + 0.5 + bright, 0.0, 1.0);\n        float dark = 1.0 - tone;\n        float a = radians(angle);\n        float2 d = float2(cos(a), sin(a));\n        float2 n = float2(-d.y, d.x);\n        float k;\n        if (int(pattern) == 2) {\n            k = length(p - float2(cx, 1.0 - cy) * W) / sp;\n        } else {\n            k = dot(p, n) / sp;\n            if (int(pattern) == 1) k += sin(dot(p, d) / (sp * 8.0)) * bend * 0.8;\n            if (int(pattern) == 3) k += (Lb - 0.5) * bend * 4.0;\n        }\n        float t1 = dark * 0.85 * thick;\n        float inkV = lines(k, t1);\n        if ((crossOn>0.5)) {\n            float dk2 = clamp((crossTh - tone) / max(crossTh, 0.01), 0.0, 1.0);\n            float k2 = int(pattern) == 2 ? atan(p.y - (1.0 - cy) * W.y, p.x - cx * W.x) * 12.0 / 3.14159 * (sp / 6.0) * 0.5 : dot(p, d) / sp;\n            inkV = max(inkV, lines(k2, dk2 * 0.7 * thick));\n        }\n        if (outline > 0.0) {\n            float2 o = 1.2 / W;\n            float gx = lum(at(uv + float2(o.x, 0.0))) - lum(at(uv - float2(o.x, 0.0)));\n            float gy = lum(at(uv + float2(0.0, o.y))) - lum(at(uv - float2(0.0, o.y)));\n            inkV = max(inkV, clamp((length(float2(gx, gy)) - 0.06) * outline * 3.0, 0.0, 1.0));\n        }\n        float3 ic = ink.rgb;\n        if (colAmt > 0.0) {\n            float3 sc = src.a > 0.0001 ? src.rgb / src.a : float3(0.0);\n            ic = mix(ic, sc * 0.8, colAmt);\n        }\n        float4 res = (keepAlpha>0.5) ? float4(ic, 1.0) * inkV * src.a : float4(mix(paper.rgb, ic, inkV), 1.0) * src.a;\n        amzOutput = mix(src, res, clamp(mixAmt, 0.0, 1.0));\n    }\n    void amzRender() {\n        nmFxMain();\n        if (!(overdrawOn>0.5)) amzOutput *= amzTexture(0, amzScreenNorm()).a;\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+}

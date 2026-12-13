@@ -1,0 +1,2 @@
+5.33.4
+- Link/XML imports open the template preview first; imported colors (incl. animated ones) carry over correctly; heavy effects scale taps with Samples; smoother media path.

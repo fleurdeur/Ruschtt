@@ -1,0 +1,155 @@
+{
+ "id": "true-dithering-pro",
+ "name": "Dithering Pro",
+ "category": "color",
+ "description": "Ordered and noise dithering with adjustable levels, color modes and palette tones.",
+ "params": [
+  {
+   "id": "pattern",
+   "label": "Pattern",
+   "type": "choice",
+   "default": 2.0,
+   "options": [
+    "Bayer 2x2",
+    "Bayer 4x4",
+    "Bayer 8x8",
+    "Bayer 16x16",
+    "White Noise",
+    "Halftone Dots",
+    "Scanlines"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0
+   ]
+  },
+  {
+   "id": "colorMode",
+   "label": "Color Mode",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "Mono",
+    "Grayscale",
+    "RGB",
+    "2 Tone",
+    "3 Tone"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0
+   ]
+  },
+  {
+   "id": "levels",
+   "label": "Levels",
+   "type": "float",
+   "default": 2.0,
+   "min": 2.0,
+   "max": 16.0,
+   "step": 1.0,
+   "percent": true
+  },
+  {
+   "id": "pixelSize",
+   "label": "Pixel Size",
+   "type": "float",
+   "default": 1.0,
+   "min": 1.0,
+   "max": 32.0,
+   "step": 1.0,
+   "percent": true
+  },
+  {
+   "id": "spread",
+   "label": "Dither Amount",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 2.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "contrast",
+   "label": "Contrast",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 4.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "gamma",
+   "label": "Gamma",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.1,
+   "max": 4.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "invert",
+   "label": "Invert",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "colorLow",
+   "label": "Low",
+   "type": "color",
+   "default": "#000000FF"
+  },
+  {
+   "id": "colorMid",
+   "label": "Mid",
+   "type": "color",
+   "default": "#808080FF"
+  },
+  {
+   "id": "colorHigh",
+   "label": "High",
+   "type": "color",
+   "default": "#FFFFFFFF"
+  },
+  {
+   "id": "alpha",
+   "label": "Alpha",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "blendMode",
+   "label": "blendMode",
+   "type": "choice",
+   "default": 3.0,
+   "options": [
+    "LAYER",
+    "NORMAL",
+    "MULTIPLY",
+    "SCREEN"
+   ],
+   "optionValues": [
+    3.0,
+    0.0,
+    1.0,
+    2.0
+   ]
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 amSize;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float pattern;\nuniform float colorMode;\nuniform float levels;\nuniform float pixelSize;\nuniform float spread;\nuniform float contrast;\nuniform float gamma;\nuniform float invert;\nlayout(color) uniform half4 colorLow;\nlayout(color) uniform half4 colorMid;\nlayout(color) uniform half4 colorHigh;\nuniform float alpha;\nuniform float blendMode;\n    float4 newLayer(float4 a, float4 b) { return a * (1. - b.a) + b; }\n    float bayer2(float2 v) { v = floor(v); return fract(v.y * v.y * .75 + v.x * .5); }\n    float bayer4(float2 v) { return bayer2(.5 * v) * .25 + bayer2(v); }\n    float bayer8(float2 v) { return bayer4(.5 * v) * .25 + bayer2(v); }\n    float bayer16(float2 v) { return bayer8(.5 * v) * .25 + bayer2(v); }\n    float hash(float2 p) { return fract(sin(dot(p, float2(12.9898, 78.233))) * 43758.5453); }\n    float threshold(float2 cell, int pat) {\n        if (pat == 0) return bayer2(cell);\n        if (pat == 1) return bayer4(cell);\n        if (pat == 2) return bayer8(cell);\n        if (pat == 3) return bayer16(cell);\n        if (pat == 4) return hash(cell);\n        if (pat == 5) {\n            float2 f = fract(cell / 4.0) - 0.5;\n            return clamp(1.0 - length(f) * 2.2, 0.0, 1.0);\n        }\n        float2 g = fract(cell / 3.0);\n        return g.y;\n    }\n    float lum(float3 c) { return dot(c, float3(0.299, 0.587, 0.114)); }\n    void amzRender() {\n        float4 texColor = amzTexture(0, amzScreenNorm());\n        float3 base = texColor.a > 0.0001 ? texColor.rgb / texColor.a : float3(0.0);\n        float lv = max(2.0, floor(levels + 0.5));\n        float ps = max(1.0, floor(pixelSize + 0.5));\n        float2 cell = floor(float4(amzCoord.x/1.0,(screen.w-amzCoord.y)/1.0,0.0,1.0).xy / ps);\n        float d = (threshold(cell, int(pattern)) - 0.5) * spread;\n        float3 col = clamp((base - 0.5) * contrast + 0.5, 0.0, 1.0);\n        col = pow(col, float3(1.0 / max(0.1, gamma)));\n        float3 outRgb;\n        if (int(colorMode) == 0 || int(colorMode) == 1) {\n            float g = lum(col);\n            float q = floor(g * (lv - 1.0) + d + 0.5) / (lv - 1.0);\n            q = clamp(q, 0.0, 1.0);\n            outRgb = (int(colorMode) == 0) ? float3(step(0.5, q)) : float3(q);\n        } else if (int(colorMode) == 2) {\n            float3 q = floor(col * (lv - 1.0) + d + 0.5) / (lv - 1.0);\n            outRgb = clamp(q, 0.0, 1.0);\n        } else {\n            float g = lum(col);\n            if (int(colorMode) == 3) {\n                float q = clamp(floor(g * (lv - 1.0) + d + 0.5) / (lv - 1.0), 0.0, 1.0);\n                outRgb = mix(colorLow.rgb, colorHigh.rgb, q);\n            } else {\n                float q = clamp(floor(g * (lv - 1.0) + d + 0.5) / (lv - 1.0), 0.0, 1.0);\n                outRgb = q < 0.5 ? mix(colorLow.rgb, colorMid.rgb, q * 2.0)\n                                 : mix(colorMid.rgb, colorHigh.rgb, (q - 0.5) * 2.0);\n            }\n        }\n        if ((invert>0.5)) outRgb = 1.0 - outRgb;\n        float4 factor = float4(outRgb, 1.0);\n        float4 resultfinal;\n        if (int(blendMode) == 0) {\n            resultfinal = factor * texColor.a;\n        } else if (int(blendMode) == 1) {\n            float3 c = factor.rgb + (1.0 - factor.a);\n            resultfinal = float4(base * c, 1.0) * texColor.a;\n        } else if (int(blendMode) == 2) {\n            resultfinal = float4(1.0 - (1.0 - base) * (1.0 - factor.rgb), 1.0) * texColor.a;\n        } else {\n            resultfinal = newLayer(float4(base, 1.0), factor) * texColor.a;\n        }\n        amzOutput = mix(texColor, resultfinal, alpha);\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+}

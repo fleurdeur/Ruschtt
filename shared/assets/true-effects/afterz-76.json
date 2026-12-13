@@ -1,0 +1,70 @@
+{
+ "id": "afterz-76",
+ "name": "Curl",
+ "category": "distort",
+ "description": "Deforms the layer by curling it into a circular shape from one end.",
+ "params": [
+  {
+   "id": "offset",
+   "label": "Offset",
+   "type": "float",
+   "default": 0.5,
+   "shaderId": "amzp_offset",
+   "min": -0.5,
+   "max": 1.5,
+   "step": 0.001
+  },
+  {
+   "id": "radius",
+   "label": "Radius",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_radius",
+   "min": 0,
+   "max": 50,
+   "step": 0.001
+  },
+  {
+   "id": "curlFrom",
+   "label": "Curl From",
+   "type": "choice",
+   "default": 1,
+   "shaderId": "amzp_curlFrom",
+   "options": [
+    "Left",
+    "Right"
+   ],
+   "optionValues": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "curlDirection",
+   "label": "Direction",
+   "type": "choice",
+   "default": 0,
+   "shaderId": "amzp_curlDirection",
+   "options": [
+    "Up",
+    "Down"
+   ],
+   "optionValues": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "stretch",
+   "label": "Stretch",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_stretch",
+   "min": 0.01,
+   "max": 50,
+   "step": 0.001
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 size;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float amzp_offset;\nuniform float amzp_radius;\nuniform float amzp_curlFrom;\nuniform float amzp_curlDirection;\nuniform float amzp_stretch;\n        float2 l2s( float2 v ) {\n            return (float4(v,0.,1.)*amzLayerToScreen()).xy;\n        }\n        void amzRender() {\n            float2 st = amzLayerNorm();\n            float2 adjCenter;\n            if( int(amzp_curlDirection)==0 ) {\n                adjCenter = float2(amzp_offset,-amzp_radius);\n            } else {\n                adjCenter = float2(amzp_offset,1.+amzp_radius);\n            }\n            adjCenter.y = 1.-adjCenter.y;\n            float2 dd = st-adjCenter;\n            dd.x *= layer.x/layer.y;\n            float circ = 2. * 3.1415926536 * amzp_radius / (layer.x/layer.y) * amzp_stretch;\n            float a = 0.5 - (atan(dd.x,dd.y) / (2. * 3.1415926536));\n            float r = length(dd);\n            bool top = (int(amzp_curlDirection)==1);\n            bool right = (int(amzp_curlFrom)==0);\n            float cline = smoothstep(1.0-(2./layer.y),1.0,1.-abs(amzp_radius-length(dd)));\n            if( top ) {\n                float topY = adjCenter.y + amzp_radius;\n                a = mod(a - 0.500,1.);\n                float arcDist = a*circ;\n                if( right ) {\n                    float2 v = float2(adjCenter.x-(arcDist),topY+(r-amzp_radius));\n                    if( st.x < adjCenter.x || st.y < topY ) {\n                        st = v;\n                    }\n                } else {\n                    float2 v = float2((circ-arcDist+adjCenter.x),topY+(r-amzp_radius));\n                    if( st.x > adjCenter.x || st.y < topY ) {\n                        st = v;\n                    }\n                }\n            } else {\n                float bottomY = adjCenter.y - amzp_radius;\n                float arcDist = a*circ;\n                if( right ) {\n                    float2 v = float2(adjCenter.x-(circ-arcDist),bottomY-(r-amzp_radius));\n                    if( st.x < adjCenter.x || st.y > bottomY ) {\n                        st = v;\n                    }\n                } else {\n                    float2 v = float2(arcDist+adjCenter.x,bottomY-(r-amzp_radius));\n                    if( st.x > adjCenter.x || st.y > bottomY ) {\n                        st = v;\n                    }\n                }\n            }\n            float inside = step(0.,st.x) * step(st.x,1.) * step(0.,st.y) * step(st.y,1.) * step(amzp_radius,r);\n            float4 result = amzTexture(0,l2s(st))*inside;\n            float4 circleColor = float4(0.2,0.6,0.9,1.0);\n            float circleAlpha = false?0.5:0.0;\n            amzOutput = mix(result,circleColor,cline*circleAlpha);\n        }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n",
+ "stages": []
+}

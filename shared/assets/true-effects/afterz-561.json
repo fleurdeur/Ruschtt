@@ -1,0 +1,131 @@
+{
+ "id": "afterz-561",
+ "name": "[Z+] Optic Compensation",
+ "category": "blur",
+ "description": "Bends the layer like a wide angle lens with chromatic separation.",
+ "params": [
+  {
+   "id": "iterations",
+   "label": "Quality",
+   "type": "float",
+   "default": 10,
+   "shaderId": "amzp_iterations",
+   "min": 1,
+   "max": 15,
+   "step": 1
+  },
+  {
+   "id": "distortion",
+   "label": "Distortion",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_distortion",
+   "min": -10,
+   "max": 25,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "strength",
+   "label": "Strength",
+   "type": "float",
+   "default": 0.01,
+   "shaderId": "amzp_strength",
+   "min": 0,
+   "max": 25,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "separation",
+   "label": "Separation",
+   "type": "float",
+   "default": 0.1,
+   "shaderId": "amzp_separation",
+   "min": 0,
+   "max": 25,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "blendMode",
+   "label": "blendMode",
+   "type": "choice",
+   "default": 0,
+   "shaderId": "amzp_blendMode",
+   "options": [
+    "NORMAL",
+    "LAYER",
+    "MULTIPLY",
+    "SCREEN"
+   ],
+   "optionValues": [
+    0,
+    3,
+    1,
+    2
+   ]
+  },
+  {
+   "id": "scale",
+   "label": "Scale",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_scale",
+   "min": 0.1,
+   "max": 50,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "alpha",
+   "label": "Alpha",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_alpha",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "position",
+   "label": "Offset",
+   "type": "point",
+   "default": [
+    0,
+    0
+   ],
+   "shaderId": "amzp_position",
+   "min": -10000,
+   "max": 10000,
+   "step": 0.01
+  },
+  {
+   "id": "stretch",
+   "label": "Stretch",
+   "type": "point",
+   "default": [
+    1,
+    1
+   ],
+   "shaderId": "amzp_stretch",
+   "min": 0.01,
+   "max": 10,
+   "step": 0.01
+  },
+  {
+   "id": "hardness",
+   "label": "Hard/Brightness",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_hardness",
+   "min": 1,
+   "max": 3,
+   "step": 0.01,
+   "percent": true
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 size;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nuniform shader amzt_xcipher;\nfloat4 amzSample_xcipher(float2 uv) { return float4(amzt_xcipher.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);if(tex==1) return amzSample_xcipher(uv);return float4(0.0); }\nuniform float amzp_iterations;\nuniform float amzp_distortion;\nuniform float amzp_strength;\nuniform float amzp_separation;\nuniform float amzp_blendMode;\nuniform float amzp_scale;\nuniform float amzp_alpha;\nuniform float2 amzp_position;\nuniform float2 amzp_stretch;\nuniform float amzp_hardness;\n    float4 newLayer( float4 a, float4 b) { return a * (1. - b.a) + b; }\n    float2x2 rot2m(float a){ float s = sin(a); float c = cos(a); return float2x2(c, -s, s, c); }\n    float2 l2s( float2 v ) { return (float4(v,0.,1.)*amzLayerToScreen()).xy; }\n        float4 Aberrate (int source, float2 uv, float amount) {\n            return amzTexture(source, 0.5 + uv / sqrt(1.0 + amount * dot(uv, uv)));\n        }\n        void amzRender() {\n        float4 texColor = amzTexture(0,amzScreenNorm());\n        float4 texColorX = float4(0.0,0.0,0.0,1.0) * texColor.a;\n        float2 image_size = getTexSize((screen.zw/1.0));\n        float2 iResolution = float2(screen.zw.x, screen.zw.y);\n        float2 iMouse = float2(0.5, 0.5);\n        float iTime = time;\n        float2 satriyaid;\n        satriyaid = amzScreenNorm();\n        satriyaid -= 0.5;\n        satriyaid /= amzp_scale;\n        satriyaid *= rot2m((0.0)*0.0174533);\n        satriyaid += float2((0.0+amzp_position.x), (0.0+amzp_position.y))*float2(-1.,1.)/500.;\n        float2 scaleVec;\n        scaleVec = float2(amzp_scale*amzp_stretch.x,amzp_scale*amzp_stretch.y);\n        satriyaid /= scaleVec;\n     float4 fragColor;\n         float2 uv = satriyaid;\n            float4 A = float4(0, 0, 0, 1);\n            { float i = -amzp_iterations; for (int __amz_guard = 0; __amz_guard < 256; ++__amz_guard) { if (!(i < amzp_iterations)) break;\n             A.r += Aberrate(0, uv, i * amzp_strength + (amzp_distortion + amzp_separation)).r;\n             i++; } }\n            { float i = -amzp_iterations; for (int __amz_guard = 0; __amz_guard < 256; ++__amz_guard) { if (!(i < amzp_iterations)) break;\n             A.g += Aberrate(0, uv, i * amzp_strength + amzp_distortion).g;\n             i++; } }\n            { float i = -amzp_iterations; for (int __amz_guard = 0; __amz_guard < 256; ++__amz_guard) { if (!(i < amzp_iterations)) break;\n             A.b += Aberrate(0, uv, i * amzp_strength + (amzp_distortion - amzp_separation)).b;\n             i++; } }\n            A /= amzp_iterations * 2.0;\n            fragColor = A;\n     float4 factor = texColorX+fragColor;\n        float4 resultfinal;\n          if( int(amzp_blendMode)==0 ) {\n            resultfinal = (factor * amzp_hardness) * texColor.a; }\n          else if( int(amzp_blendMode)==1 ) { factor *= amzp_hardness;\n            float4 c = factor + float4(1.)*(1.-factor.a);\n            resultfinal = float4((texColor.rgb/texColor.a)*c.rgb,1.0) * texColor.a; }\n          else if( int(amzp_blendMode)==2 ) { factor *= amzp_hardness;\n            resultfinal = float4( 1.-((1.-(texColor.rgb/texColor.a))*(1.-factor.rgb)),1.0) * texColor.a; }\n          else if( int(amzp_blendMode)==3 ) { factor *= amzp_hardness;\n            resultfinal = (newLayer(texColor, factor) * amzp_hardness) * texColor.a; }\n     amzOutput = mix(texColor, resultfinal, amzp_alpha) * texColor.a;\n        }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n",
+ "stages": []
+}

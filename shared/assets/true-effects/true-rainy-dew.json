@@ -1,0 +1,220 @@
+{
+ "id": "true-rainy-dew",
+ "name": "Rainy Dew+",
+ "category": "stylize",
+ "description": "Covers the screen with dew drops and rain streaks running down glass, with refraction, optional fog blur, lightning and the heart story pattern.",
+ "params": [
+  {
+   "id": "autop",
+   "label": "Auto Progress",
+   "type": "switch",
+   "default": true
+  },
+  {
+   "id": "SPEED",
+   "label": "Speed AutoProg",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "progress",
+   "label": "Progress",
+   "type": "float",
+   "default": 1.0,
+   "min": -100.0,
+   "max": 100.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "xnxx",
+   "label": "New Pattern",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "alpha",
+   "label": "Alpha Comp",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "scaleuv",
+   "label": "Scale Comp",
+   "type": "float",
+   "default": 1.5,
+   "min": 0.1,
+   "max": 5.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "angle",
+   "label": "Rotate",
+   "type": "angle",
+   "default": 0.0,
+   "min": -3600.0,
+   "max": 3600.0,
+   "step": 0.5
+  },
+  {
+   "id": "position",
+   "label": "Position",
+   "type": "point",
+   "default": [
+    0.0,
+    0.0
+   ],
+   "min": -10000.0,
+   "max": 10000.0,
+   "step": 0.01,
+   "componentMin": [
+    -10000.0,
+    -10000.0
+   ],
+   "componentMax": [
+    10000.0,
+    10000.0
+   ]
+  },
+  {
+   "id": "space",
+   "label": "Distance",
+   "type": "point",
+   "default": [
+    6.0,
+    5.0
+   ],
+   "min": 0.01,
+   "max": 50.0,
+   "step": 0.025,
+   "componentMin": [
+    0.01,
+    0.01
+   ],
+   "componentMax": [
+    50.0,
+    50.0
+   ]
+  },
+  {
+   "id": "scalex",
+   "label": "Scale Static",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 10.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "scaley",
+   "label": "Scale Mid",
+   "type": "float",
+   "default": 1.0,
+   "min": -10.0,
+   "max": 10.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "scalez",
+   "label": "Scale Base",
+   "type": "float",
+   "default": 1.85,
+   "min": -10.0,
+   "max": 10.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "alpx",
+   "label": "Alpha Static",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "alpy",
+   "label": "Alpha Base",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "refr",
+   "label": "Refraction",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 5.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "fog",
+   "label": "Fog Blur (px)",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.1
+  },
+  {
+   "id": "fogClear",
+   "label": "Drops Clear Fog",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "xxx",
+   "label": "Specularity",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "lightfx",
+   "label": "Lighting",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "aai",
+   "label": "Lighting Temp",
+   "type": "float",
+   "default": 0.5,
+   "min": -10.0,
+   "max": 100.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "quality",
+   "label": "Quality",
+   "type": "float",
+   "default": 3.0,
+   "min": 1.0,
+   "max": 5.0,
+   "step": 1.0
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 amSize;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float autop;\nuniform float SPEED;\nuniform float progress;\nuniform float xnxx;\nuniform float alpha;\nuniform float scaleuv;\nuniform float angle;\nuniform float2 position;\nuniform float2 space;\nuniform float scalex;\nuniform float scaley;\nuniform float scalez;\nuniform float alpx;\nuniform float alpy;\nuniform float refr;\nuniform float fog;\nuniform float fogClear;\nuniform float xxx;\nuniform float lightfx;\nuniform float aai;\nuniform float quality;\n    float2x2 rot2m(float a) { float s = sin(a), c = cos(a); return float2x2(c, -s, s, c); }\n    float2 l2s(float2 v) { return (float4(v, 0.0, 1.0) * amzLayerToScreen()).xy; }\n    float3 N13(float p) {\n        float3 p3 = fract(float3(p) * float3(0.1031, 0.11369, 0.13787));\n        p3 += dot(p3, p3.yzx + 19.19);\n        return fract(float3((p3.x + p3.y) * p3.z, (p3.x + p3.z) * p3.y, (p3.y + p3.z) * p3.x));\n    }\n    float N(float t) { return fract(sin(t * 12345.564) * 7658.76); }\n    float Saw(float b, float t) { return smoothstep(0.0, b, t) * smoothstep(1.0, b, t); }\n    float2 DropLayer2(float2 uv, float t) {\n        float2 UV = uv;\n        uv.y += t * 0.75;\n        float2 a = float2(space.x, 1.0);\n        float2 grid = a * 2.0;\n        float2 id = floor(uv * grid);\n        uv.y += N(id.x);\n        id = floor(uv * grid);\n        float3 n = N13(id.x * 35.2 + id.y * 2376.1);\n        float2 st = fract(uv * grid) - float2(0.5, 0.0);\n        float x = n.x - 0.5;\n        float y = UV.y * 20.0;\n        float wiggle = sin(y + sin(y));\n        x += wiggle * (0.5 - abs(x)) * (n.z - 0.5);\n        x *= 0.7;\n        float ti = fract(t + n.z);\n        y = (Saw(0.85, ti) - 0.5) * 0.9 + 0.5;\n        float2 p = float2(x, y);\n        float d = length((st - p) * a.yx);\n        float mainDrop = smoothstep(0.4, 0.0, d);\n        float r = sqrt(smoothstep(1.0, y, st.y));\n        float cd = abs(st.x - x);\n        float trail = smoothstep(0.23 * r, 0.15 * r * r, cd);\n        float trailFront = smoothstep(-0.02, 0.02, st.y - y);\n        trail *= trailFront * r * r;\n        y = fract(UV.y * space.y) + (st.y - 0.5);\n        float droplets = smoothstep(0.3, 0.0, length(st - float2(x, y)));\n        float m = (mainDrop + droplets * r * trailFront) * alpy;\n        return float2(m, trail);\n    }\n    float StaticDrops(float2 uv, float t) {\n        uv *= 40.0;\n        float2 id = floor(uv);\n        uv = fract(uv) - 0.5;\n        float3 n = N13(id.x * 107.45 + id.y * 3543.654);\n        float2 p = (n.xy - 0.5) * 0.7;\n        float d = length(uv - p);\n        float fade = Saw(0.025, fract(t + n.z));\n        return smoothstep(0.3, 0.0, d) * fract(n.z * 10.0) * fade * alpx;\n    }\n    float3 Drops(float2 uv, float t, float l0, float l1, float l2) {\n        float s = (l0 > 0.0 && alpx > 0.0) ? StaticDrops(uv * scalex, t) * l0 : 0.0;\n        float2 m1 = (l1 > 0.0 && scaley != 0.0 && alpy > 0.0) ? DropLayer2(uv * scaley, t) * l1 : float2(0.0);\n        float2 m2 = (l2 > 0.0 && scalez != 0.0 && alpy > 0.0) ? DropLayer2(uv * scalez, t) * l2 : float2(0.0);\n        float raw = s + m1.x + m2.x;\n        return float3(smoothstep(0.3, 1.0, raw), max(m1.y * l0, m2.y * l1), raw);\n    }\n    float4 tex(float2 u) { return amzTexture(0, u); }\n    void amzRender() {\n        float4 texColor = tex(amzScreenNorm());\n        float2 sat = ((float2(amzScreenNorm().x, 1.0 - amzScreenNorm().y) * screen.zw) - amzLayerCenter()) / layer;\n        sat.y *= layer.y / layer.x;\n        sat /= (xnxx>0.5) ? (scaleuv + 1.5) : scaleuv;\n        sat *= rot2m((-180.0 + angle) * 0.0174533);\n        sat += position * float2(-1.0, 1.0) / 500.0;\n        float2 uv = sat;\n        float2 UV = amzScreenNorm();\n        float iTime = (autop>0.5) ? progress + time * SPEED : progress;\n        float T = iTime;\n        if ((xnxx>0.5)) T = mod(iTime, 102.0);\n        float t = T * 0.2;\n        float rainAmount = sin(T * 0.05) * 0.3 + 0.7;\n        float maxBlur = mix(3.0, 6.0, rainAmount);\n        float minBlur = 2.0;\n        float story = 0.0;\n        float heart = 0.0;\n        if ((xnxx>0.5)) {\n            story = smoothstep(0.0, 70.0, T);\n            t = min(1.0, T / 70.0);\n            t = 1.0 - t;\n            t = (1.0 - t * t) * 70.0;\n            minBlur = 4.0 + smoothstep(0.5, 1.0, story) * 3.0;\n            maxBlur = 6.0 + smoothstep(0.5, 1.0, story) * 1.5;\n            float2 hv = uv - float2(0.0, -0.1);\n            hv.x *= 0.5;\n            float s = smoothstep(110.0, 70.0, T);\n            hv.y -= sqrt(abs(hv.x)) * 0.5 * s;\n            heart = smoothstep(0.4 * s, 0.2 * s, length(hv)) * s;\n            rainAmount = heart;\n            maxBlur -= heart;\n            uv *= 1.5;\n            t *= 0.25;\n        }\n        float staticDrops = smoothstep(-0.5, 1.0, rainAmount) * 2.0;\n        float layer1 = smoothstep(0.25, 0.75, rainAmount);\n        float layer2 = smoothstep(0.0, 0.5, rainAmount);\n        float3 c3 = Drops(uv, t, staticDrops, layer1, layer2);\n        float2 c = c3.xy;\n        float2 n = float2(0.0);\n        if (refr > 0.0 && c3.z > 0.2) {\n            float2 e = float2(0.001, 0.0);\n            float cx = Drops(uv + e, t, staticDrops, layer1, layer2).x;\n            float cy = Drops(uv + e.yx, t, staticDrops, layer1, layer2).x;\n            n = float2(cx - c.x, cy - c.x) * refr;\n        }\n        if ((xnxx>0.5)) {\n            n *= 1.0 - smoothstep(60.0, 85.0, T);\n            c.y *= 1.0 - smoothstep(80.0, 100.0, T) * 0.8;\n        }\n        float focus = mix(maxBlur - c.y, minBlur, smoothstep(0.1, 0.2, c.x));\n        float4 col = tex(UV + n);\n        if (fog > 0.0) {\n            float fz = clamp((focus - minBlur * (1.0 - fogClear)) / max(maxBlur, 0.001), 0.0, 1.0);\n            fz = mix(1.0, fz, fogClear);\n            float r = fog * fz;\n            if (r > 0.3) {\n                float nq = quality < 1.5 ? 4.0 : (quality < 2.5 ? 8.0 : (quality < 3.5 ? 12.0 : (quality < 4.5 ? 16.0 : 24.0)));\n                float4 acc = col;\n                for (int i = 0; i < 24; i++) {\n                    float fi = float(i);\n                    if (fi >= nq) break;\n                    float rr = sqrt((fi + 0.5) / nq) * r;\n                    float a = fi * 2.399963;\n                    acc += tex(UV + n + float2(cos(a), sin(a)) * rr / screen.zw);\n                }\n                col = acc / (nq + 1.0);\n            }\n        }\n        if ((xxx>0.5)) {\n            float sp = clamp(dot(n / max(refr, 0.001), float2(-0.6, 0.8)) * 25.0, 0.0, 1.0);\n            col.rgb += float3(sp * sp * 0.6) * col.a;\n        }\n        if ((lightfx>0.5)) {\n            float tl = (T + 3.0) * 0.5;\n            float colFade = sin(tl * 0.2) * aai + 0.5 + story;\n            col.rgb *= mix(float3(1.0), float3(0.8, 0.9, 1.3), colFade);\n            float fade = smoothstep(0.0, 10.0, T);\n            float lightning = sin(tl * sin(tl * 10.0));\n            lightning *= pow(max(0.0, sin(tl + sin(tl))), 10.0);\n            col.rgb *= 1.0 + lightning * fade * mix(1.0, 0.1, story * story) * 0.5;\n            float2 vv = UV - 0.5;\n            col.rgb *= 1.0 - dot(vv, vv);\n            if ((xnxx>0.5)) {\n                col.rgb = mix(pow(max(col.rgb, 0.0), float3(1.2)), col.rgb, heart);\n                fade *= smoothstep(102.0, 97.0, T);\n            }\n            col.rgb *= fade;\n        }\n        amzOutput = mix(texColor, col, alpha) * texColor.a;\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+}

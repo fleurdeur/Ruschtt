@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ============================================================================
+   TEXTEVO — o pseudo-efeito do script Text Evo 2 (`Pseudo/textevo`) do After Effects
+  ============================================================================
+
+  Pedido do snow (20/11/2026): "o text evo 2 ou 3 100% igual do after effects".
+
+  O Text Evo não é um plugin (.aex): o script põe na camada de texto este controle e um animador de texto com
+  um Expression Selector + uma expressão em cada propriedade, todas lendo `effect("TextEvo")(n)` pelo NÚMERO
+  do controle. O número é o do matchName no AE (`Pseudo/textevo-00nn`), contando o começo e o fim de cada
+  grupo — por isso os grupos estão aqui como parâmetros escondidos (g06, g07, …): sem eles o fx(8) da âncora
+  cairia no lugar errado. NÃO reordene nem tire nenhum.
+
+  Os números lidos do projeto real (Full Daemon Targaryen Text Remake, 5 camadas):
+    1 Strength (o que se anima, 0 → 100)   2 Delay (quadros entre letras)   3 Direction (1–6)
+    4 From index   5 Random Seed
+    8–10 Anchor Point XYZ  13–15 Position XYZ  18 Scale  19 Separate XYZ  21–23 Scale XYZ
+    27 Skew  28 Skew Axis  31 Rotation  33–35 Rotation X/Y/Z  38 Opacity
+    41 Stroke Width  42 Line Anchor  43 Tracking  44 Line Spacing (par)  45 Character Offset
+    46 Character Replace  47 Blur (par)
+
+  Como o Slider Control, não pinta nada: o shader devolve a camada como está.
+-->
+<effect
+    id="nova.effect.aetextevo"
+    name="TextEvo"
+    name-en="TextEvo"
+    desc="O controle do Text Evo do After Effects: anima o texto letra por letra pelas expressões do animador. Não pinta nada."
+    desc-en="After Effects' Text Evo control: animates the text letter by letter through the animator's expressions. Draws nothing."
+    category="expressao"
+    tags="expression,expressao,controle,texto,text evo,textevo,after effects">
+
+    <params>
+        <texture id="inputImg" src="content" />
+        <!-- 1–5 -->
+        <slider id="strength" label="Strength" default="100.0" min="0.0" max="100.0" step="0.1" snap="0.0,100.0" />
+        <slider id="delay" label="Delay" default="1.0" min="-1000.0" max="1000.0" step="0.01" />
+        <selector id="direction" label="Direction" default="1" values="1|2|3|4|5|6"
+            options="Left to right|Right to left|From center|From edges|Random|From index" />
+        <slider id="fromIndex" label="From index" default="0.0" min="0.0" max="10000.0" step="1.0" type="integer" />
+        <slider id="randomSeed" label="Random Seed" default="0.0" min="0.0" max="100000.0" step="1.0" type="integer" />
+        <!-- 6 Transform, 7 AnchorPoint -->
+        <slider id="g06" label="Transform" default="0.0" min="0.0" max="1.0" hidden="true" />
+        <slider id="g07" label="AnchorPoint" default="0.0" min="0.0" max="1.0" hidden="true" />
+        <slider id="anchorX" label="X" default="0.0" min="-100000.0" max="100000.0" group="Anchor Point" />
+        <slider id="anchorY" label="Y" default="0.0" min="-100000.0" max="100000.0" group="Anchor Point" />
+        <slider id="anchorZ" label="Z" default="0.0" min="-100000.0" max="100000.0" group="Anchor Point" />
+        <slider id="g11" label="End" default="0.0" min="0.0" max="1.0" hidden="true" />
+        <!-- 12 Position -->
+        <slider id="g12" label="Position" default="0.0" min="0.0" max="1.0" hidden="true" />
+        <slider id="positionX" label="X" default="0.0" min="-100000.0" max="100000.0" group="Position" />
+        <slider id="positionY" label="Y" default="0.0" min="-100000.0" max="100000.0" group="Position" />
+        <slider id="positionZ" label="Z" default="0.0" min="-100000.0" max="100000.0" group="Position" />
+        <slider id="g16" label="End" default="0.0" min="0.0" max="1.0" hidden="true" />
+        <!-- 17 Scale -->
+        <slider id="g17" label="Scale" default="0.0" min="0.0" max="1.0" hidden="true" />
+        <slider id="scale" label="Scale" default="100.0" min="-100000.0" max="100000.0" group="Scale" />
+        <switch id="separateXYZ" label="Separate XYZ" default="false" group="Scale" />
+        <slider id="g20" label="Separate XYZ" default="0.0" min="0.0" max="1.0" hidden="true" />
+        <slider id="scaleX" label="X" default="100.0" min="-100000.0" max="100000.0" group="Scale" showIf="separateXYZ=true" />
+        <slider id="scaleY" label="Y" default="100.0" min="-100000.0" max="100000.0" group="Scale" showIf="separateXYZ=true" />
+        <slider id="scaleZ" label="Z" default="100.0" min="-100000.0" max="100000.0" group="Scale" showIf="separateXYZ=true" />
+        <slider id="g24" label="End" default="0.0" min="0.0" max="1.0" hidden="true" />
+        <slider id="g25" label="End" default="0.0" min="0.0" max="1.0" hidden="true" />
+        <!-- 26 Skew -->
+        <slider id="g26" label="Skew" default="0.0" min="0.0" max="1.0" hidden="true" />
+        <slider id="skew" label="Angle" default="0.0" min="-70.0" max="70.0" group="Skew" />
+        <slider id="skewAxis" label="Axis" default="0.0" min="-100000.0" max="100000.0" group="Skew" />
+        <slider id="g29" label="End" default="0.0" min="0.0" max="1.0" hidden="true" />
+        <!-- 30 Rotation, 32 3D rotation -->
+        <slider id="g30" label="Rotation" default="0.0" min="0.0" max="1.0" hidden="true" />
+        <slider id="rotation" label="Rotation" default="0.0" min="-100000.0" max="100000.0" group="Rotation" />
+        <slider id="g32" label="3D rotation" default="0.0" min="0.0" max="1.0" hidden="true" />
+        <slider id="rotationX" label="Rotation X" default="0.0" min="-100000.0" max="100000.0" group="Rotation" />
+        <slider id="rotationY" label="Rotation Y" default="0.0" min="-100000.0" max="100000.0" group="Rotation" />
+        <slider id="rotationZ" label="Rotation Z" default="0.0" min="-100000.0" max="100000.0" group="Rotation" />
+        <slider id="g36" label="End" default="0.0" min="0.0" max="1.0" hidden="true" />
+        <slider id="g37" label="End" default="0.0" min="0.0" max="1.0" hidden="true" />
+        <!-- 38 -->
+        <slider id="opacity" label="Opacity" default="100.0" min="0.0" max="100.0" step="0.1" />
+        <slider id="g39" label="End" default="0.0" min="0.0" max="1.0" hidden="true" />
+        <!-- 40 Style -->
+        <slider id="g40" label="Style" default="0.0" min="0.0" max="1.0" hidden="true" />
+        <slider id="strokeWidth" label="Stroke Width" default="0.0" min="0.0" max="1000.0" group="Style" />
+        <slider id="lineAnchor" label="Line Anchor" default="50.0" min="-100000.0" max="100000.0" group="Style" />
+        <slider id="tracking" label="Tracking Amount" default="0.0" min="-100000.0" max="100000.0" group="Style" />
+        <point id="lineSpacing" label="Line Spacing" defaultX="0.0" defaultY="0.0" min="-100000.0" max="100000.0" spinner="true" step="1.0" group="Style" />
+        <slider id="characterOffset" label="Character Offset" default="0.0" min="-100000.0" max="100000.0" step="1.0" type="integer" group="Style" />
+        <slider id="characterReplace" label="Character Replace" default="0.0" min="0.0" max="1114111.0" step="1.0" type="integer" group="Style" />
+        <point id="blur" label="Blur" defaultX="0.0" defaultY="0.0" min="0.0" max="100000.0" spinner="true" step="1.0" group="Style" />
+        <slider id="g48" label="End" default="0.0" min="0.0" max="1.0" hidden="true" />
+        <!--
+          49 — Animate by (Characters / Words / Lines), o "Based On" do Expression Selector que o script Text Evo 2
+          escolhe nos botões dele. Pedido do snow (26/11/2026). Fica no FIM para não mudar o número de nenhum fx(n)
+          acima. 0 = o que o animador já tem (o .aep importado manda); 1–4 = Characters, Characters excluding
+          spaces, Words, Lines. Lido em AnimadoresDeTexto.baseDoTextEvo.
+        -->
+        <selector id="basedOn" label="Animate by" default="0" values="0|1|2|3|4"
+            options="As in the animator|Characters|Characters excluding spaces|Words|Lines" />
+    </params>
+
+    <shader><![CDATA[
+void main() {
+    ivec2 T = textureSize(inputImg, 0);
+    fragColor = texelFetch(inputImg, ivec2(min(floor(acScreenNorm * vec2(T)), vec2(T) - 1.0)), 0);
+}
+]]></shader>
+</effect>

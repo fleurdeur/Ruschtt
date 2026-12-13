@@ -1,0 +1,82 @@
+{
+ "id": "true-rgb-texturedistortion",
+ "name": "RGB TextureDistortion",
+ "category": "distort",
+ "description": "Warps the layer with animated noise and splits it into tinted RGB channels.",
+ "params": [
+  {
+   "id": "distortion",
+   "label": "Distortion Strength",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 0.5,
+   "step": 0.01
+  },
+  {
+   "id": "spread",
+   "label": "Color Spread",
+   "type": "float",
+   "default": 0.04,
+   "min": 0.0,
+   "max": 0.1,
+   "step": 0.001
+  },
+  {
+   "id": "chromaMix",
+   "label": "Chromatic Intensity",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "scale",
+   "label": "Noise Scale",
+   "type": "float",
+   "default": 5.05,
+   "min": 0.1,
+   "max": 10.0,
+   "step": 0.01
+  },
+  {
+   "id": "speed",
+   "label": "Animation Speed",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 2.0,
+   "step": 0.01
+  },
+  {
+   "id": "blurStrength",
+   "label": "Warp Blur Strength",
+   "type": "float",
+   "default": 0.55,
+   "min": 0.0,
+   "max": 5.0,
+   "step": 0.01
+  },
+  {
+   "id": "highlights",
+   "label": "Red Channel Tint",
+   "type": "color",
+   "default": "#FFFF0000"
+  },
+  {
+   "id": "midtones",
+   "label": "Green Channel Tint",
+   "type": "color",
+   "default": "#FF00FF00"
+  },
+  {
+   "id": "shadows",
+   "label": "Blue Channel Tint",
+   "type": "color",
+   "default": "#FF0000FF"
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 amSize;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float distortion;\nuniform float spread;\nuniform float chromaMix;\nuniform float scale;\nuniform float speed;\nuniform float blurStrength;\nlayout(color) uniform half4 highlights;\nlayout(color) uniform half4 midtones;\nlayout(color) uniform half4 shadows;\n        float2 hash2(float2 p) {\n            p = float2(dot(p, float2(127.1, 311.7)), dot(p, float2(269.5, 183.3)));\n            return -1.0 + 2.0 * fract(sin(p) * 43758.5453123);\n        }\n        float noise(float2 p) {\n            float2 i = floor(p);\n            float2 f = fract(p);\n            float2 u = f * f * (3.0 - 2.0 * f);\n            return mix(mix(dot(hash2(i + float2(0.0, 0.0)), f - float2(0.0, 0.0)),\n                           dot(hash2(i + float2(1.0, 0.0)), f - float2(1.0, 0.0)), u.x),\n                       mix(dot(hash2(i + float2(0.0, 1.0)), f - float2(0.0, 1.0)),\n                           dot(hash2(i + float2(1.0, 1.0)), f - float2(1.0, 1.0)), u.x), u.y);\n        }\n        void amzRender() {\n            float2 uv = amzLayerNorm().xy;\n            float2 noiseUV = uv;\n            noiseUV.x *= layer.x / layer.y;\n            float n = noise(noiseUV * scale + time * speed);\n            float n2 = noise(noiseUV * scale + time * speed + float2(17.3, 2.9));\n            float2 disp = float2(n, n2) * distortion;\n            float3 accumulatedColor = float3(0.0);\n            float totalWeight = 0.0;\n            float accumulatedAlpha = 0.0;\n            const int samples = 16;\n            for (int __amk = 0; __amk < 64; ++__amk) {\n    int i = int((0) + (1) * int(__amk));\n    if (!(i < samples)) break;\n\n                float t = float(i) / float(samples - 1);\n                float2 blurOffset = disp * (t - 0.5) * blurStrength;\n                float2 currentDisp = disp + blurOffset;\n                float2 uvR = uv + currentDisp * (1.0 + spread * 5.0);\n                float2 uvG = uv + currentDisp;\n                float2 uvB = uv + currentDisp * (1.0 - spread * 5.0);\n                float r = amzTexture(0, uvR).r * highlights.r;\n                float g = amzTexture(0, uvG).g * midtones.g;\n                float b = amzTexture(0, uvB).b * shadows.b;\n                float a = amzTexture(0, uvG).a;\n                float3 col = float3(r, g, b);\n                float w = 1.0;\n                accumulatedColor += col * w;\n                accumulatedAlpha += a * w;\n                totalWeight += w;\n            \n}\n            float3 chromaticBlurred = accumulatedColor / totalWeight;\n            float finalAlpha = accumulatedAlpha / totalWeight;\n            float2 centerUV = uv + disp;\n            float3 standardColor = amzTexture(0, centerUV).rgb;\n            float3 finalColor = mix(standardColor, chromaticBlurred, chromaMix);\n            amzOutput = float4(finalColor, finalAlpha);\n        }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+}

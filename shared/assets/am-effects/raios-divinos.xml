@@ -1,0 +1,360 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ============================================================================
+   GOD RAYS — o Crate's Godrays (ProductionCrate), com os parâmetros dele
+  ============================================================================
+
+  Primeira versão (0.180.0, 22/09/2026): calibrada contra UM print do snow, com os
+  controles tirados da página pública do plugin. Esta (03/10/2026): MEDIDA contra o
+  próprio Crate's Godrays 1.0 do After Effects do snow — ~80 renders por script, um
+  controle por vez, com imagens de teste (cor uniforme, um ponto, rampas, foto, um
+  círculo com alfa), e uma referência em numpy reproduzindo os renders (erro médio
+  de 0,05% a 0,3%). O que se mediu, e é o que este arquivo faz:
+
+  - **O raio é UMA soma**, de N amostras do pixel em direção à Position:
+      raio = Σ amostra(p − (i+1)·Δ) · (Exposure/N) · (1 − 2·Decay/N)^i
+      Δ = (p − Position) · min(Length / largura da camada, 1) / N
+    Exposure multiplica direto; o Decay pesa o DOBRO do número (Decay 1 tira 86%
+    da luz na ponta). Length acima da largura da camada não muda nada: o raio
+    já atravessa o quadro.
+  - **Direction**: Out (para a luz), In (para longe dela) e In & Out (os dois).
+  - **Spin** (o outro Mode): giro em volta da Position, Amount × 0,01 radiano para
+    cada lado; ali o Decay pesa 1/4 do número, e o x é corrigido pela proporção.
+  - **Threshold** em CENTÉSIMOS (0–1000 → 0–10, para HDR) e **Smooth** em
+    centésimos, num smoothstep simétrico [T − S, T + S]: Luma sobre a MÉDIA de
+    R, G e B; Chroma canal a canal. Threshold 0 desliga.
+  - **Chromatic Aberration**: cada canal com o comprimento ± Amount/1000; Channels
+    escolhe quais dois se afastam.
+  - **Repeat Edges** ESPELHA a imagem além da borda (não estica o último pixel);
+    desligado, fora do quadro não há luz.
+  - **Unmult**: a cor do raio dividida pelo canal mais forte, que vira o alfa.
+    **Composição**: Screen ou Add em pré-multiplicado, com o alfa da imagem ×
+    Input Opacity — o raio aparece também onde a camada é transparente.
+  - Noise e os presets de Quality mudam só o grão (poucas amostras + ruído); aqui
+    a qualidade é fixa: 64 amostras em meia resolução, com o deslocamento de ruído
+    intercalado e uma tenda na volta — 0,1% a 0,3% do render do AE (simulado).
+
+  Extras que o Crate's não tem: Ray Color (tinta) e Occluder Layer (o que tapa).
+
+  ============================================================================
+   OS PASSES
+  ============================================================================
+   0 → a (1/2): a fonte — limiar, tinta, alfa, oclusão (pré-multiplicada)
+   1 → b (1/2): o raio (Zoom ou Spin, aberração)
+   2 → saída:   Unmult, Screen/Add, Input Opacity, View
+-->
+<effect
+    id="nova.effect.raiosdivinos"
+    name="Raios divinos"
+    name-en="God Rays"
+    desc="Os raios do Crate's Godrays: zoom saindo de um ponto ou giro em volta dele, com a cor da própria imagem."
+    desc-en="Crate's Godrays: light rays zooming out of a point or spinning around it, coloured by the image itself."
+    category="stylize"
+    blend="mode"
+    tags="god rays,godrays,crate,crates godrays,raios,rays,luz,light,zoom,spin,radial,sol,sun,volumetrico,volumetric,holograma,shine,brilho">
+
+    <params>
+        <texture id="inputImg" src="content" />
+        <texture id="a" src="buffer" scale="0.5" />
+        <texture id="b" src="buffer" scale="0.5" />
+
+        <!-- ============================== O PRINCIPAL ============================== -->
+        <selector id="mode" label="Mode" default="0" options="Zoom|Spin" />
+        <point id="position" label="Position" defaultX="0.5" defaultY="0.5" min="-1.0" max="2.0" unit="px" />
+
+        <!-- ================================== INPUT ================================= -->
+        <selector id="thresholdMode" group="Input" label="Threshold Mode" default="0" options="Luma|Chroma" />
+        <slider id="threshold" group="Input" label="Threshold"
+                default="0.0" min="0.0" max="1000.0" step="1.0" snap="0.0" />
+        <slider id="thresholdSmooth" group="Input" label="Threshold Smooth"
+                default="50.0" min="0.0" max="100.0" step="1.0" snap="50.0" />
+        <!-- Extra (o Crate's não tem): o que estiver nesta camada tapa a luz. -->
+        <texture id="occluderImg" src="layer" group="Input" label="Occluder Layer" empty="transparent" />
+
+        <!-- ================================== STYLE ================================= -->
+        <!-- Como no AE: o Length e a Direction são do Zoom; o Amount, do Spin. -->
+        <slider id="rayLength" group="Style" label="Length" showIf="mode=0"
+                default="2000.0" min="0.0" max="10000.0" step="10.0" snap="2000.0" />
+        <slider id="amount" group="Style" label="Amount" showIf="mode=1"
+                default="30.0" min="0.0" max="1000.0" step="1.0" snap="30.0" />
+        <slider id="exposure" group="Style" label="Exposure"
+                default="5.0" min="0.0" max="20.0" step="0.05" snap="5.0" />
+        <slider id="decay" group="Style" label="Decay"
+                default="1.0" min="0.0" max="10.0" step="0.01" snap="1.0" />
+        <selector id="direction" group="Style" label="Direction" showIf="mode=0" default="0" options="Out|In|In &amp; Out" />
+        <!-- Extra: tinta multiplicada na fonte. -->
+        <color id="rayColor" group="Style" label="Ray Color" default="#FFFFFFFF" />
+
+        <!-- ========================= CHROMATIC ABERRATION ========================== -->
+        <slider id="caAmount" group="Chromatic Aberration" label="Amount"
+                default="0.0" min="-200.0" max="200.0" step="1.0" snap="0.0" />
+        <selector id="caChannels" group="Chromatic Aberration" label="Channels" default="0"
+                  options="Red &amp; Blue|Red &amp; Green|Green &amp; Blue" />
+
+        <!-- ================================= QUALITY ================================ -->
+        <switch id="repeatEdges" group="Quality" label="Repeat Edges" default="true" />
+
+        <!-- =============================== COMPOSITING ============================== -->
+        <slider id="inputOpacity" group="Compositing" label="Input Opacity"
+                default="100.0" min="0.0" max="100.0" step="1.0" snap="100.0" />
+        <selector id="rayBlend" group="Compositing" label="Blend Mode" default="0" options="Screen|Add" />
+        <switch id="unmult" group="Compositing" label="Unmult" default="true" />
+        <selector id="view" group="Compositing" label="View" default="0"
+                  options="Final Composite|Rays Solo|Input (Processed)" />
+    </params>
+
+    <passes>
+        <pass target="a" />  <!-- 0: a fonte -->
+        <pass target="b" />  <!-- 1: o raio -->
+        <pass />             <!-- 2: a saída -->
+    </passes>
+
+    <!-- As predefinições citam todos os controles principais (uma predefinição só escreve o que cita). -->
+    <presets>
+        <preset id="impactZoom" name="💥 Zoom de impacto" name-en="💥 Impact Zoom">
+            <value param="mode" value="0" />
+            <value param="position" value="0.5,0.5" />
+            <value param="rayLength" value="2000.0" />
+            <value param="exposure" value="5.0" />
+            <value param="decay" value="1.0" />
+            <value param="direction" value="0" />
+            <value param="threshold" value="0.0" />
+            <value param="thresholdSmooth" value="50.0" />
+            <value param="rayColor" value="#FFFFFFFF" />
+            <value param="caAmount" value="0.0" />
+            <value param="rayBlend" value="0" />
+        </preset>
+        <preset id="sunClouds" name="☁️ Sol entre as nuvens" name-en="☁️ Sun Through Clouds">
+            <value param="mode" value="0" />
+            <value param="position" value="0.75,0.12" />
+            <value param="rayLength" value="1500.0" />
+            <value param="exposure" value="7.0" />
+            <value param="decay" value="2.0" />
+            <value param="direction" value="0" />
+            <value param="threshold" value="45.0" />
+            <value param="thresholdSmooth" value="20.0" />
+            <value param="rayColor" value="#FFFFE6B8" />
+            <value param="caAmount" value="0.0" />
+            <value param="rayBlend" value="0" />
+        </preset>
+        <preset id="hologram" name="🔷 Holograma" name-en="🔷 Hologram">
+            <value param="mode" value="0" />
+            <value param="position" value="0.5,0.5" />
+            <value param="rayLength" value="400.0" />
+            <value param="exposure" value="3.0" />
+            <value param="decay" value="0.5" />
+            <value param="direction" value="1" />
+            <value param="threshold" value="30.0" />
+            <value param="thresholdSmooth" value="30.0" />
+            <value param="rayColor" value="#FF80F4FF" />
+            <value param="caAmount" value="40.0" />
+            <value param="rayBlend" value="1" />
+        </preset>
+        <preset id="spinBurst" name="🌀 Giro" name-en="🌀 Spin">
+            <value param="mode" value="1" />
+            <value param="position" value="0.5,0.5" />
+            <value param="amount" value="40.0" />
+            <value param="exposure" value="5.0" />
+            <value param="decay" value="1.0" />
+            <value param="threshold" value="20.0" />
+            <value param="thresholdSmooth" value="30.0" />
+            <value param="rayColor" value="#FFFFFFFF" />
+            <value param="caAmount" value="0.0" />
+            <value param="rayBlend" value="0" />
+        </preset>
+        <preset id="lightBurst" name="✨ Explosão de luz" name-en="✨ Light Burst">
+            <value param="mode" value="0" />
+            <value param="position" value="0.5,0.5" />
+            <value param="rayLength" value="4000.0" />
+            <value param="exposure" value="9.0" />
+            <value param="decay" value="0.5" />
+            <value param="direction" value="2" />
+            <value param="threshold" value="15.0" />
+            <value param="thresholdSmooth" value="20.0" />
+            <value param="rayColor" value="#FFFFFFFF" />
+            <value param="caAmount" value="0.0" />
+            <value param="rayBlend" value="1" />
+        </preset>
+        <preset id="rainbow" name="🌈 Arco-íris" name-en="🌈 Rainbow">
+            <value param="mode" value="0" />
+            <value param="position" value="0.5,0.5" />
+            <value param="rayLength" value="1600.0" />
+            <value param="exposure" value="7.0" />
+            <value param="decay" value="1.0" />
+            <value param="direction" value="0" />
+            <value param="threshold" value="25.0" />
+            <value param="thresholdSmooth" value="25.0" />
+            <value param="rayColor" value="#FFFFFFFF" />
+            <value param="caAmount" value="120.0" />
+            <value param="caChannels" value="0" />
+            <value param="rayBlend" value="0" />
+        </preset>
+        <preset id="animeGlow" name="🌸 Anime glow" name-en="🌸 Anime Glow">
+            <value param="mode" value="0" />
+            <value param="position" value="0.5,0.5" />
+            <value param="rayLength" value="900.0" />
+            <value param="exposure" value="6.0" />
+            <value param="decay" value="1.0" />
+            <value param="direction" value="0" />
+            <value param="threshold" value="30.0" />
+            <value param="thresholdSmooth" value="30.0" />
+            <value param="rayColor" value="#FFFFB3D1" />
+            <value param="caAmount" value="0.0" />
+            <value param="rayBlend" value="0" />
+        </preset>
+    </presets>
+
+    <shader><![CDATA[
+const int N = 64;
+
+// Buffers de 8 bits: a raiz quadrada dá precisão ao escuro (a ponta do raio).
+vec4 guardar(vec4 v) { return vec4(sqrt(clamp(v.rgb, 0.0, 1.0)), clamp(v.a, 0.0, 1.0)); }
+vec4 abrir(vec4 g) { return vec4(g.rgb * g.rgb, g.a); }
+
+/** A fonte de um pixel da camada: limiar, tinta, oclusão, pré-multiplicada; alfa 1 dentro do quadro. */
+vec4 fonteEm(vec2 uv) {
+    vec4 c = texture(inputImg, uv);
+    float t = threshold * 0.01;
+    if (t > 0.0) {
+        float s = thresholdSmooth * 0.01;
+        if (thresholdMode == 0) {
+            float g = (c.r + c.g + c.b) * 0.333;
+            c.rgb *= smoothstep(t - s, t + s, g);
+        } else {
+            c.rgb *= smoothstep(vec3(t - s), vec3(t + s), c.rgb);
+        }
+    }
+    vec3 luz = c.rgb * rayColor.rgb * c.a;
+    // Sem camada escolhida o motor entrega 1×1 (empty="transparent").
+    if (textureSize(occluderImg, 0).x > 1) luz *= 1.0 - texture(occluderImg, uv).a;
+    return vec4(luz, 1.0);
+}
+
+/** A fonte (passe 0) lida em qualquer uv: espelhada além da borda, ou nada (Repeat Edges). */
+vec4 fonteLida(vec2 uv) {
+    if (repeatEdges) return abrir(texture(a, 1.0 - abs(mod(uv, 2.0) - 1.0)));
+    if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return vec4(0.0);
+    return abrir(texture(a, uv));
+}
+
+/** O raio Zoom de um canal: densidade `d`, os sentidos pela Direction. */
+vec4 zoom(vec2 uv, vec2 pos, float d, float jit) {
+    vec2 passo = (uv - pos) * d / float(N);
+    float queda = 1.0 - 2.0 * decay / float(N);
+    vec4 soma = vec4(0.0);
+    if (direction == 0 || direction == 2) {
+        vec2 p = uv - passo * (1.0 - jit);
+        float w = exposure / float(N);
+        for (int i = 0; i < N; i++) { soma += fonteLida(p) * w; w *= queda; p -= passo; }
+    }
+    if (direction == 1 || direction == 2) {
+        vec2 p = uv - passo * (1.0 - jit);
+        if (direction == 2) p += passo;
+        float w = exposure / float(N);
+        for (int i = 0; i < N; i++) { soma += fonteLida(p) * w; w *= queda; p += passo; }
+    }
+    return soma;
+}
+
+/** O giro em volta da Position (x corrigido por altura/largura, como o Crate's). */
+vec2 girar(vec2 uv, vec2 pos, float ang) {
+    float asp = acResolution.y / acResolution.x;
+    vec2 r = uv - pos;
+    r.x /= asp;
+    float c = cos(ang);
+    float s = sin(ang);
+    r = vec2(r.x * c + r.y * s, -r.x * s + r.y * c);
+    r.x *= asp;
+    return r + pos;
+}
+
+vec4 spin(vec2 uv, vec2 pos, float incr) {
+    float queda = 1.0 - 0.5 * decay / float(N);
+    float w = exposure / float(N);
+    float ang = 0.0;
+    vec4 soma = vec4(0.0);
+    for (int i = 0; i < N; i++) {
+        soma += (fonteLida(girar(uv, pos, ang)) + fonteLida(girar(uv, pos, -ang))) * w;
+        ang += incr;
+        w *= queda;
+    }
+    return soma;
+}
+
+vec4 oRaio() {
+    vec2 uv = acScreenNorm;
+    // Ruído intercalado: desloca o começo de cada pixel numa fração do passo (some na tenda).
+    float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    float ca = caAmount * 0.01;
+    if (mode == 1) {
+        float incr = amount * 0.01 / float(N);
+        if (ca == 0.0) return spin(uv, position, incr);
+        vec3 k = caChannels == 0 ? vec3(1.0 + ca, 1.0, 1.0 - ca)
+               : (caChannels == 1 ? vec3(1.0 + ca, 1.0 - ca, 1.0) : vec3(1.0, 1.0 + ca, 1.0 - ca));
+        vec4 r = spin(uv, position, incr * k.r);
+        vec4 g = spin(uv, position, incr * k.g);
+        vec4 b = spin(uv, position, incr * k.b);
+        return vec4(r.r, g.g, b.b, (r.a + g.a + b.a) * 0.333);
+    }
+    // Length em pixels da camada (o buffer está em escala de prévia: volta pela acEscalaDePixel).
+    float largura = float(textureSize(inputImg, 0).x) / max(acEscalaDePixel, 1e-4);
+    float d = min(rayLength / largura, 1.0);
+    if (ca == 0.0) return zoom(uv, position, d, jit);
+    float m = ca * 0.1;
+    vec3 dd = caChannels == 0 ? vec3(d + m, d, d - m) : (caChannels == 1 ? vec3(d + m, d - m, d) : vec3(d, d + m, d - m));
+    vec4 r = zoom(uv, position, dd.r, jit);
+    vec4 g = zoom(uv, position, dd.g, jit);
+    vec4 b = zoom(uv, position, dd.b, jit);
+    return vec4(r.r, g.g, b.b, (r.a + g.a + b.a) * 0.333);
+}
+
+/** O raio pronto, lido com uma tenda de quatro leituras (sobe de 1/2 sem degrau). */
+vec4 raioPronto(vec2 uv) {
+    vec2 t = 0.5 / vec2(textureSize(b, 0));
+    return 0.25 * (abrir(texture(b, uv + vec2(-t.x, -t.y))) + abrir(texture(b, uv + vec2(t.x, -t.y)))
+        + abrir(texture(b, uv + vec2(-t.x, t.y))) + abrir(texture(b, uv + vec2(t.x, t.y))));
+}
+
+void main() {
+    if (acPass == 0) {
+        // Média dos 4 pixels cheios do bloco: o limiar vale por pixel, antes da média.
+        vec2 px = 1.0 / vec2(textureSize(inputImg, 0));
+        vec2 uv = acScreenNorm;
+        vec4 f = 0.25 * (fonteEm(uv + vec2(-0.5, -0.5) * px) + fonteEm(uv + vec2(0.5, -0.5) * px)
+            + fonteEm(uv + vec2(-0.5, 0.5) * px) + fonteEm(uv + vec2(0.5, 0.5) * px));
+        fragColor = guardar(f);
+        return;
+    }
+    if (acPass == 1) { fragColor = guardar(oRaio()); return; }
+
+    vec2 uv = acScreenNorm;
+    if (view == 2) {
+        fragColor = vec4(clamp(fonteEm(uv).rgb, 0.0, 1.0), 1.0);
+        return;
+    }
+    vec4 r = raioPronto(uv);
+    vec3 rgb = clamp(r.rgb, 0.0, 1.0);
+    float aR;
+    vec3 cor;
+    if (unmult) {
+        aR = min(max(rgb.r, max(rgb.g, rgb.b)), 1.0);
+        cor = aR > 0.0 ? rgb / aR : vec3(0.0);
+    } else {
+        aR = min(r.a, 1.0);
+        cor = aR > 0.0 ? rgb / aR : vec3(0.0);
+    }
+    if (view == 1) {
+        fragColor = vec4(clamp(cor, 0.0, 1.0), aR);
+        return;
+    }
+    vec4 base = texture(inputImg, uv);
+    float aB = base.a * inputOpacity * 0.01;
+    vec3 bp = base.rgb * aB;
+    vec3 rp = cor * aR;
+    vec3 p = rayBlend == 0 ? bp + rp - bp * rp : bp + rp;
+    float alfa = aB + aR - aB * aR;
+    fragColor = vec4(alfa > 0.0001 ? clamp(p / alfa, 0.0, 1.0) : vec3(0.0), clamp(alfa, 0.0, 1.0));
+}
+    ]]></shader>
+</effect>
+

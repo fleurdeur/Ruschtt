@@ -1,0 +1,67 @@
+{
+  "id": "colorwarper",
+  "name": "Color Warper",
+  "aliases": [
+    "Warper"
+  ],
+  "category": "color",
+  "description": "Warp a hue sector: shift hue and saturation around a center hue with smooth falloff, with a protected pin hue (skin tones) that stays untouched.",
+  "params": [
+    {
+      "id": "hueC",
+      "label": "Center Hue",
+      "type": "angle",
+      "default": 150,
+      "min": 0,
+      "max": 360,
+      "step": 1
+    },
+    {
+      "id": "hueShift",
+      "label": "Hue Shift",
+      "type": "angle",
+      "default": 20,
+      "min": -180,
+      "max": 180,
+      "step": 1
+    },
+    {
+      "id": "satShift",
+      "label": "Saturation Shift",
+      "type": "float",
+      "default": 0.1,
+      "min": -1,
+      "max": 1,
+      "step": 0.01
+    },
+    {
+      "id": "pinHue",
+      "label": "Pin Hue",
+      "type": "angle",
+      "default": 25,
+      "min": 0,
+      "max": 360,
+      "step": 1
+    },
+    {
+      "id": "pinWidth",
+      "label": "Pin Width",
+      "type": "float",
+      "default": 18.0,
+      "min": 0,
+      "max": 90,
+      "step": 1
+    },
+    {
+      "id": "amount",
+      "label": "Amount",
+      "type": "float",
+      "default": 0.7,
+      "min": 0,
+      "max": 1,
+      "step": 0.01
+    }
+  ],
+  "sksl": "uniform shader image;\nuniform float2 size;\nuniform float time;\nuniform float hueC;\nuniform float hueShift;\nuniform float satShift;\nuniform float pinHue;\nuniform float pinWidth;\nuniform float amount;\nfloat3 rgb2hsl(float3 c) {\n    float mx = max(c.r, max(c.g, c.b));\n    float mn = min(c.r, min(c.g, c.b));\n    float l = (mx + mn) * 0.5;\n    if (mx == mn) return float3(0.0, 0.0, l);\n    float d = mx - mn;\n    float s = l > 0.5 ? d / (2.0 - mx - mn) : d / (mx + mn);\n    float h = 0.0;\n    if (mx == c.r) h = (c.g - c.b) / d + (c.g < c.b ? 6.0 : 0.0);\n    else if (mx == c.g) h = (c.b - c.r) / d + 2.0;\n    else h = (c.r - c.g) / d + 4.0;\n    return float3(h * 60.0, s, l);\n}\nfloat3 hsl2rgb(float3 hsl) {\n    float h = fract(hsl.x / 360.0);\n    float s = hsl.y;\n    float l = hsl.z;\n    float c = (1.0 - abs(2.0 * l - 1.0)) * s;\n    float x = c * (1.0 - abs(mod(h * 6.0, 2.0) - 1.0));\n    float m = l - c * 0.5;\n    float3 rgb = float3(0.0);\n    if (h < 1.0 / 6.0) rgb = float3(c, x, 0.0);\n    else if (h < 2.0 / 6.0) rgb = float3(x, c, 0.0);\n    else if (h < 3.0 / 6.0) rgb = float3(0.0, c, x);\n    else if (h < 4.0 / 6.0) rgb = float3(0.0, x, c);\n    else if (h < 5.0 / 6.0) rgb = float3(x, 0.0, c);\n    else rgb = float3(c, 0.0, x);\n    return rgb + m;\n}\nfloat angDist(float a, float b) {\n    float d = abs(a - b);\n    return min(d, 360.0 - d);\n}\nhalf4 main(float2 coord) {\n    half4 c = image.eval(coord);\n    if (c.a <= 0.0) return c;\n    float3 rgb = float3(c.rgb) / float(c.a);\n    float3 hsl = rgb2hsl(rgb);\n    float w = (1.0 - smoothstep(0.0, 90.0, angDist(hsl.x, hueC))) * amount;\n    float pin = smoothstep(pinWidth, pinWidth + 25.0, angDist(hsl.x, pinHue));\n    w *= mix(0.0, 1.0, pin);\n    hsl.x = mod(hsl.x + hueShift * w + 360.0, 360.0);\n    hsl.y = clamp(hsl.y + satShift * w, 0.0, 1.0);\n    rgb = clamp(hsl2rgb(hsl), 0.0, 1.0);\n    return half4(half3(rgb) * c.a, c.a);\n}",
+  "since": "5.27.7"
+}

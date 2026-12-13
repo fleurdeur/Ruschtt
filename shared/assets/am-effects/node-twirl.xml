@@ -1,0 +1,239 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ============================================================================
+   TURBILHÃO (NODE) — o Twirl do Node Video, conta por conta (0.647.0)
+  ============================================================================
+
+  Pedido do snow (19/10/2026): "vai pro proximo efeito 100% igual do node video". Os desfoques do Node que faltam têm
+  classe própria no código dele (conta fora do shader); o Twirl é o próximo de Distorcer com a conta inteira num passe
+  só. O Node é um app em Unity, e tudo aqui foi LIDO do APK 9.0.2 descompactado (nada do Node entra no repositório;
+  `tools/nodeturbilhao/extrair.py` tira o shader do APK na hora e `comparar.py` roda os dois na GPU do PC):
+
+  - a definição: `_Twirl` (no menu, Efeitos → Distorcer → Turbilhão), um `AssetEffect` com 3 parâmetros, na ordem
+    dele: Ângulo (Float, partida 180, régua 0..360 com o Cycle 360 — só a volta da régua, sem prender), Raio (Float,
+    partida 0,5, régua 0..2, sem prender) e Centro (Vector2 (0,5; 0,5), em UV da tela). Os rótulos em português são os
+    do próprio Node (o TextAsset `param`);
+  - como cada um chega ao shader (o `SetShader` de cada tipo, lido no il2cpp): o Float por `SetGlobalFloat`, o
+    Vector2 inteiro;
+  - o shader: `NodeVideo/Effect/Distort/twirl`, UM passe, o GLSL ES 3.00 que o Unity gerou, com `Blend One Zero` (a
+    saída do programa vai direto ao RT). O `m_Script` da definição é o `AESinglePass`: sem classe própria.
+
+  A CONTA DO NODE (o passe 1, na mesma ordem, com as mesmas constantes do float32). A camada chega como o RT dela
+  (pré-multiplicada, em luz linear):
+  - o vetor do Centro ao ponto, em UV (sem a proporção da tela); o ângulo dele pelo arco-tangente do Node (o polinômio
+    de grau 9 que o compilador do Unity pôs no lugar do `atan2`);
+  - a força do giro: a distância ao Centro na proporção da tela (o vetor × `_viewport_ratio`, ver abaixo), de 1 no
+    Centro a 0 no Raio, pela curva suave (3t² − 2t³); o ângulo do ponto mais Ângulo (em radianos pela constante do
+    Node, 0,0174532942) × a força;
+  - a leitura: o Centro mais o comprimento do vetor EM UV na direção girada, pelo filtro linear da GPU (em luz linear).
+    O giro é em UV: numa tela que não é quadrada, o redemoinho é uma elipse, como no Node;
+  - no Centro exato (só num tamanho de tela com largura e altura ímpares) o Node divide 0 por 0: copiado como está.
+  A máscara interna do Node (`_use_inner_mask`, a máscara de efeito dele) não é parâmetro do efeito e fica de fora.
+
+  O `_viewport_ratio`: lido no il2cpp, o `RCEffect::Render` do Node o manda antes de todo efeito, `SetGlobalVector` com
+  o `DataTransform.GetViewportFixRatio(false)` — o tamanho da janela da prévia (o `Widget._size` do `UIViewport`, que
+  o `AspectRatioFitter` dele mantém na proporção largura ÷ altura da composição, `UIViewport.Reset`) normalizado duas
+  vezes (o `Vector2.normalized` do Unity: ÷ a raiz de x² + y², só acima de 1e-5). Aqui é o `acProporcaoDoNode` do
+  motor (`render/ProporcaoDoNode`): o `acTamanhoDaTela` (a tela em px da composição, a mesma proporção na prévia
+  reduzida e na exportação) normalizado do mesmo jeito, NA CPU, em float32 — feito no shader, a raiz e a divisão da GPU
+  erram o último bit, e isso muda até 3 níveis nos pixels girados. O do Node passa pelo tamanho da janela na tela do
+  celular, e pode diferir no último bit; o daqui é o da proporção exata.
+
+  EM LUZ LINEAR, como os outros efeitos do Node (o buffer sRGB do motor, `format="srgb"`, da 0.626):
+  - passe 0: a camada como o RT dela no Node (a cor em luz linear vezes o alfa; a GPU guarda em sRGB), DE PÉ;
+  - passe 1: o programa do Node, copiado conta por conta (os nomes de variável são os do Unity), com o UV dele e
+    lendo o RT pela GPU, escrevendo num RT sRGB (o `One Zero` não mexe na saída);
+  - passe 2: os bytes desse RT de volta ao alfa reto do Nova (a cor linear ÷ o alfa, em sRGB): no opaco, os próprios
+    bytes do Node.
+
+  O UV do Node cresce para CIMA, e os dois RTs do meio ficam SEMPRE como os do Node (a linha 0 é a base). Na tela
+  (`stage="screen"`) a entrada do Nova já chega assim (`acEntradaDePe` = 1) e o Centro também (o motor leva o lugar da
+  camada à tela de pé, `EffectPipeline.pontosDeSempre`); num buffer de camada (a linha 0 é o topo) só o passe 0 e o
+  passe 2 espelham a linha, pelo `texelFetch` (exato), e o Y do Centro vira 1 − Y. A conta do Node roda com o mesmo UV
+  interpolado nos dois casos (ver `node-manga.xml`). Com o Y para cima, o Ângulo positivo gira no sentido anti-horário
+  da tela, como no Node.
+
+  NA TELA (`stage="screen"`): o RT de cada camada do Node tem o tamanho da composição e o efeito entra depois do
+  Transform. Prévia reduzida (`screen-scale="safe"`): o centro, o raio e o giro são em fração da tela, a mesma conta em
+  qualquer resolução.
+
+  O que não fica igual: o Centro do Node é um lugar da COMPOSIÇÃO; aqui é um lugar da camada (com a alça na prévia),
+  levado à tela — numa camada que cobre a tela sem mexer, o mesmo número; numa camada movida ou escalada, o centro
+  acompanha a camada. E o Y do número cresce para baixo, como todo ponto do Nova (o 0,7 do Node é o 0,3 daqui). E o de
+  todos os efeitos do Node: o Node compõe em luz linear e o Nova em gama (a borda de alfa parcial se mistura diferente
+  com o fundo), e a mídia do Node entra no RT com `Blend SrcAlpha Zero`; aqui a camada chega como o Nova a guarda.
+-->
+<effect
+    id="nova.effect.node-twirl"
+    name="Turbilhão (Node)"
+    name-en="Twirl (Node Video)"
+    desc="Gira a camada em redemoinho em volta de um centro, mais forte no meio (o Twirl do Node Video)."
+    desc-en="Swirls the layer around a center, strongest in the middle (Node Video's Twirl)."
+    category="distort"
+    tags="turbilhão,redemoinho,torcer,torção,girar,giro,espiral,rodamoinho,distorcer,twirl,swirl,whirl,node video,nodevideo"
+    stage="screen"
+    screen-scale="safe">
+
+    <params>
+        <texture id="inputImg" src="content" precision="highp" />
+
+        <!-- Graus, sem prender (o Cycle 360 do Node é só a volta da régua). -->
+        <spinner id="angle" label="Ângulo" default="180.0" min="-3600.0" max="3600.0" step="0.1" type="angle" />
+        <!-- Float do Node sem prender: a régua 0..2 dele é só a régua. Na proporção da tela (1 = a diagonal). -->
+        <spinner id="radius" label="Raio" default="0.5" min="-100.0" max="100.0" step="0.001" />
+        <!-- O Vector2 do Node, o centro do redemoinho: um lugar (a alça na prévia), sem prender. -->
+        <point id="center" label="Centro" defaultX="0.5" defaultY="0.5" min="-10.0" max="10.0" />
+
+        <!-- Os RTs do Node (sRGB de 8 bits, pré-multiplicados em luz linear): a camada e a saída. -->
+        <texture id="camadaRt" src="buffer" format="srgb" precision="highp" />
+        <texture id="saidaRt" src="buffer" format="srgb" precision="highp" />
+    </params>
+
+    <passes>
+        <pass target="camadaRt" />
+        <pass target="saidaRt" />
+        <pass />
+    </passes>
+
+    <shader><![CDATA[
+// k/255 pelo mais perto, montado nos bits do float: o valor exato que a textura de 8 bits devolve (o
+// `floor(..)/255.0` vai pelo recíproco e erra o último bit — ver `am-color-balance.xml`).
+float oitoBits(float k) {
+    uint n = uint(k);
+    if (n == 0u) return 0.0;
+    if (n == 255u) return 1.0;
+    int j = 0;                                                    // o bit mais alto de n
+    for (int i = 1; i < 8; i++) if (n >= (1u << uint(i))) j = i;
+    int e = 31 - j;
+    uint q = ((n << uint(e)) + 127u) / 255u;                      // entre 2^23 e 2^24
+    return uintBitsToFloat((uint(150 - e) << 23) + (q - 0x800000u));
+}
+
+vec3 oitoBits3(vec3 k) {
+    return vec3(oitoBits(k.r), oitoBits(k.g), oitoBits(k.b));
+}
+
+vec3 linear(vec3 c) {
+    return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
+}
+
+vec3 srgb(vec3 l) {
+    l = clamp(l, 0.0, 1.0);
+    return mix(l * 12.92, 1.055 * pow(l, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), l));
+}
+
+// Os bytes que um RT sRGB de 8 bits guarda para esta cor linear.
+vec3 bytesSrgb(vec3 l) {
+    return floor(srgb(l) * 255.0 + 0.5);
+}
+
+// O texel exato de uma imagem do tamanho da tela no pixel de pé (a linha 0 é a base, como nos RTs do Node): no
+// buffer de camada (`acEntradaDePe` = 0, a linha 0 é o topo) a linha é espelhada. Lê a entrada para o RT de pé e o RT
+// de pé para a saída — os dois espelhos se desfazem, e a conta do meio é a da tela.
+vec4 texelDePe(highp sampler2D img) {
+    ivec2 T = textureSize(img, 0);
+    ivec2 p = ivec2(min(floor(acScreenNorm * vec2(T)), vec2(T) - 1.0));
+    if (acEntradaDePe != 1) p.y = T.y - 1 - p.y;
+    return texelFetch(img, p, 0);
+}
+
+// O programa do Node, conta por conta (o `_SourceTex` é o `camadaRt`, os parâmetros com os nomes do Nova).
+// [vs_TEXCOORD0]: o UV do Node (cresce para cima). Sem a máscara interna: o ramo `_use_inner_mask` == 0.
+vec4 twirl(vec2 vs_TEXCOORD0, vec2 _center) {
+    // [_center]: o `_center` do Node, no UV dele (ver o `main`). O `_viewport_ratio` do `RCEffect::Render` é o
+    // `acProporcaoDoNode`, feito na CPU como o Node faz (na GPU, a raiz e a divisão erram o último bit).
+    float _angle = angle;
+    float _radius = radius;
+    vec2 _viewport_ratio = acProporcaoDoNode;
+    vec4 u_xlat0;
+    vec4 u_xlat1;
+    vec2 u_xlat6;
+    float u_xlat7;
+    bool u_xlatb7;
+    float u_xlat13;
+    bool u_xlatb13;
+    float u_xlat18;
+    bool u_xlatb19;
+    u_xlat0.x = _angle * 0.0174532942;
+    u_xlat6.xy = vs_TEXCOORD0.xy + (-vec2(_center.x, _center.y));
+    u_xlat1.xy = u_xlat6.xy * vec2(_viewport_ratio.x, _viewport_ratio.y);
+    u_xlat18 = dot(u_xlat1.xy, u_xlat1.xy);
+    u_xlat18 = sqrt(u_xlat18);
+    u_xlat1.x = min(abs(u_xlat6.x), abs(u_xlat6.y));
+    u_xlat7 = max(abs(u_xlat6.x), abs(u_xlat6.y));
+    u_xlat7 = float(1.0) / u_xlat7;
+    u_xlat1.x = u_xlat7 * u_xlat1.x;
+    u_xlat7 = u_xlat1.x * u_xlat1.x;
+    u_xlat13 = u_xlat7 * 0.0208350997 + -0.0851330012;
+    u_xlat13 = u_xlat7 * u_xlat13 + 0.180141002;
+    u_xlat13 = u_xlat7 * u_xlat13 + -0.330299497;
+    u_xlat7 = u_xlat7 * u_xlat13 + 0.999866009;
+    u_xlat13 = u_xlat7 * u_xlat1.x;
+    u_xlatb19 = abs(u_xlat6.x)<abs(u_xlat6.y);
+    u_xlat13 = u_xlat13 * -2.0 + 1.57079637;
+    u_xlat13 = u_xlatb19 ? u_xlat13 : float(0.0);
+    u_xlat1.x = u_xlat1.x * u_xlat7 + u_xlat13;
+    u_xlatb7 = u_xlat6.x<(-u_xlat6.x);
+    u_xlat7 = u_xlatb7 ? -3.14159274 : float(0.0);
+    u_xlat1.x = u_xlat7 + u_xlat1.x;
+    u_xlat7 = min(u_xlat6.x, u_xlat6.y);
+    u_xlat13 = max(u_xlat6.x, u_xlat6.y);
+    u_xlatb7 = u_xlat7<(-u_xlat7);
+    u_xlatb13 = u_xlat13>=(-u_xlat13);
+    u_xlatb7 = u_xlatb13 && u_xlatb7;
+    u_xlat1.x = (u_xlatb7) ? (-u_xlat1.x) : u_xlat1.x;
+    u_xlat18 = u_xlat18 + (-_radius);
+    u_xlat7 = float(1.0) / (-_radius);
+    u_xlat18 = u_xlat18 * u_xlat7;
+    u_xlat18 = clamp(u_xlat18, 0.0, 1.0);
+    u_xlat7 = u_xlat18 * -2.0 + 3.0;
+    u_xlat18 = u_xlat18 * u_xlat18;
+    u_xlat18 = u_xlat18 * u_xlat7;
+    u_xlat0.x = u_xlat0.x * u_xlat18 + u_xlat1.x;
+    u_xlat6.x = dot(u_xlat6.xy, u_xlat6.xy);
+    u_xlat6.x = sqrt(u_xlat6.x);
+    u_xlat1.x = cos(u_xlat0.x);
+    u_xlat0.x = sin(u_xlat0.x);
+    u_xlat1.x = u_xlat6.x * u_xlat1.x;
+    u_xlat1.y = u_xlat0.x * u_xlat6.x;
+    u_xlat0.xy = u_xlat1.xy + vec2(_center.x, _center.y);
+    u_xlat0 = texture(camadaRt, u_xlat0.xy);
+    return u_xlat0;
+}
+
+void main() {
+    if (acPass == 0) {
+        // A camada como o RT dela no Node: a cor em luz linear vezes o alfa, de pé; a GPU guarda em sRGB.
+        vec4 c = texelDePe(inputImg);
+        fragColor = vec4(linear(c.rgb) * c.a, c.a);
+        return;
+    }
+    if (acPass == 1) {
+        // O RT da camada está de pé: o UV do Node é o da tela, nos dois casos. O Centro chega na tela de pé (o UV do
+        // Node) quando a entrada é de pé; no buffer de camada, no Y para baixo do buffer: vira 1 − Y.
+        // `Blend One Zero`: a saída como está (o alvo sRGB de 8 bits prende, como o do Node).
+        vec2 centro = acEntradaDePe == 1 ? center : vec2(center.x, 1.0 - center.y);
+        fragColor = twirl(acScreenNorm, centro);
+        return;
+    }
+
+    // Os bytes do RT de saída do Node (a GPU decodificou ao ler; codificar de novo devolve o byte guardado), de volta
+    // à orientação da entrada.
+    vec4 o = texelDePe(saidaRt);
+    vec3 kc = bytesSrgb(o.rgb);
+    float ka = floor(o.a * 255.0 + 0.5);
+    if (ka <= 0.0) {
+        fragColor = vec4(0.0);
+        return;
+    }
+    if (ka >= 255.0) {
+        fragColor = vec4(oitoBits3(kc), 1.0);
+        return;
+    }
+    // O Nova guarda reto: a cor linear guardada dividida pelo alfa, de volta ao sRGB (acima de 1 fica em 1).
+    float a = oitoBits(ka);
+    fragColor = vec4(srgb(min(linear(oitoBits3(kc)) / a, vec3(1.0))), a);
+}
+    ]]></shader>
+</effect>
+

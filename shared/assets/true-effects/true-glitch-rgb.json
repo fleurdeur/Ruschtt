@@ -1,0 +1,49 @@
+{
+ "id": "true-glitch-rgb",
+ "name": "Glitch RGB",
+ "category": "distort",
+ "description": "Splits the RGB channels of the layer into glitch bands.",
+ "params": [
+  {
+   "id": "progressd",
+   "label": "Size",
+   "type": "float",
+   "default": 0.1,
+   "min": 0.0,
+   "max": 1.4,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "progressb",
+   "label": "Strength",
+   "type": "float",
+   "default": 0.5,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "progressa",
+   "label": "Frequency",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "progressc",
+   "label": "Offset",
+   "type": "float",
+   "default": 0.2,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01,
+   "percent": true
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 amSize;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float progressd;\nuniform float progressb;\nuniform float progressa;\nuniform float progressc;\n    float2x2 rot2m(float a){\n float s = sin(a);\n float c = cos(a);\n return float2x2(c, -s, s, c);\n    }\n    float2 l2s( float2 v ) {\n        return (float4(v,0.,1.)*amzLayerToScreen()).xy;\n    }\n   float random2d(float2 n) {\n        return fract(sin(dot(n, float2(12.9898, 4.1414))) * 43758.5453);\n    }\n    float randomRange (in float2 seed, in float min, in float max) {\n      return min + random2d(seed) * (max - min);\n    }\n    float insideRange(float v, float bottom, float top) {\n       return step(bottom, v) - step(top, v);\n    }\n    void amzRender()\n    {\n        if(progressb <= 0.0) { amzOutput = amzTexture(0,amzScreenNorm()); }\n        else if(progressb >= 0.0001) {\n        float2 satriyaid = amzLayerNorm();\n        satriyaid -= 0.5;\n        satriyaid += 0.5;\n        satriyaid.x *= layer.x/layer.y;\n        satriyaid.x /= layer.x/layer.y;\n        satriyaid /= 1.0;\n        float2 sampleCoord = l2s(satriyaid);\n        float4 texColor = amzTexture(0,sampleCoord);\n     float4 result;\n     float amzLocal_time = floor(progressa * 0.6 * 60.0);\n     float2 uv = sampleCoord;\n        float3 outCol = amzTexture(0, uv).rgb;\n        float maxOffset = progressb/2.0;\n        for (int __amk = 0; __amk < 64; ++__amk) {\n    float i = float((0.0) + ((1.0)) * float(__amk));\n    if (!(i < 10.0 * progressb)) break;\n\n            float sliceY = random2d(float2(amzLocal_time , 2345.0 + float(i)));\n            float sliceH = random2d(float2(amzLocal_time , 9035.0 + float(i))) * progressd;\n            float hOffset = randomRange(float2(amzLocal_time , 9625.0 + float(i)), -maxOffset, maxOffset);\n            float2 uvOff = uv;\n            uvOff.x += hOffset;\n            if (insideRange(uv.y, sliceY, fract(sliceY+sliceH)) == 1.0 ){\n             outCol = amzTexture(0, uvOff).rgb;\n            }\n        \n}\n        float maxColOffset = progressc/6.0;\n        float rnd = random2d(float2(amzLocal_time , 9545.0));\n        float2 colOffset = float2(randomRange(float2(amzLocal_time , 9545.0),-maxColOffset,maxColOffset),\n                           randomRange(float2(amzLocal_time , 7205.0),-maxColOffset,maxColOffset));\n        if (rnd < 0.33){\n            outCol.r = amzTexture(0, uv + colOffset).r;\n        }else if (rnd < 0.66){\n            outCol.g = amzTexture(0, uv + colOffset).g;\n        } else{\n            outCol.b = amzTexture(0, uv + colOffset).b;\n        }\n     result = float4(outCol,1.0);\n     float4 factor = result * texColor.a;\n     amzOutput = mix(texColor,factor,1.0);\n       }\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+}

@@ -1,0 +1,237 @@
+{
+ "id": "afterz-147",
+ "name": "Scatter Field",
+ "category": "repeat",
+ "description": "Scatters copies of the layer within an infinite 3D field while hiding the original layer, and allows simulated motion within the field in three dimensions through keyframe animation.",
+ "params": [
+  {
+   "id": "pos",
+   "label": "Position",
+   "type": "vector3",
+   "default": [
+    0,
+    0,
+    0
+   ],
+   "shaderId": "amzp_pos",
+   "min": -10000,
+   "max": 10000,
+   "step": 0.01
+  },
+  {
+   "id": "density",
+   "label": "Density",
+   "type": "float",
+   "default": 0.3,
+   "shaderId": "amzp_density",
+   "min": 0,
+   "max": 1,
+   "step": 0.001
+  },
+  {
+   "id": "evolution",
+   "label": "Evolution",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_evolution",
+   "min": -50,
+   "max": 50,
+   "step": 0.01
+  },
+  {
+   "id": "seed",
+   "label": "Seed",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_seed",
+   "min": 0,
+   "max": 5,
+   "step": 0.01
+  },
+  {
+   "id": "scale",
+   "label": "Scale",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_scale",
+   "min": 0.01,
+   "max": 50,
+   "step": 0.01
+  },
+  {
+   "id": "shapeSize",
+   "label": "Size",
+   "type": "float",
+   "default": 0.5,
+   "shaderId": "amzp_shapeSize",
+   "min": 0,
+   "max": 1,
+   "step": 0.001
+  },
+  {
+   "id": "shapeAngle",
+   "label": "Angle",
+   "type": "angle",
+   "default": 0,
+   "shaderId": "amzp_shapeAngle",
+   "min": -3600,
+   "max": 3600,
+   "step": 0.5
+  },
+  {
+   "id": "sizeVariance",
+   "label": "Size Variance",
+   "type": "float",
+   "default": 0.5,
+   "shaderId": "amzp_sizeVariance",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "angleVariance",
+   "label": "Angle Variance",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_angleVariance",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "layerCount",
+   "label": "Amount",
+   "type": "float",
+   "default": 15,
+   "shaderId": "amzp_layerCount",
+   "min": 1,
+   "max": 20,
+   "step": 1
+  },
+  {
+   "id": "fade",
+   "label": "Fade",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_fade",
+   "min": 0,
+   "max": 1,
+   "step": 0.001,
+   "percent": true
+  },
+  {
+   "id": "alpha",
+   "label": "Alpha",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_alpha",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "slack",
+   "label": "Slack",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_slack",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "blendMode",
+   "label": "Blending Mode",
+   "type": "choice",
+   "default": 0,
+   "shaderId": "amzp_blendMode",
+   "options": [
+    "Normal",
+    "Multiply",
+    "Screen"
+   ],
+   "optionValues": [
+    0,
+    1,
+    2
+   ]
+  },
+  {
+   "id": "coloring",
+   "label": "Coloring",
+   "type": "choice",
+   "default": 0,
+   "shaderId": "amzp_coloring",
+   "options": [
+    "None",
+    "Solid",
+    "Random 1-color",
+    "Random 2-color",
+    "Random 3-color",
+    "Depth 1-color",
+    "Depth 2-color",
+    "Depth 3-color",
+    "Depth + Random"
+   ],
+   "optionValues": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ]
+  },
+  {
+   "id": "color1",
+   "label": "Color 1",
+   "type": "color",
+   "default": "#FFFF55AA",
+   "shaderId": "amzp_color1"
+  },
+  {
+   "id": "color2",
+   "label": "Color 2",
+   "type": "color",
+   "default": "#FF55AAFF",
+   "shaderId": "amzp_color2"
+  },
+  {
+   "id": "color3",
+   "label": "Color 3",
+   "type": "color",
+   "default": "#FFFFAA55",
+   "shaderId": "amzp_color3"
+  },
+  {
+   "id": "lockLuminance",
+   "label": "Lock Luminance",
+   "type": "switch",
+   "default": true,
+   "shaderId": "amzp_lockLuminance"
+  },
+  {
+   "id": "lockSaturation",
+   "label": "Lock Saturation",
+   "type": "switch",
+   "default": false,
+   "shaderId": "amzp_lockSaturation"
+  },
+  {
+   "id": "interpHue",
+   "label": "Interpolate Hue",
+   "type": "switch",
+   "default": false,
+   "shaderId": "amzp_interpHue"
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 size;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float3 amzp_pos;\nuniform float amzp_density;\nuniform float amzp_evolution;\nuniform float amzp_seed;\nuniform float amzp_scale;\nuniform float amzp_shapeSize;\nuniform float amzp_shapeAngle;\nuniform float amzp_sizeVariance;\nuniform float amzp_angleVariance;\nuniform float amzp_layerCount;\nuniform float amzp_fade;\nuniform float amzp_alpha;\nuniform float amzp_slack;\nuniform float amzp_blendMode;\nuniform float amzp_coloring;\nlayout(color) uniform half4 amzp_color1;\nlayout(color) uniform half4 amzp_color2;\nlayout(color) uniform half4 amzp_color3;\nuniform float amzp_lockLuminance;\nuniform float amzp_lockSaturation;\nuniform float amzp_interpHue;\n        float rand2(float2 co){\n            return fract(sin(dot(co.xy ,float2(12.9898,78.233))) * 43758.5453);\n        }\n        float rand3 (float3 v) {\n            return fract(sin(dot(v,float3(12.9898,78.233,193.71)))*43758.5453123);\n        }\n        float rand4 (float4 v) {\n            return fract(sin(dot(v,float4(12.9898,78.233,193.71,397.318)))*43758.5453123);\n        }\n        float2 randVec2(float3 v) {\n            return float2( rand4(float4(v,5.124)), rand4(float4(v,3.0)));\n        }\n        float3 randVec3(float3 v) {\n            return float3( rand4(float4(v,5.124)), rand4(float4(v,7.23464)), rand4(float4(v,3.0)));\n        }\n        float2 l2s( float2 v ) {\n            return (float4(v,0.,1.)*amzLayerToScreen()).xy;\n        }\n        float2x2 rot(float a) {\n            float c = cos(a);\n            float s = sin(a);\n            return float2x2(\n                c, -s,\n                s, c\n            );\n        }\n        float3 hsv2rgb(float3 c)\n        {\n            float4 K = float4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);\n            float3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);\n            return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);\n        }\n        float3 rgb2hsv(float3 c)\n        {\n            float4 K = float4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);\n            float4 p = mix(float4(c.bg, K.wz), float4(c.gb, K.xy), step(c.b, c.g));\n            float4 q = mix(float4(p.xyw, c.r), float4(c.r, p.yzx), step(p.x, c.r));\n            float d = q.x - min(q.w, q.y);\n            float e = 1.0e-10;\n            return float3(abs(q.z + (q.w - q.y) / (6.0 * d + e)), d / (q.x + e), q.x);\n        }\n        float4 mixColors(float4 a, float4 b, float t) {\n            float4 result;\n            if( (amzp_interpHue>0.5) ) {\n                result = float4(hsv2rgb(mix(rgb2hsv(a.rgb),rgb2hsv(b.rgb),t)),mix(a.a,b.a,t));\n            } else {\n                result = mix(a,b,t);\n            }\n            return result;\n        }\n        float4 getColor(float3 id, float layerDepth) {\n            float4 result;\n            if( int(amzp_coloring)==0 ) {\n                result = float4(0.);\n            } else if( int(amzp_coloring)==1 ) {\n                result = amzp_color1;\n            } else if( int(amzp_coloring)==2 ) {\n                result = amzp_color1 * rand4(float4(id,0.1974));\n            } else if( int(amzp_coloring)==3 ) {\n                result = mixColors(amzp_color1,amzp_color2,rand4(float4(id,0.1974)));\n            } else if( int(amzp_coloring)==4 ) {\n                float2 rr = randVec2(id);\n                result = mixColors(mixColors(amzp_color1,amzp_color2,rr.x),amzp_color3,rr.y);\n            } else if( int(amzp_coloring)==5 ) {\n                result = amzp_color1 * layerDepth;\n            } else if( int(amzp_coloring)==6 ) {\n                result = mixColors(amzp_color1,amzp_color2,layerDepth);\n            } else if( int(amzp_coloring)==7 ) {\n                result = layerDepth < 0.5 ? mixColors(amzp_color1,amzp_color2,layerDepth*2.) : mixColors(amzp_color2,amzp_color3,(layerDepth-0.5)*2.);\n            } else if( int(amzp_coloring)==8 ) {\n                result = mixColors(amzp_color3,mixColors(amzp_color1,amzp_color2,rand4(float4(id,0.1974))),layerDepth);\n            } else {\n                result = float4(0.);\n            }\n            return result;\n        }\n        float4 shapeGrid(float2 st, float amzLocal_layer, float layerDepth) {\n            st *= 10.;\n            float2 uv = fract(st);\n            float3 id = float3(floor(st),amzLocal_layer);\n            float amzLocal_size = amzp_sizeVariance < 0.0001 ? amzp_shapeSize : min(amzp_shapeSize, amzp_shapeSize * (1.+((rand4(float4(id,0.351))-0.5)*amzp_sizeVariance)));\n            float angle = amzp_angleVariance < 0.0001 ? 0. : ((rand4(float4(id,0.2793))-0.5)*amzp_angleVariance*12.56636);\n            float rr = rand3(id);\n            amzLocal_size *= smoothstep(rr,rr+0.008,amzp_density);\n            if( amzLocal_size < 0.00001 ) return float4(0.);\n            uv -= 0.5;\n            uv *= layer.x > layer.y ? float2(1.,layer.x/layer.y) : float2(layer.y/layer.x,1.);\n            uv /= amzLocal_size;\n            float maxDisplace = (1./amzLocal_size - 1.);\n            float2 displace;\n            if( abs(amzp_evolution) > 0.001 ) {\n                displace = mix(randVec2(id+floor(amzp_evolution)),randVec2(id+floor(amzp_evolution+1.)),fract(amzp_evolution));\n            } else {\n                displace = randVec2(id);\n            }\n            uv += clamp((displace-0.5)*max(1.0,maxDisplace)*amzp_slack,-maxDisplace,maxDisplace);\n            uv *= rot(angle + (amzp_shapeAngle * 0.0174532925));\n            uv += 0.5;\n            uv.y = 1. - uv.y;\n            float4 texColor = amzTexture(0,l2s(uv));\n            float4 blendColor = getColor(id,layerDepth);\n            float4 result;\n            if((amzp_lockLuminance>0.5) || (amzp_lockSaturation>0.5)) {\n                float3 texHsv = rgb2hsv(texColor.a <= 0.0 ? float3(0.) : (texColor.rgb/texColor.a));\n                float3 blendHsv = rgb2hsv(blendColor.a <= 0.0 ? float3(0.) : (blendColor.rgb/blendColor.a));\n                if( (amzp_lockLuminance>0.5) ) blendHsv.z = texHsv.z;\n                if( (amzp_lockSaturation>0.5) ) blendHsv.y = texHsv.y;\n                result = float4(hsv2rgb(mix(texHsv, blendHsv, blendColor.a)),1.) * texColor.a;\n            } else {\n                result = float4(mix(texColor.a <= 0.0 ? float3(0.) : (texColor.rgb/texColor.a), blendColor.a <= 0.0 ? float3(0.) : (blendColor.rgb/blendColor.a), blendColor.a),1.) * texColor.a;\n            }\n            return result;\n        }\n        void amzRender() {\n            float2 st = amzLayerNorm();\n            st.y = 1. - st.y;\n            st -= 0.5;\n            st.x *= layer.x/layer.y;\n            st /= amzp_scale*6.;\n            float2 parallax = (amzp_pos.xy / 1000.) + 25.35;\n            float depth = amzp_pos.z / 100.;\n            float4 result = float4(0.);\n            float f = fract(depth);\n            float amzLocal_layer = floor(depth);\n            float filteredSeed = amzp_seed/5.0;\n            { float i = amzp_layerCount-1.; for (int __amz_guard = 0; __amz_guard < 256; ++__amz_guard) { if (!(i >= 0.)) break;\n                float2 uv = st;\n                uv *= ((1.+i)-f)/9.;\n                uv += parallax;\n                float layerDepth = smoothstep(amzp_layerCount,amzp_layerCount*(0.9999-amzp_fade),(i+1.)-f);\n                float4 color = shapeGrid(uv, amzLocal_layer+i+filteredSeed, layerDepth)*amzp_alpha*layerDepth;\n                if( int(amzp_blendMode)==1 ) {\n                    float3 fg = color.a<0.0001 ? float3(0.) : color.rgb/color.a;\n                    float3 bg = result.a<0.0001 ? float3(1.) : result.rgb/result.a;\n                    result = result * (1.-color.a) + float4(fg*bg,1.0)*color.a;\n                } else if( int(amzp_blendMode)==2 ) {\n                    float3 fg = color.a<0.0001 ? float3(1.) : color.rgb/color.a;\n                    float3 bg = result.a<0.0001 ? float3(0.) : result.rgb/result.a;\n                    result = result * (1.-color.a) + float4(1.-(1.-fg)*(1.-bg),1.0)*color.a;\n                } else {\n                    result = result * (1.-color.a) + color;\n                }\n             i -= 1.; } }\n            amzOutput = result;\n        }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n",
+ "stages": []
+}

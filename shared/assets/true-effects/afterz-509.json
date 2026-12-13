@@ -1,0 +1,130 @@
+{
+ "id": "afterz-509",
+ "name": "[Z+] TV Damage + Scanlines",
+ "category": "stylize",
+ "description": "Simulates bad digital TV transmission with many options, Turning this up will damage more frames with each damage type.",
+ "params": [
+  {
+   "id": "alpha",
+   "label": "Alpha",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_alpha",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "scalinesOpt",
+   "label": "ScanLines",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_scalinesOpt",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "scalinesOpta",
+   "label": "Width",
+   "type": "float",
+   "default": 0.35,
+   "shaderId": "amzp_scalinesOpta",
+   "min": 0,
+   "max": 2,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "scalinesOptb",
+   "label": "Amount",
+   "type": "float",
+   "default": 800,
+   "shaderId": "amzp_scalinesOptb",
+   "min": 500,
+   "max": 1500,
+   "step": 1
+  },
+  {
+   "id": "bottomStaticOpt",
+   "label": "Bottom Error",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_bottomStaticOpt",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "rgbOffsetOpt",
+   "label": "RGB Offset",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_rgbOffsetOpt",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "horzFuzzOpt",
+   "label": "Magnitude",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_horzFuzzOpt",
+   "min": 0,
+   "max": 3,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "seed",
+   "label": "Seed",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_seed",
+   "min": 0,
+   "max": 2,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "ggg",
+   "label": "Wave",
+   "type": "float",
+   "default": 0.1,
+   "shaderId": "amzp_ggg",
+   "min": 0.1,
+   "max": 2,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "wave",
+   "label": "Evolution",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_wave",
+   "min": 0,
+   "max": 10,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "hardoff",
+   "label": "Hard Offset",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_hardoff",
+   "min": 0.1,
+   "max": 1,
+   "step": 0.01,
+   "percent": true
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 size;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float amzp_alpha;\nuniform float amzp_scalinesOpt;\nuniform float amzp_scalinesOpta;\nuniform float amzp_scalinesOptb;\nuniform float amzp_bottomStaticOpt;\nuniform float amzp_rgbOffsetOpt;\nuniform float amzp_horzFuzzOpt;\nuniform float amzp_seed;\nuniform float amzp_ggg;\nuniform float amzp_wave;\nuniform float amzp_hardoff;\n    float2x2 rot2m(float a){\n float s = sin(a);\n float c = cos(a);\n return float2x2(c, -s, s, c);\n    }\n    float2 l2s( float2 v ) {\n        return (float4(v,0.,1.)*amzLayerToScreen()).xy;\n    }\n    float3 mod289(float3 x) {\n      return x - floor(x * (1.0 / 289.0)) * 289.0;\n    }\n    float2 mod289(float2 x) {\n      return x - floor(x * (1.0 / 289.0)) * 289.0;\n    }\n    float3 permute(float3 x) {\n      return mod289(((x*34.0)+1.0)*x);\n    }\n    float snoise(float2 v)\n      {\n      const float4 C = float4(0.211324865405187,\n                          0.366025403784439,\n                         -0.577350269189626,\n                          0.024390243902439);\n      float2 i = floor(v + dot(v, C.yy) );\n      float2 x0 = v - i + dot(i, C.xx);\n      float2 i1;\n      i1 = (x0.x > x0.y) ? float2(1.0, 0.0) : float2(0.0, 1.0);\n      float4 x12 = x0.xyxy + C.xxzz;\n      x12.xy -= i1;\n      i = mod289(i);\n      float3 p = permute( permute( i.y + float3(0.0, i1.y, 1.0 ))\n      + i.x + float3(0.0, i1.x, 1.0 ));\n      float3 m = max(0.5 - float3(dot(x0,x0), dot(x12.xy,x12.xy), dot(x12.zw,x12.zw)), 0.0);\n      m = m*m ;\n      m = m*m ;\n      float3 x = 2.0 * fract(p * C.www) - 1.0;\n      float3 h = abs(x) - 0.5;\n      float3 ox = floor(x + 0.5);\n      float3 a0 = x - ox;\n      m *= 1.79284291400159 - 0.85373472095314 * ( a0*a0 + h*h );\n      float3 g;\n      g.x = a0.x * x0.x + h.x * x0.y;\n      g.yz = a0.yz * x12.xz + h.yz * x12.yw;\n      return 130.0 * dot(m, g);\n    }\n    float staticV(float2 satriyaid) {\n        float staticHeight = snoise(float2(9.0,1.0*1.2+3.0))*0.3+5.0;\n        float staticAmount = snoise(float2(1.0,1.0*1.2-6.0))*0.1+0.3;\n        float staticStrength = snoise(float2(-9.75,1.0*0.6-3.0))*2.0+2.0;\n     return (1.0-step(snoise(float2(5.0*pow(1.0,2.0)+pow(satriyaid.x*7.0,1.2),pow((mod(1.0,100.0)+100.0)*satriyaid.y*0.3+3.0,staticHeight))),staticAmount))*staticStrength;\n    }\n    void amzRender()\n    {\n        float4 texColor = amzTexture(0,amzScreenNorm());\n        float2 satriyaid = amzScreenNorm();\n        satriyaid -= 0.5;\n        satriyaid.x *= screen.zw.x/screen.zw.y;\n        satriyaid /= 1.0;\n        satriyaid.x /= screen.zw.x/screen.zw.y;\n        satriyaid += 0.5;\n        float rad = 0.0 * 0.0174533;\n        float2 v = normalize(float2(cos(rad),-sin(rad)));\n     float4 result;\n     float jerkOffset = (1.0-step(snoise(float2(1.0*1.3,5.0)),0.8))*0.05;\n     float fuzzOffset = snoise(float2(amzp_seed*15.0,satriyaid.y*80.0))*0.1;\n     float largeFuzzOffset = snoise(float2(amzp_wave*1.0,satriyaid.y*25.0))*amzp_ggg;\n        float vertMovementOn = (1.0-step(snoise(float2(1.0*0.2,8.0)),0.4))*1.0;\n        float vertJerk = (1.0-step(snoise(float2(1.0*1.5,5.0)),0.6))*1.0;\n        float vertJerk2 = (1.0-step(snoise(float2(1.0*5.5,5.0)),0.2))*1.0;\n        float yOffset = abs(sin(1.0)*4.0)*vertMovementOn+vertJerk*vertJerk2*0.3;\n        float y = mod(satriyaid.y+yOffset,amzp_hardoff);\n     float xOffset = (fuzzOffset + largeFuzzOffset) * amzp_horzFuzzOpt;\n        float staticVal = 0.0;\n        for (float y = -1.0; y <= 1.0; y += 1.0) {\n            float maxDist = 5.0/200.0;\n            float dist = y/200.0;\n         staticVal += staticV(float2(satriyaid.x,satriyaid.y+dist))*(maxDist-abs(dist))*1.7;\n        }\n        staticVal *= amzp_bottomStaticOpt;\n     float red = amzTexture( 0, float2(satriyaid.x + xOffset -0.01*amzp_rgbOffsetOpt,y)).r+staticVal;\n     float green = amzTexture( 0, float2(satriyaid.x + xOffset, y)).g+staticVal;\n     float blue = amzTexture( 0, float2(satriyaid.x + xOffset +0.01*amzp_rgbOffsetOpt,y)).b+staticVal;\n     float3 color = float3(red,green,blue);\n     float scanline = sin(satriyaid.y*amzp_scalinesOptb)*amzp_scalinesOpta*amzp_scalinesOpt;\n     color -= scanline;\n     result = float4(color,1.0);\n     float4 texColorOri = amzTexture(0,amzScreenNorm());\n     float4 final = result * texColor.a;\n     amzOutput = mix(texColor,final,amzp_alpha);\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n",
+ "stages": []
+}

@@ -1,0 +1,133 @@
+{
+ "id": "true-grid-wipe-ae",
+ "name": "Grid Wipe AE",
+ "category": "key",
+ "description": "Wipes the layer through a grid of tiles that close one after another from the center, like CC Grid Wipe.",
+ "params": [
+  {
+   "id": "completion",
+   "label": "Completion",
+   "type": "float",
+   "default": 0.5,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.001,
+   "percent": true
+  },
+  {
+   "id": "centerX",
+   "label": "Center X",
+   "type": "float",
+   "default": 0.5,
+   "min": -1.0,
+   "max": 2.0,
+   "step": 0.005,
+   "percent": true
+  },
+  {
+   "id": "centerY",
+   "label": "Center Y",
+   "type": "float",
+   "default": 0.5,
+   "min": -1.0,
+   "max": 2.0,
+   "step": 0.005,
+   "percent": true
+  },
+  {
+   "id": "rotation",
+   "label": "Rotation",
+   "type": "angle",
+   "default": 0.0,
+   "min": -3600.0,
+   "max": 3600.0,
+   "step": 0.5
+  },
+  {
+   "id": "tiles",
+   "label": "Tiles",
+   "type": "float",
+   "default": 10.0,
+   "min": 1.0,
+   "max": 200.0,
+   "step": 1.0
+  },
+  {
+   "id": "shape",
+   "label": "Shape",
+   "type": "choice",
+   "default": 1.0,
+   "options": [
+    "Doors",
+    "Radial",
+    "Rect"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0
+   ]
+  },
+  {
+   "id": "twidth",
+   "label": "Transition Width",
+   "type": "float",
+   "default": 0.5,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "feather",
+   "label": "Feather (px)",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 200.0,
+   "step": 0.5
+  },
+  {
+   "id": "reverse",
+   "label": "Reverse Transition",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "advScale",
+   "label": "Scale",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.05,
+   "max": 20.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "advAngle",
+   "label": "Angle",
+   "type": "angle",
+   "default": 0.0,
+   "min": -3600.0,
+   "max": 3600.0,
+   "step": 0.5
+  },
+  {
+   "id": "autop",
+   "label": "Auto Progress",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "autoSpeed",
+   "label": "Speed AutoProg",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01,
+   "percent": true
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 amSize;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float completion;\nuniform float centerX;\nuniform float centerY;\nuniform float rotation;\nuniform float tiles;\nuniform float shape;\nuniform float twidth;\nuniform float feather;\nuniform float reverse;\nuniform float advScale;\nuniform float advAngle;\nuniform float autop;\nuniform float autoSpeed;\n    float2 advRot(float2 q, float a) { float cs = cos(a), sn = sin(a); return float2(cs * q.x - sn * q.y, sn * q.x + cs * q.y); }\n    float2 advF(float2 uv, float2 pv) { float2 W = layer; float2 q = advRot((uv - pv) * W, radians(advAngle)) / max(advScale, 0.01); return q / W + pv; }\n    float2 advI(float2 pu, float2 pv) { float2 W = layer; float2 q = advRot((pu - pv) * W * max(advScale, 0.01), -radians(advAngle)); return q / W + pv; }\n    float prog(float p) { return (autop>0.5) ? p + time * (autoSpeed * 0.5) : p; }\n    void amzRender() {\n        float2 W = layer;\n        float2 c = float2(centerX, 1.0 - centerY) * W;\n        float2 p = advF(amzLayerNorm(), c / W) * W - c;\n        float a = radians(-rotation);\n        p = float2(cos(a) * p.x - sin(a) * p.y, sin(a) * p.x + cos(a) * p.y);\n        float n = max(1.0, floor(tiles + 0.5));\n        float cs = max(W.x, W.y) / n;\n        float2 id = floor(p / cs);\n        float2 cc = (id + 0.5) * cs;\n        float2 l = (p - cc) / (cs * 0.5);\n        float2 w0 = -c, w1 = W - c;\n        float rmax = length(max(abs(w0), abs(w1)));\n        float o;\n        if (int(shape) == 0) o = abs(cc.x) / max(max(abs(w0.x), abs(w1.x)), 1.0);\n        else if (int(shape) == 1) o = length(cc) / max(rmax, 1.0);\n        else o = max(abs(cc.x), abs(cc.y)) / max(max(max(abs(w0.x), abs(w1.x)), max(abs(w0.y), abs(w1.y))), 1.0);\n        o = clamp(o, 0.0, 1.0);\n        if ((reverse>0.5)) o = 1.0 - o;\n        float tw = max(twidth, 0.001);\n        float C = clamp(prog(completion), 0.0, 1.0);\n        float t = clamp((C * (1.0 + tw) - o) / tw, 0.0, 1.0);\n        float d;\n        if (int(shape) == 0) d = abs(l.x);\n        else if (int(shape) == 1) d = length(l) / 1.4143;\n        else d = max(abs(l.x), abs(l.y));\n        float r = 1.0 - t;\n        float fe = max(feather, 0.0) / (cs * 0.5) + 2.0 / (cs * 0.5) * 0.5;\n        float vis = 1.0 - smoothstep(r - fe * 0.5, r + fe * 0.5, d);\n        if (t <= 0.0) vis = 1.0;\n        if (t >= 1.0) vis = 0.0;\n        amzOutput = amzTexture(0, amzScreenNorm()) * vis;\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+}

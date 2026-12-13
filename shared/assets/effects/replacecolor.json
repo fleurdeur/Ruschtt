@@ -1,0 +1,80 @@
+{
+ "id": "replacecolor",
+ "name": "Replace Color",
+ "category": "color",
+ "since": "3.0.0",
+ "description": "Replaces one color with another. Alpha controls the replacement strength; Lock Luminance keeps the light and shade of the original.",
+ "params": [
+  {
+   "id": "source",
+   "label": "Replace Color",
+   "type": "color",
+   "default": "#ff0000"
+  },
+  {
+   "id": "target",
+   "label": "New Color",
+   "type": "color",
+   "default": "#0000ff"
+  },
+  {
+   "id": "tolerance",
+   "label": "Threshold",
+   "type": "float",
+   "default": 0.25,
+   "min": 0,
+   "max": 4,
+   "step": 0.001,
+   "percent": true,
+   "legacyDefault": 0.875
+  },
+  {
+   "id": "softness",
+   "label": "Feather",
+   "type": "float",
+   "default": 0.25,
+   "min": 0,
+   "max": 2,
+   "step": 0.001,
+   "percent": true,
+   "legacyDefault": 0.5
+  },
+  {
+   "id": "alpha",
+   "label": "Alpha",
+   "type": "float",
+   "default": 1,
+   "min": 0,
+   "max": 1,
+   "step": 0.001,
+   "percent": true
+  },
+  {
+   "id": "lockLuminance",
+   "label": "Lock Luminance",
+   "type": "switch",
+   "default": false,
+   "legacyDefault": true
+  },
+  {
+   "id": "choke",
+   "label": "Choke",
+   "type": "float",
+   "default": 2,
+   "min": 0.5,
+   "max": 20,
+   "step": 0.01
+  },
+  {
+   "id": "match",
+   "label": "Match",
+   "type": "choice",
+   "default": 0,
+   "options": [
+    "RGB",
+    "Chroma"
+   ]
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 size;\nuniform float time;\nlayout(color) uniform half4 source;\nlayout(color) uniform half4 target;\nuniform float tolerance;\nuniform float softness;\nuniform float choke;\nuniform float alpha;\nuniform float lockLuminance;\nuniform float match;\nfloat luma(float3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }\nfloat2 chroma(float3 c) { return float2(dot(c, float3(0.596, -0.274, -0.322)), dot(c, float3(0.211, -0.523, 0.312))); }\nhalf4 main(float2 coord) {\n    half4 src = image.eval(coord);\n    if (src.a <= 0.0) return src;\n    float3 rgb = float3(src.rgb) / float(src.a);\n    float d = (match > 0.5 ? distance(chroma(rgb), chroma(float3(source.rgb))) : distance(rgb, float3(source.rgb))) * choke;\n    float keep = 1.0 - smoothstep(tolerance * 0.4, tolerance * 0.4 + softness * 0.5 + 0.0001, d);\n    float light = lockLuminance > 0.5 ? luma(rgb) - luma(float3(source.rgb)) : 0.0;\n    float3 swapped = clamp(float3(target.rgb) + light, 0.0, 1.0);\n    if (match > 0.5 && lockLuminance > 0.5) {\n        swapped = clamp(mix(rgb, float3(target.rgb) + dot(rgb - float3(source.rgb), float3(0.299, 0.587, 0.114)), keep), 0.0, 1.0);\n        keep = 1.0;\n    }\n    return half4(half3(mix(rgb, swapped, keep * float(target.a) * clamp(alpha, 0.0, 1.0))) * src.a, src.a);\n}\n"
+}

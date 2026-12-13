@@ -1,0 +1,199 @@
+{
+ "id": "afterz-672",
+ "name": "Smooth Bevel Gloss",
+ "category": "stylize",
+ "description": "A real glossy smooth bevel: the layer shape is turned into a smooth 3D surface (smooth, round, chisel or soft pillow profile) and lit with diffuse light, a sharp Blinn specular, a clear coat hot spot and a studio environment reflection with Fresnel, so text and logos look like glossy plastic, candy, glass or metal.",
+ "params": [
+  {
+   "id": "bevelSize",
+   "label": "Bevel Size (px)",
+   "type": "float",
+   "default": 14,
+   "shaderId": "amzp_bevelSize",
+   "min": 0.5,
+   "max": 500,
+   "step": 0.1
+  },
+  {
+   "id": "depth",
+   "label": "Depth",
+   "type": "float",
+   "default": 1.5,
+   "shaderId": "amzp_depth",
+   "min": 0,
+   "max": 10,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "profile",
+   "label": "Profile",
+   "type": "choice",
+   "default": 1,
+   "shaderId": "amzp_profile",
+   "options": [
+    "Smooth",
+    "Round",
+    "Chisel",
+    "Soft Pillow"
+   ],
+   "optionValues": [
+    0,
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "id": "lightAngle",
+   "label": "Light Angle",
+   "type": "angle",
+   "default": 135,
+   "shaderId": "amzp_lightAngle",
+   "min": -3600,
+   "max": 3600,
+   "step": 0.5
+  },
+  {
+   "id": "lightHeight",
+   "label": "Light Height",
+   "type": "float",
+   "default": 40,
+   "shaderId": "amzp_lightHeight",
+   "min": 1,
+   "max": 89,
+   "step": 0.5
+  },
+  {
+   "id": "shade",
+   "label": "Shading",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_shade",
+   "min": 0,
+   "max": 3,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "shadowCol",
+   "label": "Shadow Color",
+   "type": "color",
+   "default": "#FF000000",
+   "shaderId": "amzp_shadowCol"
+  },
+  {
+   "id": "gloss",
+   "label": "Gloss Intensity",
+   "type": "float",
+   "default": 1.6,
+   "shaderId": "amzp_gloss",
+   "min": 0,
+   "max": 5,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "shininess",
+   "label": "Shininess",
+   "type": "float",
+   "default": 30,
+   "shaderId": "amzp_shininess",
+   "min": 1,
+   "max": 500,
+   "step": 0.5
+  },
+  {
+   "id": "coat",
+   "label": "Clear Coat",
+   "type": "float",
+   "default": 1.5,
+   "shaderId": "amzp_coat",
+   "min": 0,
+   "max": 5,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "reflAmt",
+   "label": "Reflection",
+   "type": "float",
+   "default": 0.7,
+   "shaderId": "amzp_reflAmt",
+   "min": 0,
+   "max": 2,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "hiCol",
+   "label": "Highlight Color",
+   "type": "color",
+   "default": "#FFFFFFFF",
+   "shaderId": "amzp_hiCol"
+  },
+  {
+   "id": "matMode",
+   "label": "Material",
+   "type": "choice",
+   "default": 0,
+   "shaderId": "amzp_matMode",
+   "options": [
+    "Layer",
+    "Tint",
+    "Metal"
+   ],
+   "optionValues": [
+    0,
+    1,
+    2
+   ]
+  },
+  {
+   "id": "tintCol",
+   "label": "Tint Color",
+   "type": "color",
+   "default": "#FFFF3B6B",
+   "shaderId": "amzp_tintCol"
+  },
+  {
+   "id": "mixAmt",
+   "label": "Mix",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_mixAmt",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "quality",
+   "label": "Quality",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_quality",
+   "min": 1,
+   "max": 4,
+   "step": 1
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 size;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=2;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nuniform shader amzt_bh;\nfloat4 amzSample_bh(float2 uv) { return float4(amzt_bh.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nuniform shader amzt_bv;\nfloat4 amzSample_bv(float2 uv) { return float4(amzt_bv.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);if(tex==1) return amzSample_bh(uv);if(tex==2) return amzSample_bv(uv);return float4(0.0); }\nuniform float amzp_bevelSize;\nuniform float amzp_depth;\nuniform float amzp_profile;\nuniform float amzp_lightAngle;\nuniform float amzp_lightHeight;\nuniform float amzp_shade;\nlayout(color) uniform half4 amzp_shadowCol;\nuniform float amzp_gloss;\nuniform float amzp_shininess;\nuniform float amzp_coat;\nuniform float amzp_reflAmt;\nlayout(color) uniform half4 amzp_hiCol;\nuniform float amzp_matMode;\nlayout(color) uniform half4 amzp_tintCol;\nuniform float amzp_mixAmt;\nuniform float amzp_quality;\n    float pxs() { return screen.zw.x / max(screen.zw.x, 1.0); }\n    float tapsQ() { float q = floor(clamp(amzp_quality, 1.0, 4.0) + 0.5); return q < 1.5 ? 8.0 : (q < 2.5 ? 12.0 : (q < 3.5 ? 18.0 : 24.0)); }\n    float blurA(int t, float2 dir, bool src) {\n        float2 uv = amzScreenNorm();\n        float r = amzp_bevelSize * pxs();\n        float N = tapsQ();\n        float2 st = dir / screen.zw * r / N;\n        float s = 0.0, ws = 0.0;\n        for (int i = -24; i <= 24; i++) {\n            float fi = float(i);\n            if (abs(fi) > N) continue;\n            float x = fi / N;\n            float w = exp(-4.0 * x * x);\n            float4 c = amzTexture(t, uv + st * fi);\n            s += (src ? c.a : c.r) * w; ws += w;\n        }\n        return s / max(ws, 1e-5);\n    }\n    float prof(float x) {\n        x = clamp(x, 0.0, 1.0);\n        if (int(amzp_profile) == 0) return x * x * (3.0 - 2.0 * x);\n        if (int(amzp_profile) == 1) return sqrt(max(1.0 - (1.0 - x) * (1.0 - x), 0.0));\n        if (int(amzp_profile) == 2) return x;\n        return sqrt(x);\n    }\n    float H(float2 q) {\n        float b = amzTexture(2, q).r;\n        float x = int(amzp_profile) == 3 ? clamp((b - 0.5) * 2.0, 0.0, 1.0) : clamp((b - 0.5) * 2.4, 0.0, 1.0);\n        return prof(x);\n    }\n    float luma(float3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }\n    void amzRender() {\n        float2 uv = amzScreenNorm();\n        if (amzPass == 0) { amzOutput = float4(blurA(0, float2(1.0, 0.0), true)); return; }\n        if (amzPass == 1) { amzOutput = float4(blurA(1, float2(0.0, 1.0), false)); return; }\n        float4 orig = amzTexture(0, uv);\n        if (orig.a < 0.0005) { amzOutput = orig; return; }\n        float3 oc = orig.rgb / orig.a;\n        float2 p1 = 1.5 / screen.zw;\n        float r = amzp_bevelSize * pxs();\n        float hx = H(uv + float2(p1.x, 0.0)) - H(uv - float2(p1.x, 0.0));\n        float hy = H(uv + float2(0.0, p1.y)) - H(uv - float2(0.0, p1.y));\n        float k = amzp_depth * r / 3.0;\n        float3 N = normalize(float3(-hx * k, -hy * k, 1.0));\n        float la = radians(amzp_lightAngle), le = radians(amzp_lightHeight);\n        float3 L = normalize(float3(cos(la) * cos(le), sin(la) * cos(le), sin(le)));\n        float3 V = float3(0.0, 0.0, 1.0);\n        float nl = dot(N, L);\n        float flat0 = L.z;\n        float sh = (nl - flat0) * amzp_shade * 1.6;\n        float3 base = oc;\n        if (int(amzp_matMode) == 1) base = amzp_tintCol.rgb * (0.35 + 0.65 * luma(oc) * 1.2);\n        float3 col;\n        if (sh >= 0.0) col = base * (1.0 + sh * 0.6) + sh * 0.12;\n        else col = mix(base, amzp_shadowCol.rgb * base * 0.6 + amzp_shadowCol.rgb * 0.15, clamp(-sh, 0.0, 1.0));\n        float3 Hv = normalize(L + V);\n        float nh = max(dot(N, Hv), 0.0);\n        float spec = pow(nh, amzp_shininess) * amzp_gloss * 1.2;\n        float hot = pow(nh, amzp_shininess * 6.0 + 20.0) * amzp_coat * 1.8;\n        float3 R = reflect(-V, N);\n        float fres = pow(1.0 - clamp(N.z, 0.0, 1.0), 2.0);\n        float box = smoothstep(0.55, 0.9, dot(normalize(R.xy + 1e-5), L.xy / max(length(L.xy), 1e-4)) * 0.5 + 0.5) * smoothstep(0.02, 0.35, length(R.xy));\n        float env = (box * 1.2 + 0.15) * fres * amzp_reflAmt * 2.0;\n        if (int(amzp_matMode) == 2) {\n            float ml = luma(oc);\n            float3 mt = mix(float3(ml), oc, 0.6);\n            float envM = 0.25 + 0.75 * smoothstep(-0.3, 0.8, dot(R.xy, L.xy) + R.z * 0.3);\n            col = mt * (0.25 + envM * 0.9) * (1.0 + sh * 0.5);\n            env *= 1.5;\n        }\n        col += amzp_hiCol.rgb * (spec + hot + env);\n        col = clamp(col, 0.0, 1.0);\n        float4 res = float4(col * orig.a, orig.a);\n        amzOutput = mix(orig, res, clamp(amzp_mixAmt, 0.0, 1.0));\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n",
+ "stages": [
+  {
+   "target": "bh",
+   "downsample": 1,
+   "sksl": "uniform shader image;\nuniform float2 size;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nuniform shader amzt_bh;\nfloat4 amzSample_bh(float2 uv) { return float4(amzt_bh.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nuniform shader amzt_bv;\nfloat4 amzSample_bv(float2 uv) { return float4(amzt_bv.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);if(tex==1) return amzSample_bh(uv);if(tex==2) return amzSample_bv(uv);return float4(0.0); }\nuniform float amzp_bevelSize;\nuniform float amzp_depth;\nuniform float amzp_profile;\nuniform float amzp_lightAngle;\nuniform float amzp_lightHeight;\nuniform float amzp_shade;\nlayout(color) uniform half4 amzp_shadowCol;\nuniform float amzp_gloss;\nuniform float amzp_shininess;\nuniform float amzp_coat;\nuniform float amzp_reflAmt;\nlayout(color) uniform half4 amzp_hiCol;\nuniform float amzp_matMode;\nlayout(color) uniform half4 amzp_tintCol;\nuniform float amzp_mixAmt;\nuniform float amzp_quality;\n    float pxs() { return screen.zw.x / max(screen.zw.x, 1.0); }\n    float tapsQ() { float q = floor(clamp(amzp_quality, 1.0, 4.0) + 0.5); return q < 1.5 ? 8.0 : (q < 2.5 ? 12.0 : (q < 3.5 ? 18.0 : 24.0)); }\n    float blurA(int t, float2 dir, bool src) {\n        float2 uv = amzScreenNorm();\n        float r = amzp_bevelSize * pxs();\n        float N = tapsQ();\n        float2 st = dir / screen.zw * r / N;\n        float s = 0.0, ws = 0.0;\n        for (int i = -24; i <= 24; i++) {\n            float fi = float(i);\n            if (abs(fi) > N) continue;\n            float x = fi / N;\n            float w = exp(-4.0 * x * x);\n            float4 c = amzTexture(t, uv + st * fi);\n            s += (src ? c.a : c.r) * w; ws += w;\n        }\n        return s / max(ws, 1e-5);\n    }\n    float prof(float x) {\n        x = clamp(x, 0.0, 1.0);\n        if (int(amzp_profile) == 0) return x * x * (3.0 - 2.0 * x);\n        if (int(amzp_profile) == 1) return sqrt(max(1.0 - (1.0 - x) * (1.0 - x), 0.0));\n        if (int(amzp_profile) == 2) return x;\n        return sqrt(x);\n    }\n    float H(float2 q) {\n        float b = amzTexture(2, q).r;\n        float x = int(amzp_profile) == 3 ? clamp((b - 0.5) * 2.0, 0.0, 1.0) : clamp((b - 0.5) * 2.4, 0.0, 1.0);\n        return prof(x);\n    }\n    float luma(float3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }\n    void amzRender() {\n        float2 uv = amzScreenNorm();\n        if (amzPass == 0) { amzOutput = float4(blurA(0, float2(1.0, 0.0), true)); return; }\n        if (amzPass == 1) { amzOutput = float4(blurA(1, float2(0.0, 1.0), false)); return; }\n        float4 orig = amzTexture(0, uv);\n        if (orig.a < 0.0005) { amzOutput = orig; return; }\n        float3 oc = orig.rgb / orig.a;\n        float2 p1 = 1.5 / screen.zw;\n        float r = amzp_bevelSize * pxs();\n        float hx = H(uv + float2(p1.x, 0.0)) - H(uv - float2(p1.x, 0.0));\n        float hy = H(uv + float2(0.0, p1.y)) - H(uv - float2(0.0, p1.y));\n        float k = amzp_depth * r / 3.0;\n        float3 N = normalize(float3(-hx * k, -hy * k, 1.0));\n        float la = radians(amzp_lightAngle), le = radians(amzp_lightHeight);\n        float3 L = normalize(float3(cos(la) * cos(le), sin(la) * cos(le), sin(le)));\n        float3 V = float3(0.0, 0.0, 1.0);\n        float nl = dot(N, L);\n        float flat0 = L.z;\n        float sh = (nl - flat0) * amzp_shade * 1.6;\n        float3 base = oc;\n        if (int(amzp_matMode) == 1) base = amzp_tintCol.rgb * (0.35 + 0.65 * luma(oc) * 1.2);\n        float3 col;\n        if (sh >= 0.0) col = base * (1.0 + sh * 0.6) + sh * 0.12;\n        else col = mix(base, amzp_shadowCol.rgb * base * 0.6 + amzp_shadowCol.rgb * 0.15, clamp(-sh, 0.0, 1.0));\n        float3 Hv = normalize(L + V);\n        float nh = max(dot(N, Hv), 0.0);\n        float spec = pow(nh, amzp_shininess) * amzp_gloss * 1.2;\n        float hot = pow(nh, amzp_shininess * 6.0 + 20.0) * amzp_coat * 1.8;\n        float3 R = reflect(-V, N);\n        float fres = pow(1.0 - clamp(N.z, 0.0, 1.0), 2.0);\n        float box = smoothstep(0.55, 0.9, dot(normalize(R.xy + 1e-5), L.xy / max(length(L.xy), 1e-4)) * 0.5 + 0.5) * smoothstep(0.02, 0.35, length(R.xy));\n        float env = (box * 1.2 + 0.15) * fres * amzp_reflAmt * 2.0;\n        if (int(amzp_matMode) == 2) {\n            float ml = luma(oc);\n            float3 mt = mix(float3(ml), oc, 0.6);\n            float envM = 0.25 + 0.75 * smoothstep(-0.3, 0.8, dot(R.xy, L.xy) + R.z * 0.3);\n            col = mt * (0.25 + envM * 0.9) * (1.0 + sh * 0.5);\n            env *= 1.5;\n        }\n        col += amzp_hiCol.rgb * (spec + hot + env);\n        col = clamp(col, 0.0, 1.0);\n        float4 res = float4(col * orig.a, orig.a);\n        amzOutput = mix(orig, res, clamp(amzp_mixAmt, 0.0, 1.0));\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+  },
+  {
+   "target": "bv",
+   "downsample": 1,
+   "sksl": "uniform shader image;\nuniform float2 size;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=1;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nuniform shader amzt_bh;\nfloat4 amzSample_bh(float2 uv) { return float4(amzt_bh.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nuniform shader amzt_bv;\nfloat4 amzSample_bv(float2 uv) { return float4(amzt_bv.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);if(tex==1) return amzSample_bh(uv);if(tex==2) return amzSample_bv(uv);return float4(0.0); }\nuniform float amzp_bevelSize;\nuniform float amzp_depth;\nuniform float amzp_profile;\nuniform float amzp_lightAngle;\nuniform float amzp_lightHeight;\nuniform float amzp_shade;\nlayout(color) uniform half4 amzp_shadowCol;\nuniform float amzp_gloss;\nuniform float amzp_shininess;\nuniform float amzp_coat;\nuniform float amzp_reflAmt;\nlayout(color) uniform half4 amzp_hiCol;\nuniform float amzp_matMode;\nlayout(color) uniform half4 amzp_tintCol;\nuniform float amzp_mixAmt;\nuniform float amzp_quality;\n    float pxs() { return screen.zw.x / max(screen.zw.x, 1.0); }\n    float tapsQ() { float q = floor(clamp(amzp_quality, 1.0, 4.0) + 0.5); return q < 1.5 ? 8.0 : (q < 2.5 ? 12.0 : (q < 3.5 ? 18.0 : 24.0)); }\n    float blurA(int t, float2 dir, bool src) {\n        float2 uv = amzScreenNorm();\n        float r = amzp_bevelSize * pxs();\n        float N = tapsQ();\n        float2 st = dir / screen.zw * r / N;\n        float s = 0.0, ws = 0.0;\n        for (int i = -24; i <= 24; i++) {\n            float fi = float(i);\n            if (abs(fi) > N) continue;\n            float x = fi / N;\n            float w = exp(-4.0 * x * x);\n            float4 c = amzTexture(t, uv + st * fi);\n            s += (src ? c.a : c.r) * w; ws += w;\n        }\n        return s / max(ws, 1e-5);\n    }\n    float prof(float x) {\n        x = clamp(x, 0.0, 1.0);\n        if (int(amzp_profile) == 0) return x * x * (3.0 - 2.0 * x);\n        if (int(amzp_profile) == 1) return sqrt(max(1.0 - (1.0 - x) * (1.0 - x), 0.0));\n        if (int(amzp_profile) == 2) return x;\n        return sqrt(x);\n    }\n    float H(float2 q) {\n        float b = amzTexture(2, q).r;\n        float x = int(amzp_profile) == 3 ? clamp((b - 0.5) * 2.0, 0.0, 1.0) : clamp((b - 0.5) * 2.4, 0.0, 1.0);\n        return prof(x);\n    }\n    float luma(float3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }\n    void amzRender() {\n        float2 uv = amzScreenNorm();\n        if (amzPass == 0) { amzOutput = float4(blurA(0, float2(1.0, 0.0), true)); return; }\n        if (amzPass == 1) { amzOutput = float4(blurA(1, float2(0.0, 1.0), false)); return; }\n        float4 orig = amzTexture(0, uv);\n        if (orig.a < 0.0005) { amzOutput = orig; return; }\n        float3 oc = orig.rgb / orig.a;\n        float2 p1 = 1.5 / screen.zw;\n        float r = amzp_bevelSize * pxs();\n        float hx = H(uv + float2(p1.x, 0.0)) - H(uv - float2(p1.x, 0.0));\n        float hy = H(uv + float2(0.0, p1.y)) - H(uv - float2(0.0, p1.y));\n        float k = amzp_depth * r / 3.0;\n        float3 N = normalize(float3(-hx * k, -hy * k, 1.0));\n        float la = radians(amzp_lightAngle), le = radians(amzp_lightHeight);\n        float3 L = normalize(float3(cos(la) * cos(le), sin(la) * cos(le), sin(le)));\n        float3 V = float3(0.0, 0.0, 1.0);\n        float nl = dot(N, L);\n        float flat0 = L.z;\n        float sh = (nl - flat0) * amzp_shade * 1.6;\n        float3 base = oc;\n        if (int(amzp_matMode) == 1) base = amzp_tintCol.rgb * (0.35 + 0.65 * luma(oc) * 1.2);\n        float3 col;\n        if (sh >= 0.0) col = base * (1.0 + sh * 0.6) + sh * 0.12;\n        else col = mix(base, amzp_shadowCol.rgb * base * 0.6 + amzp_shadowCol.rgb * 0.15, clamp(-sh, 0.0, 1.0));\n        float3 Hv = normalize(L + V);\n        float nh = max(dot(N, Hv), 0.0);\n        float spec = pow(nh, amzp_shininess) * amzp_gloss * 1.2;\n        float hot = pow(nh, amzp_shininess * 6.0 + 20.0) * amzp_coat * 1.8;\n        float3 R = reflect(-V, N);\n        float fres = pow(1.0 - clamp(N.z, 0.0, 1.0), 2.0);\n        float box = smoothstep(0.55, 0.9, dot(normalize(R.xy + 1e-5), L.xy / max(length(L.xy), 1e-4)) * 0.5 + 0.5) * smoothstep(0.02, 0.35, length(R.xy));\n        float env = (box * 1.2 + 0.15) * fres * amzp_reflAmt * 2.0;\n        if (int(amzp_matMode) == 2) {\n            float ml = luma(oc);\n            float3 mt = mix(float3(ml), oc, 0.6);\n            float envM = 0.25 + 0.75 * smoothstep(-0.3, 0.8, dot(R.xy, L.xy) + R.z * 0.3);\n            col = mt * (0.25 + envM * 0.9) * (1.0 + sh * 0.5);\n            env *= 1.5;\n        }\n        col += amzp_hiCol.rgb * (spec + hot + env);\n        col = clamp(col, 0.0, 1.0);\n        float4 res = float4(col * orig.a, orig.a);\n        amzOutput = mix(orig, res, clamp(amzp_mixAmt, 0.0, 1.0));\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+  },
+  {
+   "target": "",
+   "downsample": 1,
+   "sksl": "uniform shader image;\nuniform float2 size;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=2;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nuniform shader amzt_bh;\nfloat4 amzSample_bh(float2 uv) { return float4(amzt_bh.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nuniform shader amzt_bv;\nfloat4 amzSample_bv(float2 uv) { return float4(amzt_bv.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);if(tex==1) return amzSample_bh(uv);if(tex==2) return amzSample_bv(uv);return float4(0.0); }\nuniform float amzp_bevelSize;\nuniform float amzp_depth;\nuniform float amzp_profile;\nuniform float amzp_lightAngle;\nuniform float amzp_lightHeight;\nuniform float amzp_shade;\nlayout(color) uniform half4 amzp_shadowCol;\nuniform float amzp_gloss;\nuniform float amzp_shininess;\nuniform float amzp_coat;\nuniform float amzp_reflAmt;\nlayout(color) uniform half4 amzp_hiCol;\nuniform float amzp_matMode;\nlayout(color) uniform half4 amzp_tintCol;\nuniform float amzp_mixAmt;\nuniform float amzp_quality;\n    float pxs() { return screen.zw.x / max(screen.zw.x, 1.0); }\n    float tapsQ() { float q = floor(clamp(amzp_quality, 1.0, 4.0) + 0.5); return q < 1.5 ? 8.0 : (q < 2.5 ? 12.0 : (q < 3.5 ? 18.0 : 24.0)); }\n    float blurA(int t, float2 dir, bool src) {\n        float2 uv = amzScreenNorm();\n        float r = amzp_bevelSize * pxs();\n        float N = tapsQ();\n        float2 st = dir / screen.zw * r / N;\n        float s = 0.0, ws = 0.0;\n        for (int i = -24; i <= 24; i++) {\n            float fi = float(i);\n            if (abs(fi) > N) continue;\n            float x = fi / N;\n            float w = exp(-4.0 * x * x);\n            float4 c = amzTexture(t, uv + st * fi);\n            s += (src ? c.a : c.r) * w; ws += w;\n        }\n        return s / max(ws, 1e-5);\n    }\n    float prof(float x) {\n        x = clamp(x, 0.0, 1.0);\n        if (int(amzp_profile) == 0) return x * x * (3.0 - 2.0 * x);\n        if (int(amzp_profile) == 1) return sqrt(max(1.0 - (1.0 - x) * (1.0 - x), 0.0));\n        if (int(amzp_profile) == 2) return x;\n        return sqrt(x);\n    }\n    float H(float2 q) {\n        float b = amzTexture(2, q).r;\n        float x = int(amzp_profile) == 3 ? clamp((b - 0.5) * 2.0, 0.0, 1.0) : clamp((b - 0.5) * 2.4, 0.0, 1.0);\n        return prof(x);\n    }\n    float luma(float3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }\n    void amzRender() {\n        float2 uv = amzScreenNorm();\n        if (amzPass == 0) { amzOutput = float4(blurA(0, float2(1.0, 0.0), true)); return; }\n        if (amzPass == 1) { amzOutput = float4(blurA(1, float2(0.0, 1.0), false)); return; }\n        float4 orig = amzTexture(0, uv);\n        if (orig.a < 0.0005) { amzOutput = orig; return; }\n        float3 oc = orig.rgb / orig.a;\n        float2 p1 = 1.5 / screen.zw;\n        float r = amzp_bevelSize * pxs();\n        float hx = H(uv + float2(p1.x, 0.0)) - H(uv - float2(p1.x, 0.0));\n        float hy = H(uv + float2(0.0, p1.y)) - H(uv - float2(0.0, p1.y));\n        float k = amzp_depth * r / 3.0;\n        float3 N = normalize(float3(-hx * k, -hy * k, 1.0));\n        float la = radians(amzp_lightAngle), le = radians(amzp_lightHeight);\n        float3 L = normalize(float3(cos(la) * cos(le), sin(la) * cos(le), sin(le)));\n        float3 V = float3(0.0, 0.0, 1.0);\n        float nl = dot(N, L);\n        float flat0 = L.z;\n        float sh = (nl - flat0) * amzp_shade * 1.6;\n        float3 base = oc;\n        if (int(amzp_matMode) == 1) base = amzp_tintCol.rgb * (0.35 + 0.65 * luma(oc) * 1.2);\n        float3 col;\n        if (sh >= 0.0) col = base * (1.0 + sh * 0.6) + sh * 0.12;\n        else col = mix(base, amzp_shadowCol.rgb * base * 0.6 + amzp_shadowCol.rgb * 0.15, clamp(-sh, 0.0, 1.0));\n        float3 Hv = normalize(L + V);\n        float nh = max(dot(N, Hv), 0.0);\n        float spec = pow(nh, amzp_shininess) * amzp_gloss * 1.2;\n        float hot = pow(nh, amzp_shininess * 6.0 + 20.0) * amzp_coat * 1.8;\n        float3 R = reflect(-V, N);\n        float fres = pow(1.0 - clamp(N.z, 0.0, 1.0), 2.0);\n        float box = smoothstep(0.55, 0.9, dot(normalize(R.xy + 1e-5), L.xy / max(length(L.xy), 1e-4)) * 0.5 + 0.5) * smoothstep(0.02, 0.35, length(R.xy));\n        float env = (box * 1.2 + 0.15) * fres * amzp_reflAmt * 2.0;\n        if (int(amzp_matMode) == 2) {\n            float ml = luma(oc);\n            float3 mt = mix(float3(ml), oc, 0.6);\n            float envM = 0.25 + 0.75 * smoothstep(-0.3, 0.8, dot(R.xy, L.xy) + R.z * 0.3);\n            col = mt * (0.25 + envM * 0.9) * (1.0 + sh * 0.5);\n            env *= 1.5;\n        }\n        col += amzp_hiCol.rgb * (spec + hot + env);\n        col = clamp(col, 0.0, 1.0);\n        float4 res = float4(col * orig.a, orig.a);\n        amzOutput = mix(orig, res, clamp(amzp_mixAmt, 0.0, 1.0));\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+  }
+ ]
+}

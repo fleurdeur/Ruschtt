@@ -1,0 +1,75 @@
+{
+ "id": "true-perfect-slice",
+ "name": "Perfect Slice",
+ "category": "distort",
+ "description": "Radial slice explosion with glowing cut lines and void gaps",
+ "params": [
+  {
+   "id": "progress",
+   "label": "Progress",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.001
+  },
+  {
+   "id": "sliceCount",
+   "label": "Slice Count",
+   "type": "float",
+   "default": 12.0,
+   "min": 3.0,
+   "max": 30.0,
+   "step": 1.0
+  },
+  {
+   "id": "sliceRadius",
+   "label": "Slice Radius",
+   "type": "float",
+   "default": 0.7,
+   "min": 0.1,
+   "max": 2.0,
+   "step": 0.01
+  },
+  {
+   "id": "explosionSpeed",
+   "label": "Explosion Speed",
+   "type": "float",
+   "default": 0.8,
+   "min": 0.0,
+   "max": 3.0,
+   "step": 0.01
+  },
+  {
+   "id": "glowIntensity",
+   "label": "Glow Intensity",
+   "type": "float",
+   "default": 2.0,
+   "min": 0.0,
+   "max": 5.0,
+   "step": 0.1
+  },
+  {
+   "id": "glowColor",
+   "label": "Glow Color",
+   "type": "color",
+   "default": "#ffffffff"
+  },
+  {
+   "id": "flashEnabled",
+   "label": "Impact Flash",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "seed",
+   "label": "Seed",
+   "type": "float",
+   "default": 123.45,
+   "min": 0.0,
+   "max": 10000.0,
+   "step": 0.01
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 amSize;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float progress;\nuniform float sliceCount;\nuniform float sliceRadius;\nuniform float explosionSpeed;\nuniform float glowIntensity;\nlayout(color) uniform half4 glowColor;\nuniform float flashEnabled;\nuniform float seed;\n    float hash(float n) {\n        return fract(sin(n) * 43758.5453123);\n    }\n    float2x2 rot(float a) {\n        float s = sin(a), c = cos(a);\n        return float2x2(c, -s, s, c);\n    }\n    struct ShardInfo {\n        float id;\n        float2 moveDir;\n        float distToCut;\n    };\n    ShardInfo getShardInfo(float2 p, float numCuts, float cutRadius) {\n        float id = 0.0;\n        float2 moveAcc = float2(0.0);\n        float minDist = 100.0;\n        int NUM_CUTS = int(numCuts);\n        for(int i = 0; i < 30; i++) {\n            if(i >= NUM_CUTS) break;\n            float fi = float(i);\n            float h1 = hash(fi + seed);\n            float h2 = hash(fi + seed * 5.0 + 99.0);\n            float angle = h1 * 3.14159265359 * 2.0;\n            float2 n = float2(cos(angle), sin(angle));\n            float off = (h2 - 0.5) * cutRadius;\n            float d = dot(p, n) - off;\n            minDist = min(minDist, abs(d));\n            float side = sign(d);\n            if(side > 0.0) {\n                id += pow(1.5, fi);\n            }\n            moveAcc += n * side;\n        }\n        float2 randomDir = float2(hash(id) - 0.5, hash(id + 1.0) - 0.5);\n        moveAcc += randomDir * 1.5;\n        return ShardInfo(id, normalize(moveAcc), minDist);\n    }\n    float drawSwipe(float2 p, float2 n, float off, float t, float hashSeed) {\n        float2 tangent = float2(-n.y, n.x);\n        float posAlongLine = dot(p, tangent);\n        float dir = step(0.5, hash(hashSeed)) * 2.0 - 1.0;\n        float swipe = (t * 12.0 - 6.0) * dir;\n        return smoothstep(-0.2, 0.2, (swipe - posAlongLine) * dir);\n    }\n    void amzRender() {\n        float2 texSize = getTexSize((screen.zw/1.0));\n        float2 uv = amzScreenNorm();\n        float2 p = (amzScreenNorm() - 0.5) * float2(texSize.x / texSize.y, 1.0);\n        float t = progress * 4.0;\n        float slashEnd = 1.2;\n        float explodeStart = 1.4;\n        if (progress <= 0.001) {\n            amzOutput = amzTexture(0, uv);\n            return;\n        }\n        float force = 0.0;\n        if(t > explodeStart) {\n            float et = t - explodeStart;\n            force = et * et * explosionSpeed + et * 0.2;\n        }\n        int NUM_CUTS = int(sliceCount);\n        ShardInfo destInfo = getShardInfo(p, sliceCount, sliceRadius);\n        float zScale = 1.0;\n        if(force > 0.0) {\n             zScale = 1.0 + (hash(destInfo.id) - 0.5) * force;\n             zScale = max(0.1, zScale);\n        }\n        float2 offset = destInfo.moveDir * force;\n        float2 srcP = (p - offset) / zScale;\n        ShardInfo srcInfo = getShardInfo(srcP, sliceCount, sliceRadius);\n        bool isSameShard = abs(destInfo.id - srcInfo.id) < 0.1;\n        float3 col = float3(0.0);\n        float alpha = 0.0;\n        if (isSameShard) {\n            float2 srcUV = srcP / float2(texSize.x / texSize.y, 1.0) + 0.5;\n            if(srcUV.x >= 0.0 && srcUV.x <= 1.0 && srcUV.y >= 0.0 && srcUV.y <= 1.0) {\n                float4 texCol = amzTexture(0, srcUV);\n                col = texCol.rgb;\n                alpha = texCol.a;\n                if(force > 0.0) {\n                    float dim = 1.0 / (1.0 + force * 0.5);\n                    float glint = sin(force * 5.0 + hash(destInfo.id)*10.0) * 0.5 + 0.5;\n                    col *= dim * (0.8 + 0.4*glint);\n                }\n            }\n        }\n        if (t < explodeStart + 0.5) {\n            float accumulatedGlow = 0.0;\n            for(int i = 0; i < 30; i++) {\n                if(i >= NUM_CUTS) break;\n                float fi = float(i);\n                float h1 = hash(fi + seed);\n                float h2 = hash(fi + seed * 5.0 + 99.0);\n                float angle = h1 * 3.14159265359 * 2.0;\n                float2 n = float2(cos(angle), sin(angle));\n                float off = (h2 - 0.5) * sliceRadius;\n                float d = abs(dot(p, n) - off);\n                float myStart = (fi / float(NUM_CUTS)) * slashEnd;\n                if(t > myStart) {\n                    float locT = t - myStart;\n                    float line = 0.0015 / (d + 0.0001);\n                    float swipe = drawSwipe(p, n, off, locT, h1);\n                    float fade = exp(-locT * 4.0);\n                    accumulatedGlow += line * swipe * fade * 2.0;\n                }\n            }\n            col += glowColor.rgb * accumulatedGlow * glowIntensity;\n            alpha = max(alpha, accumulatedGlow * glowIntensity);\n        }\n        float flash = smoothstep(explodeStart, explodeStart + 0.05, t) *\n                      (1.0 - smoothstep(explodeStart + 0.05, explodeStart + 0.4, t));\n        if ((flashEnabled>0.5)) {\n            col += float3(1.0) * flash;\n            alpha = max(alpha, flash);\n        }\n        amzOutput = float4(col, alpha);\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+}

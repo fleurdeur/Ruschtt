@@ -1,0 +1,145 @@
+{
+ "id": "afterz-652",
+ "name": "Lift Gamma Gain",
+ "category": "color",
+ "description": "Color wheels for shadows (Lift), midtones (Gamma), highlights (Gain) and the whole image (Offset), each with a color hue, color amount and brightness master like a grading suite; 0 keeps the original look.",
+ "params": [
+  {
+   "id": "liftColor",
+   "label": "Lift Color",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_liftColor",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "liftMaster",
+   "label": "Lift Master",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_liftMaster",
+   "min": -1,
+   "max": 1,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "liftHue",
+   "label": "Lift Hue",
+   "type": "angle",
+   "default": 215,
+   "shaderId": "amzp_liftHue",
+   "min": -3600,
+   "max": 3600,
+   "step": 0.5
+  },
+  {
+   "id": "gammaColor",
+   "label": "Gamma Color",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_gammaColor",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "gammaMaster",
+   "label": "Gamma Master",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_gammaMaster",
+   "min": -1,
+   "max": 1,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "gammaHue",
+   "label": "Gamma Hue",
+   "type": "angle",
+   "default": 30,
+   "shaderId": "amzp_gammaHue",
+   "min": -3600,
+   "max": 3600,
+   "step": 0.5
+  },
+  {
+   "id": "gainColor",
+   "label": "Gain Color",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_gainColor",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "gainMaster",
+   "label": "Gain Master",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_gainMaster",
+   "min": -1,
+   "max": 1,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "gainHue",
+   "label": "Gain Hue",
+   "type": "angle",
+   "default": 40,
+   "shaderId": "amzp_gainHue",
+   "min": -3600,
+   "max": 3600,
+   "step": 0.5
+  },
+  {
+   "id": "offColor",
+   "label": "Offset Color",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_offColor",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "offMaster",
+   "label": "Offset Master",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_offMaster",
+   "min": -1,
+   "max": 1,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "offHue",
+   "label": "Offset Hue",
+   "type": "angle",
+   "default": 0,
+   "shaderId": "amzp_offHue",
+   "min": -3600,
+   "max": 3600,
+   "step": 0.5
+  },
+  {
+   "id": "keepLuma",
+   "label": "Preserve Luminance",
+   "type": "switch",
+   "default": false,
+   "shaderId": "amzp_keepLuma"
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 size;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float amzp_liftColor;\nuniform float amzp_liftMaster;\nuniform float amzp_liftHue;\nuniform float amzp_gammaColor;\nuniform float amzp_gammaMaster;\nuniform float amzp_gammaHue;\nuniform float amzp_gainColor;\nuniform float amzp_gainMaster;\nuniform float amzp_gainHue;\nuniform float amzp_offColor;\nuniform float amzp_offMaster;\nuniform float amzp_offHue;\nuniform float amzp_keepLuma;\n    float luma(float3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }\n    float3 tint(float h) {\n        float3 k = clamp(abs(fract(h / 360.0 + float3(1.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);\n        return k - luma(k);\n    }\n    void amzRender() {\n        float4 src = amzTexture(0, amzScreenNorm());\n        float lc = max(amzp_liftColor, 0.0), gc = max(amzp_gammaColor, 0.0), nc = max(amzp_gainColor, 0.0), oc = max(amzp_offColor, 0.0);\n        bool none = lc + gc + nc + oc < 0.0001 && abs(amzp_liftMaster) + abs(amzp_gammaMaster) + abs(amzp_gainMaster) + abs(amzp_offMaster) < 0.0001;\n        if (none || src.a <= 0.0001) { amzOutput = src; return; }\n        float3 x = src.rgb / src.a;\n        float L0 = luma(x);\n        float3 lift = float3(amzp_liftMaster * 0.5) + tint(amzp_liftHue) * lc * 0.5;\n        float3 gam = exp2(-(float3(amzp_gammaMaster) + tint(amzp_gammaHue) * gc) * 1.0);\n        float3 gain = float3(1.0 + amzp_gainMaster) + tint(amzp_gainHue) * nc;\n        float3 offs = float3(amzp_offMaster * 0.5) + tint(amzp_offHue) * oc * 0.5;\n        float3 y = pow(max(gain * (x + lift * (1.0 - x)), 0.0), gam) + offs;\n        if ((amzp_keepLuma>0.5)) y += L0 - luma(y);\n        amzOutput = float4(clamp(y, 0.0, 1.0) * src.a, src.a);\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n",
+ "stages": []
+}

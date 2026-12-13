@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  INVERT — o efeito nativo do After Effects (ADBE Invert), medido (0.452.0)
+
+  Pedido do snow (08/10/2026): "lote simples de cor". O "Inverter" que já existia tem outras
+  opções (luminância e matiz por HSV); ESTE tem as treze do AE, com a conta de lá.
+
+  MEDIDO (tools/lotecor/benchmark, 35 casos), na cor reta:
+  - RGB, Red, Green, Blue, Alpha: 1 − canal.
+  - HLS: matiz -> 0,5 − matiz (e não + 0,5); claridade -> 1 − claridade; a "saturação" que o AE
+    inverte é o CROMA (maior − menor canal): croma -> 1 − croma, preso no que a claridade deixa.
+  - YIQ: os três juntos dão 1 − cor; Luminance usa Y = 0,299 / 0,587 / 0,114; In Phase e
+    Quadrature são lineares, e as matrizes abaixo saíram do ajuste aos renders (resíduo 0,013).
+  - Blend With Original mistura o resultado com a fonte (o alfa também).
+  Modelo × AE: 0,002 nível de 255.
+-->
+<effect
+    id="nova.effect.aeinvert"
+    name="Invert (AE)"
+    name-en="Invert (AE)"
+    desc="O Invert do After Effects: inverte RGB, um canal, matiz, claridade, saturação, YIQ ou o alfa."
+    desc-en="After Effects' Invert: inverts RGB, one channel, hue, lightness, saturation, YIQ or alpha."
+    category="color"
+    tags="invert,inverter,negativo,hls,yiq,matiz,alfa,after effects">
+
+    <params>
+        <texture id="inputImg" src="content" />
+        <selector id="channel" label="Channel" default="0"
+                  options="RGB|Red|Green|Blue|HLS|Hue|Lightness|Saturation|YIQ|Luminance|In Phase Chrominance|Quadrature Chrominance|Alpha" />
+        <slider id="blendWithOriginal" label="Blend With Original" default="0.0" min="0.0" max="100.0" step="1.0" snap="0.0" />
+    </params>
+
+    <shader><![CDATA[
+float matizDe(vec3 c, float mx, float d) {
+    if (d < 1e-9) return 0.0;
+    float h = mx == c.r ? mod((c.g - c.b) / d, 6.0) : (mx == c.g ? (c.b - c.r) / d + 2.0 : (c.r - c.g) / d + 4.0);
+    return h / 6.0;
+}
+
+float canalDoHls(float p, float q, float t) {
+    t = fract(t);
+    if (t < 1.0 / 6.0) return p + (q - p) * 6.0 * t;
+    if (t < 0.5) return q;
+    if (t < 2.0 / 3.0) return p + (q - p) * (2.0 / 3.0 - t) * 6.0;
+    return p;
+}
+
+/** Matiz, claridade e CROMA (maior − menor canal) de volta para RGB. */
+vec3 deHlc(float h, float l, float d) {
+    float q = l + 0.5 * d, p = l - 0.5 * d;
+    return vec3(canalDoHls(p, q, h + 1.0 / 3.0), canalDoHls(p, q, h), canalDoHls(p, q, h - 1.0 / 3.0));
+}
+
+void main() {
+    ivec2 T = textureSize(inputImg, 0);
+    vec4 c = texelFetch(inputImg, ivec2(min(floor(acScreenNorm * vec2(T)), vec2(T) - 1.0)), 0);
+    vec4 o = c;
+    int k = channel;
+    if (k == 0 || k == 8) o.rgb = 1.0 - c.rgb;
+    else if (k == 1) o.r = 1.0 - c.r;
+    else if (k == 2) o.g = 1.0 - c.g;
+    else if (k == 3) o.b = 1.0 - c.b;
+    else if (k >= 4 && k <= 7) {
+        float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b));
+        float d = mx - mn, l = 0.5 * (mx + mn), h = matizDe(c.rgb, mx, d);
+        if (k == 4 || k == 5) h = fract(0.5 - h);
+        if (k == 4 || k == 6) l = 1.0 - l;
+        float teto = 1.0 - abs(2.0 * l - 1.0);
+        d = min((k == 4 || k == 7) ? 1.0 - d : d, teto);
+        o.rgb = deHlc(h, l, d);
+    }
+    else if (k == 9) o.rgb = c.rgb + (1.0 - 2.0 * dot(c.rgb, vec3(0.299, 0.587, 0.114)));
+    else if (k == 10) o.rgb = vec3(dot(c.rgb, vec3(-0.13937, 0.52492, 0.61442)), dot(c.rgb, vec3(0.32419, 0.85063, -0.17484)), dot(c.rgb, vec3(1.31888, -0.60762, 0.28872)));
+    else if (k == 11) o.rgb = vec3(dot(c.rgb, vec3(0.73735, 0.64906, -0.38643)), dot(c.rgb, vec3(0.27379, 0.32335, 0.40283)), dot(c.rgb, vec3(-0.72089, 1.78160, -0.06072)));
+    else o.a = 1.0 - c.a;
+    o = clamp(o, 0.0, 1.0);
+    fragColor = mix(o, c, clamp(blendWithOriginal / 100.0, 0.0, 1.0));
+}
+]]></shader>
+</effect>
+

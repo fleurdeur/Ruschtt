@@ -1,0 +1,82 @@
+{
+ "id": "afterz-517",
+ "name": "[Z+] Color Grid",
+ "category": "other",
+ "description": "Generates an animated grid of colored cells with hue control.",
+ "params": [
+  {
+   "id": "progressa",
+   "label": "Evolution",
+   "type": "float",
+   "default": 10,
+   "shaderId": "amzp_progressa",
+   "min": 0,
+   "max": 100,
+   "step": 0.05,
+   "percent": true
+  },
+  {
+   "id": "progressb",
+   "label": "Hue",
+   "type": "float",
+   "default": 2.5,
+   "shaderId": "amzp_progressb",
+   "min": 0,
+   "max": 100,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "scale",
+   "label": "Scale",
+   "type": "float",
+   "default": 10,
+   "shaderId": "amzp_scale",
+   "min": 0,
+   "max": 20,
+   "step": 0.05,
+   "percent": true
+  },
+  {
+   "id": "bright",
+   "label": "Brightness",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_bright",
+   "min": 1,
+   "max": 3,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "alpha",
+   "label": "Alpha",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_alpha",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "blendMode",
+   "label": "Blending Mode",
+   "type": "choice",
+   "default": 0,
+   "shaderId": "amzp_blendMode",
+   "options": [
+    "NORMAL",
+    "MULTIPLY",
+    "SCREEN"
+   ],
+   "optionValues": [
+    0,
+    1,
+    2
+   ]
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 size;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float amzp_progressa;\nuniform float amzp_progressb;\nuniform float amzp_scale;\nuniform float amzp_bright;\nuniform float amzp_alpha;\nuniform float amzp_blendMode;\n    float2x2 rot2m(float a){\n float s = sin(a);\n float c = cos(a);\n return float2x2(c, -s, s, c);\n    }\n    float2 l2s( float2 v ) {\n        return (float4(v,0.,1.)*amzLayerToScreen()).xy;\n    }\n    void amzRender()\n    {\n        float4 texColor = amzTexture(0,amzScreenNorm());\n        float4 texColorX = float4(0.0,0.0,0.0,1.0) * texColor.a;\n     float4 result;\n     float2 px = 4.0*(-amzScreenNorm() + amzp_scale*float4(amzCoord.x/1.0,(screen.w-amzCoord.y)/1.0,0.0,1.0).xy) / screen.zw.y;\n        float id = 0.5 + 0.5*cos(amzp_progressa + sin(dot(floor(px+0.5),float2(113.1,17.81)))*43758.545);\n        float3 co = 0.5 + 0.5*cos(amzp_progressb + 2.0*id + float3(0.0,1.0,2.0) );\n        float2 pa = smoothstep( 0.0, 0.2, id*(0.5 + 0.5*cos(6.2831*px)) );\n        result = float4( co*pa.x*pa.y, 1.0 );\n     float4 factor = mix(texColorX,result,amzp_alpha);\n        float4 resultfinal;\n        if( int(amzp_blendMode)==0 ) {\n            resultfinal = (factor * amzp_bright) * texColor.a;\n        } else if( int(amzp_blendMode)==1 ) {\n            factor *= amzp_bright;\n            float4 c = factor + float4(1.)*(1.-factor.a);\n            resultfinal = float4((texColor.rgb/texColor.a)*c.rgb,1.0) * texColor.a;\n        } else if( int(amzp_blendMode)==2 ) {\n            factor *= amzp_bright;\n            resultfinal = float4( 1.-((1.-(texColor.rgb/texColor.a))*(1.-factor.rgb)),1.0) * texColor.a;\n        }\n     amzOutput = resultfinal;\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n",
+ "stages": []
+}

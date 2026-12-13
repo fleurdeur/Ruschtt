@@ -1,0 +1,490 @@
+{
+ "id": "true-shake-ae",
+ "name": "Shake AE",
+ "category": "move",
+ "description": "Camera shake like Sapphire S_Shake: separate X, Y, Z and Tilt shake with random and wave parts, Normal / Twitchy / Jumpy style, per-channel RGB shake, motion blur, wrap modes, mask and crop.",
+ "params": [
+  {
+   "id": "maskFrom",
+   "label": "Mask From Layer",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "None",
+    "Source"
+   ],
+   "optionValues": [
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "id": "style",
+   "label": "Style",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "Normal",
+    "Twitchy",
+    "Jumpy"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0
+   ]
+  },
+  {
+   "id": "amp",
+   "label": "Amplitude",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 10.0,
+   "step": 0.001,
+   "percent": true
+  },
+  {
+   "id": "freq",
+   "label": "Frequency",
+   "type": "float",
+   "default": 8.0,
+   "min": 0.0,
+   "max": 60.0,
+   "step": 0.001
+  },
+  {
+   "id": "phase",
+   "label": "Phase",
+   "type": "float",
+   "default": 0.0,
+   "min": -1000.0,
+   "max": 1000.0,
+   "step": 0.001
+  },
+  {
+   "id": "zDist",
+   "label": "Z Dist",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.05,
+   "max": 20.0,
+   "step": 0.001
+  },
+  {
+   "id": "mbOn",
+   "label": "Motion Blur",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "mbLen",
+   "label": "Mo Blur Length",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 10.0,
+   "step": 0.001
+  },
+  {
+   "id": "seed",
+   "label": "Seed",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 9999.0,
+   "step": 1.0
+  },
+  {
+   "id": "wrapX",
+   "label": "Wrap X",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "Reflect",
+    "Repeat",
+    "Clamp",
+    "Transparent"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0,
+    3.0
+   ]
+  },
+  {
+   "id": "wrapY",
+   "label": "Wrap Y",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "Reflect",
+    "Repeat",
+    "Clamp",
+    "Transparent"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0,
+    3.0
+   ]
+  },
+  {
+   "id": "xRA",
+   "label": "X Rand Amp",
+   "type": "float",
+   "default": 192.0,
+   "min": -4000.0,
+   "max": 4000.0,
+   "step": 0.01
+  },
+  {
+   "id": "xRF",
+   "label": "X Rand Freq",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 50.0,
+   "step": 0.001
+  },
+  {
+   "id": "xWA",
+   "label": "X Wave Amp",
+   "type": "float",
+   "default": 0.0,
+   "min": -4000.0,
+   "max": 4000.0,
+   "step": 0.01
+  },
+  {
+   "id": "xWF",
+   "label": "X Wave Freq",
+   "type": "float",
+   "default": 0.5,
+   "min": 0.0,
+   "max": 50.0,
+   "step": 0.001
+  },
+  {
+   "id": "xPh",
+   "label": "X Phase",
+   "type": "float",
+   "default": 0.0,
+   "min": -1000.0,
+   "max": 1000.0,
+   "step": 0.001
+  },
+  {
+   "id": "yRA",
+   "label": "Y Rand Amp",
+   "type": "float",
+   "default": 96.0,
+   "min": -4000.0,
+   "max": 4000.0,
+   "step": 0.01
+  },
+  {
+   "id": "yRF",
+   "label": "Y Rand Freq",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 50.0,
+   "step": 0.001
+  },
+  {
+   "id": "yWA",
+   "label": "Y Wave Amp",
+   "type": "float",
+   "default": 0.0,
+   "min": -4000.0,
+   "max": 4000.0,
+   "step": 0.01
+  },
+  {
+   "id": "yWF",
+   "label": "Y Wave Freq",
+   "type": "float",
+   "default": 0.5,
+   "min": 0.0,
+   "max": 50.0,
+   "step": 0.001
+  },
+  {
+   "id": "yPh",
+   "label": "Y Phase",
+   "type": "float",
+   "default": 0.0,
+   "min": -1000.0,
+   "max": 1000.0,
+   "step": 0.001
+  },
+  {
+   "id": "zRA",
+   "label": "Z Rand Amp",
+   "type": "float",
+   "default": 0.0,
+   "min": -4000.0,
+   "max": 4000.0,
+   "step": 0.01
+  },
+  {
+   "id": "zRF",
+   "label": "Z Rand Freq",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 50.0,
+   "step": 0.001
+  },
+  {
+   "id": "zWA",
+   "label": "Z Wave Amp",
+   "type": "float",
+   "default": 0.0,
+   "min": -4000.0,
+   "max": 4000.0,
+   "step": 0.01
+  },
+  {
+   "id": "zWF",
+   "label": "Z Wave Freq",
+   "type": "float",
+   "default": 0.5,
+   "min": 0.0,
+   "max": 50.0,
+   "step": 0.001
+  },
+  {
+   "id": "zPh",
+   "label": "Z Phase",
+   "type": "float",
+   "default": 0.0,
+   "min": -1000.0,
+   "max": 1000.0,
+   "step": 0.001
+  },
+  {
+   "id": "tRA",
+   "label": "Tilt Rand Amp",
+   "type": "angle",
+   "default": 0.0,
+   "min": -180.0,
+   "max": 180.0,
+   "step": 0.01
+  },
+  {
+   "id": "tRF",
+   "label": "Tilt Rand Freq",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 50.0,
+   "step": 0.001
+  },
+  {
+   "id": "tWA",
+   "label": "Tilt Wave Amp",
+   "type": "angle",
+   "default": 0.0,
+   "min": -180.0,
+   "max": 180.0,
+   "step": 0.01
+  },
+  {
+   "id": "tWF",
+   "label": "Tilt Wave Freq",
+   "type": "float",
+   "default": 0.5,
+   "min": 0.0,
+   "max": 50.0,
+   "step": 0.001
+  },
+  {
+   "id": "tPh",
+   "label": "Tilt Phase",
+   "type": "float",
+   "default": 0.0,
+   "min": -1000.0,
+   "max": 1000.0,
+   "step": 0.001
+  },
+  {
+   "id": "rAmp",
+   "label": "Red Amplitude",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 10.0,
+   "step": 0.001,
+   "percent": true
+  },
+  {
+   "id": "gAmp",
+   "label": "Green Amplitude",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 10.0,
+   "step": 0.001,
+   "percent": true
+  },
+  {
+   "id": "bAmp",
+   "label": "Blue Amplitude",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 10.0,
+   "step": 0.001,
+   "percent": true
+  },
+  {
+   "id": "rPh",
+   "label": "Red Phase",
+   "type": "float",
+   "default": 0.0,
+   "min": -100.0,
+   "max": 100.0,
+   "step": 0.0001
+  },
+  {
+   "id": "gPh",
+   "label": "Green Phase",
+   "type": "float",
+   "default": 0.0,
+   "min": -100.0,
+   "max": 100.0,
+   "step": 0.0001
+  },
+  {
+   "id": "bPh",
+   "label": "Blue Phase",
+   "type": "float",
+   "default": 0.0,
+   "min": -100.0,
+   "max": 100.0,
+   "step": 0.0001
+  },
+  {
+   "id": "rgbRand",
+   "label": "RGB Randomness",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 10.0,
+   "step": 0.001
+  },
+  {
+   "id": "rgbFreq",
+   "label": "RGB Frequency",
+   "type": "float",
+   "default": 2.0,
+   "min": 0.0,
+   "max": 50.0,
+   "step": 0.01
+  },
+  {
+   "id": "opMode",
+   "label": "Opacity",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "Normal",
+    "Clip To Source",
+    "Over Source"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0
+   ]
+  },
+  {
+   "id": "maskUse",
+   "label": "Mask Use",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "Luma",
+    "Alpha"
+   ],
+   "optionValues": [
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "id": "maskBlur",
+   "label": "Blur Mask",
+   "type": "float",
+   "default": 12.0,
+   "min": 0.0,
+   "max": 960.0,
+   "step": 0.01
+  },
+  {
+   "id": "maskInv",
+   "label": "Invert Mask",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "cropL",
+   "label": "Crop Left",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 4000.0,
+   "step": 0.01
+  },
+  {
+   "id": "cropR",
+   "label": "Crop Right",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 4000.0,
+   "step": 0.01
+  },
+  {
+   "id": "cropT",
+   "label": "Crop Top",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 4000.0,
+   "step": 0.01
+  },
+  {
+   "id": "cropB",
+   "label": "Crop Bottom",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 4000.0,
+   "step": 0.01
+  },
+  {
+   "id": "quality",
+   "label": "Quality",
+   "type": "float",
+   "default": 3.0,
+   "min": 1.0,
+   "max": 5.0,
+   "step": 1.0
+  },
+  {
+   "id": "fps",
+   "label": "Frame Rate",
+   "type": "float",
+   "default": 30.0,
+   "min": 1.0,
+   "max": 240.0,
+   "step": 0.01
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 amSize;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float maskFrom;\nuniform float style;\nuniform float amp;\nuniform float freq;\nuniform float phase;\nuniform float zDist;\nuniform float mbOn;\nuniform float mbLen;\nuniform float seed;\nuniform float wrapX;\nuniform float wrapY;\nuniform float xRA;\nuniform float xRF;\nuniform float xWA;\nuniform float xWF;\nuniform float xPh;\nuniform float yRA;\nuniform float yRF;\nuniform float yWA;\nuniform float yWF;\nuniform float yPh;\nuniform float zRA;\nuniform float zRF;\nuniform float zWA;\nuniform float zWF;\nuniform float zPh;\nuniform float tRA;\nuniform float tRF;\nuniform float tWA;\nuniform float tWF;\nuniform float tPh;\nuniform float rAmp;\nuniform float gAmp;\nuniform float bAmp;\nuniform float rPh;\nuniform float gPh;\nuniform float bPh;\nuniform float rgbRand;\nuniform float rgbFreq;\nuniform float opMode;\nuniform float maskUse;\nuniform float maskBlur;\nuniform float maskInv;\nuniform float cropL;\nuniform float cropR;\nuniform float cropT;\nuniform float cropB;\nuniform float quality;\nuniform float fps;\n    float PX;\n    float2 W;\n    float2 CC;\n    float qMul() { return quality < 1.5 ? 0.25 : (quality < 2.5 ? 0.5 : (quality < 3.5 ? 1.0 : (quality < 4.5 ? 1.5 : 2.0))); }\n    float2 l2s(float2 v) { return (float4(v, 0.0, 1.0) * amzLayerToScreen()).xy; }\n    float hh(float x, float k) { return fract(sin(x * 91.345 + k * 47.13 + seed * 13.7) * 43758.5453); }\n    float vn1(float x, float k) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(hh(i, k), hh(i + 1.0, k), f) * 2.0 - 1.0; }\n    float rnd(float x, float k) {\n        if (int(style) == 2) return hh(floor(x), k) * 2.0 - 1.0;\n        float v = vn1(x, k);\n        if (int(style) == 1) {\n            v = 0.65 * v + 0.35 * vn1(x * 2.9 + 1.7, k + 11.0);\n            v = sign(v) * pow(abs(v), 0.6);\n        }\n        return v;\n    }\n    float axis(float t, float k, float ra, float rf, float wa, float wf, float ph) {\n        float F = max(freq, 0.0);\n        float g = ph + phase;\n        float r = ra != 0.0 ? ra * rnd(t * F * rf + g, k) : 0.0;\n        float w = wa != 0.0 ? wa * sin(6.2831853 * (t * F * wf + g)) : 0.0;\n        return r + w;\n    }\n    float4 shk(float t) {\n        return float4(\n            axis(t, 1.0, xRA, xRF, xWA, xWF, xPh),\n            axis(t, 2.0, yRA, yRF, yWA, yWF, yPh),\n            axis(t, 3.0, zRA, zRF, zWA, zWF, zPh),\n            axis(t, 4.0, tRA, tRF, tWA, tWF, tPh)) * amp;\n    }\n    float wrap1(float u, int m) {\n        if (m == 0) return 1.0 - abs(1.0 - mod(u, 2.0));\n        if (m == 1) return fract(u);\n        return clamp(u, 0.0, 1.0);\n    }\n    float4 sampleP(float2 p, float4 cr) {\n        float2 sz = max(cr.zw - cr.xy, float2(1.0));\n        float2 u = (p - cr.xy) / sz;\n        if ((int(wrapX) == 3 && (u.x < 0.0 || u.x > 1.0)) || (int(wrapY) == 3 && (u.y < 0.0 || u.y > 1.0))) return float4(0.0);\n        u = float2(wrap1(u.x, int(wrapX)), wrap1(u.y, int(wrapY)));\n        return amzTexture(0, l2s((cr.xy + u * sz) / W));\n    }\n    float4 tap(float2 p, float t, float cA, float4 cr) {\n        float4 s = shk(t) * cA;\n        float D = max(zDist, 0.05) * max(W.x, W.y);\n        float zs = s.z * PX;\n        float z = D / max(D - zs, 0.05 * D);\n        float r = radians(s.w);\n        float2 q = p - CC - float2(s.x, s.y) * PX;\n        float cs = cos(-r), sn = sin(-r);\n        q = float2(cs * q.x - sn * q.y, sn * q.x + cs * q.y) / z;\n        return sampleP(CC + q, cr);\n    }\n    float maskAt(float2 p) {\n        float rad = maskBlur * PX;\n        float4 c = amzTexture(0, l2s(p / W));\n        float m = int(maskUse) == 1 ? c.a : dot(c.rgb, float3(0.299, 0.587, 0.114));\n        if (rad > 0.5) {\n            float sum = m, wsum = 1.0;\n            for (int i = 0; i < 8; i++) {\n                float a = float(i) * 2.399963 ;\n                float d = sqrt((float(i) + 0.5) / 8.0) * rad;\n                float4 s = amzTexture(0, l2s((p + float2(cos(a), sin(a)) * d) / W));\n                sum += int(maskUse) == 1 ? s.a : dot(s.rgb, float3(0.299, 0.587, 0.114));\n                wsum += 1.0;\n            }\n            m = sum / wsum;\n        }\n        m = clamp(m, 0.0, 1.0);\n        return (maskInv>0.5) ? 1.0 - m : m;\n    }\n    void amzRender() {\n        W = layer;\n        float2 p = amzLayerNorm() * W;\n        CC = W * 0.5;\n        PX = screen.zw.x / max(screen.zw.x, 1.0);\n        float4 cr = float4(cropL * PX, cropB * PX, W.x - cropR * PX, W.y - cropT * PX);\n        bool split = abs(rAmp - gAmp) > 0.0001 || abs(gAmp - bAmp) > 0.0001 || rPh != 0.0 || gPh != 0.0 || bPh != 0.0 || rgbRand > 0.0;\n        float F1 = 1.0 / max(freq, 0.01);\n        float mbT = (mbOn>0.5) ? max(mbLen, 0.0) / max(fps, 1.0) : 0.0;\n        float n = mbT > 0.00001 ? max(2.0, floor(8.0 * qMul() + 0.5)) : 1.0;\n        float4 acc = float4(0.0);\n        for (int i = 0; i < 16; i++) {\n            float fi = float(i);\n            if (fi >= n) break;\n            float ts = time + (n > 1.0 ? (fi / (n - 1.0) - 0.5) * mbT : 0.0);\n            if (split) {\n                float rr = rgbRand * 0.5 * F1;\n                float4 cR = tap(p, ts + rPh * F1 + rr * vn1(ts * rgbFreq, 21.0), rAmp, cr);\n                float4 cG = tap(p, ts + gPh * F1 + rr * vn1(ts * rgbFreq, 22.0), gAmp, cr);\n                float4 cB = tap(p, ts + bPh * F1 + rr * vn1(ts * rgbFreq, 23.0), bAmp, cr);\n                acc += float4(cR.r, cG.g, cB.b, max(cR.a, max(cG.a, cB.a)));\n            } else {\n                acc += tap(p, ts, gAmp, cr);\n            }\n        }\n        float4 o = acc / n;\n        o = float4(min(o.rgb, float3(o.a)), o.a);\n        float4 src = amzTexture(0, l2s(amzLayerNorm()));\n        if (int(opMode) == 1) o *= src.a;\n        else if (int(opMode) == 2) o = o + src * (1.0 - o.a);\n        if (int(maskFrom) == 1) o = mix(src, o, maskAt(p));\n        amzOutput = o;\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+}

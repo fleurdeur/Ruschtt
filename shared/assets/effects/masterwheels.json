@@ -1,0 +1,94 @@
+{
+  "id": "masterwheels",
+  "name": "Master Wheels",
+  "aliases": [
+    "Color Wheels"
+  ],
+  "category": "color",
+  "description": "Shadow/midtone/highlight wheels plus luminance levels, weighted by luma (squares). Wheel math (zero-mean RGB direction, lift/gamma/gain weights) ported from FilmCraft's Lumetri wheels (MIT/Apache-2.0).",
+  "params": [
+    {
+      "id": "shadowsHue",
+      "label": "Shadows Hue",
+      "type": "angle",
+      "default": 210,
+      "min": 0,
+      "max": 360,
+      "step": 1
+    },
+    {
+      "id": "shadowsAmount",
+      "label": "Shadows Amount",
+      "type": "float",
+      "default": 0.0,
+      "min": 0,
+      "max": 1,
+      "step": 0.01
+    },
+    {
+      "id": "shadowsLevel",
+      "label": "Shadows Level",
+      "type": "float",
+      "default": 0.0,
+      "min": -1,
+      "max": 1,
+      "step": 0.01
+    },
+    {
+      "id": "midtonesHue",
+      "label": "Midtones Hue",
+      "type": "angle",
+      "default": 120,
+      "min": 0,
+      "max": 360,
+      "step": 1
+    },
+    {
+      "id": "midtonesAmount",
+      "label": "Midtones Amount",
+      "type": "float",
+      "default": 0.0,
+      "min": 0,
+      "max": 1,
+      "step": 0.01
+    },
+    {
+      "id": "midtonesLevel",
+      "label": "Midtones Level",
+      "type": "float",
+      "default": 0.0,
+      "min": -1,
+      "max": 1,
+      "step": 0.01
+    },
+    {
+      "id": "highlightsHue",
+      "label": "Highlights Hue",
+      "type": "angle",
+      "default": 35,
+      "min": 0,
+      "max": 360,
+      "step": 1
+    },
+    {
+      "id": "highlightsAmount",
+      "label": "Highlights Amount",
+      "type": "float",
+      "default": 0.0,
+      "min": 0,
+      "max": 1,
+      "step": 0.01
+    },
+    {
+      "id": "highlightsLevel",
+      "label": "Highlights Level",
+      "type": "float",
+      "default": 0.0,
+      "min": -1,
+      "max": 1,
+      "step": 0.01
+    }
+  ],
+  "sksl": "uniform shader image;\nuniform float2 size;\nuniform float time;\nuniform float shadowsHue;\nuniform float shadowsAmount;\nuniform float shadowsLevel;\nuniform float midtonesHue;\nuniform float midtonesAmount;\nuniform float midtonesLevel;\nuniform float highlightsHue;\nuniform float highlightsAmount;\nuniform float highlightsLevel;\nfloat3 wheelDir(float hue, float amount) {\n    float a = radians(hue);\n    float len = clamp(amount, 0.0, 1.0);\n    return float3(cos(a), cos(a - 2.0943951), cos(a + 2.0943951)) * len;\n}\nhalf4 main(float2 coord) {\n    half4 c = image.eval(coord);\n    if (c.a <= 0.0) return c;\n    float3 v = float3(c.rgb) / float(c.a);\n    float l = clamp(dot(v, float3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);\n    float wsh = pow(1.0 - l, 2.0);\n    float whi = l * l;\n    float wmid = max(1.0 - wsh - whi, 0.0);\n    float3 ws = wheelDir(shadowsHue, shadowsAmount);\n    float3 wm = wheelDir(midtonesHue, midtonesAmount);\n    float3 wh = wheelDir(highlightsHue, highlightsAmount);\n    for (int k = 0; k < 3; k++) {\n        float sk = k == 0 ? ws.r : (k == 1 ? ws.g : ws.b);\n        float mk = k == 0 ? wm.r : (k == 1 ? wm.g : wm.b);\n        float hk = k == 0 ? wh.r : (k == 1 ? wh.g : wh.b);\n        v[k] += (sk * 0.3 + shadowsLevel * 0.3) * wsh;\n        v[k] += (mk * 0.3 + midtonesLevel * 0.3) * wmid;\n        v[k] *= 1.0 + (hk * 0.5 + highlightsLevel * 0.5) * whi;\n        if (k == 0) v.r = v[k];\n        if (k == 1) v.g = v[k];\n        if (k == 2) v.b = v[k];\n    }\n    v = clamp(v, 0.0, 1.0);\n    return half4(half3(v) * c.a, c.a);\n}",
+  "since": "5.27.7"
+}

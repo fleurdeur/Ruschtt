@@ -1,0 +1,71 @@
+{
+ "id": "afterz-136",
+ "name": "Voronoi Cells",
+ "category": "stylize",
+ "description": "Renders procedurally-generated pattern of Voronoi cells based on randomly placed points.",
+ "params": [
+  {
+   "id": "scale",
+   "label": "Scale",
+   "type": "float",
+   "default": 16,
+   "shaderId": "amzp_scale",
+   "min": 1,
+   "max": 200,
+   "step": 0.25
+  },
+  {
+   "id": "phase",
+   "label": "Phase",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_phase",
+   "min": -99,
+   "max": 99,
+   "step": 0.005
+  },
+  {
+   "id": "lineWidth",
+   "label": "Line Width",
+   "type": "float",
+   "default": 0.01,
+   "shaderId": "amzp_lineWidth",
+   "min": 0,
+   "max": 1,
+   "step": 0.005
+  },
+  {
+   "id": "color",
+   "label": "Color 1",
+   "type": "color",
+   "default": "#FFFFFFFF",
+   "shaderId": "amzp_color"
+  },
+  {
+   "id": "color2",
+   "label": "Color 2",
+   "type": "color",
+   "default": "#FF000000",
+   "shaderId": "amzp_color2"
+  },
+  {
+   "id": "lineColor",
+   "label": "Line Color",
+   "type": "color",
+   "default": "#FF0000FF",
+   "shaderId": "amzp_lineColor"
+  },
+  {
+   "id": "seed",
+   "label": "Seed",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_seed",
+   "min": 0,
+   "max": 5,
+   "step": 0.01
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 size;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float amzp_scale;\nuniform float amzp_phase;\nuniform float amzp_lineWidth;\nlayout(color) uniform half4 amzp_color;\nlayout(color) uniform half4 amzp_color2;\nlayout(color) uniform half4 amzp_lineColor;\nuniform float amzp_seed;\n        float random (in float2 st) {\n            return fract(sin(dot(st.xy,\n                                 float2(12.9898,78.233)))*\n                43758.5453123);\n        }\n        float noise (float2 st) {\n            float2 i = floor(st);\n            float2 f = fract(st);\n            float a = random(i);\n            float b = random(i + float2(1.0, 0.0));\n            float c = random(i + float2(0.0, 1.0));\n            float d = random(i + float2(1.0, 1.0));\n            float2 u = f * f * (3.0 - 2.0 * f);\n            return mix(a, b, u.x) +\n                    (c - a)* u.y * (1.0 - u.x) +\n                    (d - b) * u.x * u.y;\n        }\n        float fbm (float2 st, float2 parallax, int octaveCount, float intens) {\n            float value = 0.;\n            float amplitude = 0.5;\n            float frequency = 0.;\n            { int i = 0; for (int __amz_guard = 0; __amz_guard < 256; ++__amz_guard) { if (!(i < octaveCount)) break;\n                value += amplitude * noise(st);\n                st *= 2.0;\n                st += parallax;\n                amplitude *= intens;\n             i++; } }\n            return value;\n        }\n        float2 rand2v(float2 co) {\n            return float2(noise(co),noise(co+float2(613.312,736.019)));\n        }\n        void amzRender() {\n            float4 texColor = amzTexture(0,amzScreenNorm());\n            float2 st = amzLayerNorm().st;\n            st.x *= layer.x/layer.y;\n            st -= float2(0.5,0.5);\n            st *= amzp_scale;\n            float2 tile = floor(st);\n            float2 tpart = fract(st);\n            float maxDist = 100.0;\n            float2 nearestTile = float2(0.0,0.0);\n            float2 nearestTileOffs = float2(0.0,0.0);\n            float2 nearest_r = float2(0.0,0.0);\n            float actualPhase = amzp_phase * 6.28318;\n            float2 seedVec = float2(123.215,272.055)*amzp_seed;\n            for( int i=-1; i<=1; i++ ) {\n                for( int j=-1; j<=1; j++ ) {\n                    float2 checkTileOffs = float2(float(i),float(j));\n                        float2 p = rand2v(tile + checkTileOffs + seedVec);\n                        p = 0.5 + 0.5*sin(actualPhase + 6.2831*p);\n                        float2 r = checkTileOffs + p - tpart;\n                        float dist = dot(r,r);\n                        if( dist < maxDist ) {\n                            maxDist = dist;\n                            nearest_r = r;\n                            nearestTile = checkTileOffs + tile;\n                            nearestTileOffs = checkTileOffs;\n                        }\n                }\n            }\n            float actualMaxDist = 100.0;\n            for( int i=-2; i<=2; i++ ) {\n                for( int j=-2; j<=2; j++ ) {\n                    float2 checkTileOffs = nearestTileOffs + float2(float(i),float(j));\n                        float2 p = rand2v(tile + checkTileOffs + seedVec);\n                        p = 0.5 + 0.5*sin(actualPhase + 6.2831*p);\n                        float2 r = checkTileOffs + p - tpart;\n                        if( dot(nearest_r-r,nearest_r-r) > 0.00001 ) {\n                            float dist = dot(0.5*(nearest_r+r), normalize(r-nearest_r));\n                            actualMaxDist = min(dist,actualMaxDist);\n                        }\n                }\n            }\n            float colorPct = random(nearestTile + float2(721.117,433.215)*amzp_seed);\n            float4 result = mix(amzp_color,amzp_color2,colorPct);\n            float4 line = amzp_lineWidth<0.00001 ? float4(0.0) : amzp_lineColor * (1.0-smoothstep(amzp_lineWidth-0.02,amzp_lineWidth+0.001,actualMaxDist));\n            result = line + ((1.0-line.a)*result);\n            result = result * texColor.a;\n            amzOutput = result;\n        }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n",
+ "stages": []
+}

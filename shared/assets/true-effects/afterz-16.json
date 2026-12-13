@@ -1,0 +1,76 @@
+{
+ "id": "afterz-16",
+ "name": "Block Dissolve",
+ "category": "stylize",
+ "description": "Randomly removes grid-aligned rectangular pieces from the layer by making them transparent. Keyframe animation can be applied to remove progressively more and more rectangles over time.",
+ "params": [
+  {
+   "id": "amount",
+   "label": "Strength",
+   "type": "float",
+   "default": 0.75,
+   "shaderId": "amzp_amount",
+   "min": 0,
+   "max": 1,
+   "step": 0.005
+  },
+  {
+   "id": "size",
+   "label": "Size",
+   "type": "float",
+   "default": 10,
+   "shaderId": "amzp_size",
+   "min": 1,
+   "max": 500,
+   "step": 1
+  },
+  {
+   "id": "stretch",
+   "label": "Stretch",
+   "type": "point",
+   "default": [
+    1,
+    1
+   ],
+   "shaderId": "amzp_stretch",
+   "min": 0.01,
+   "max": 10,
+   "step": 0.01
+  },
+  {
+   "id": "seed",
+   "label": "Seed",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_seed",
+   "min": 0,
+   "max": 5,
+   "step": 0.01
+  },
+  {
+   "id": "fade",
+   "label": "Fade",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_fade",
+   "min": 0,
+   "max": 0.5,
+   "step": 0.01
+  },
+  {
+   "id": "offset",
+   "label": "Offset",
+   "type": "point",
+   "default": [
+    0,
+    0
+   ],
+   "shaderId": "amzp_offset",
+   "min": -10000,
+   "max": 10000,
+   "step": 0.01
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 size;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float amzp_amount;\nuniform float amzp_size;\nuniform float2 amzp_stretch;\nuniform float amzp_seed;\nuniform float amzp_fade;\nuniform float2 amzp_offset;\n        float rand(float2 co)\n        {\n            float a = 719.310;\n            float b = 178.233;\n            float c = 33758.5453;\n            float dt= dot(co.xy ,float2(a,b));\n            float sn= mod(dt,3.14);\n            return fract(sin(sn) * c);\n        }\n        void amzRender() {\n            float4 texColor = amzTexture(0,amzScreenNorm());\n            float2 st = floor((float2(amzScreenNorm().x,1.0-amzScreenNorm().y)*screen.zw)-amzLayerCenter())/layer;\n            float t = amzp_seed*3197.3791;\n            t = mod(t,2.8)+2.7;\n            float tileSize = min(layer.x, layer.y)/amzp_size;\n            st.x *= layer.x/layer.y;\n            st -= amzp_offset/1000.0;\n            st *= tileSize;\n            float2 scaleVec;\n            st.x /= amzp_stretch.x;\n            st.y /= amzp_stretch.y;\n            st = floor(st);\n            float r = rand( st*t );\n            float adjFade = max(amzp_fade,0.00001);\n            float adjAmount = amzp_amount;\n            adjAmount -= 0.5;\n            adjAmount *= 1.0+(adjFade*2.0);\n            adjAmount += 0.5;\n            r = smoothstep(adjAmount-adjFade, adjAmount+adjFade, r);\n            amzOutput = texColor*r;\n        }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n",
+ "stages": []
+}

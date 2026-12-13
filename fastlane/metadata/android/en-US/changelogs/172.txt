@@ -1,0 +1,6 @@
+5.33.1
+- Fixed Beat Markers crash.
+- All effects usable.
+- Samples vs Preview Quality separated.
+- Memory trimming.
+- Time Remap verified.

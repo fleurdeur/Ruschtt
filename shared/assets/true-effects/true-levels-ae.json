@@ -1,0 +1,256 @@
+{
+ "id": "true-levels-ae",
+ "name": "Levels AE",
+ "category": "color",
+ "description": "Levels like After Effects (Individual Controls): input black / white, gamma and output black / white for the whole image and for red, green, blue and alpha on their own, with clip to output switches.",
+ "params": [
+  {
+   "id": "lvClipBlack",
+   "label": "Clip To Output Black",
+   "type": "switch",
+   "default": true
+  },
+  {
+   "id": "lvClipWhite",
+   "label": "Clip To Output White",
+   "type": "switch",
+   "default": true
+  },
+  {
+   "id": "lvMix",
+   "label": "Mix",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "lvMInBlack",
+   "label": "RGB Input Black",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 255.0,
+   "step": 0.5
+  },
+  {
+   "id": "lvMInWhite",
+   "label": "RGB Input White",
+   "type": "float",
+   "default": 255.0,
+   "min": 0.0,
+   "max": 255.0,
+   "step": 0.5
+  },
+  {
+   "id": "lvMGamma",
+   "label": "RGB Gamma",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.1,
+   "max": 10.0,
+   "step": 0.01
+  },
+  {
+   "id": "lvMOutBlack",
+   "label": "RGB Output Black",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 255.0,
+   "step": 0.5
+  },
+  {
+   "id": "lvMOutWhite",
+   "label": "RGB Output White",
+   "type": "float",
+   "default": 255.0,
+   "min": 0.0,
+   "max": 255.0,
+   "step": 0.5
+  },
+  {
+   "id": "lvRInBlack",
+   "label": "Red Input Black",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 255.0,
+   "step": 0.5
+  },
+  {
+   "id": "lvRInWhite",
+   "label": "Red Input White",
+   "type": "float",
+   "default": 255.0,
+   "min": 0.0,
+   "max": 255.0,
+   "step": 0.5
+  },
+  {
+   "id": "lvRGamma",
+   "label": "Red Gamma",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.1,
+   "max": 10.0,
+   "step": 0.01
+  },
+  {
+   "id": "lvROutBlack",
+   "label": "Red Output Black",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 255.0,
+   "step": 0.5
+  },
+  {
+   "id": "lvROutWhite",
+   "label": "Red Output White",
+   "type": "float",
+   "default": 255.0,
+   "min": 0.0,
+   "max": 255.0,
+   "step": 0.5
+  },
+  {
+   "id": "lvGInBlack",
+   "label": "Green Input Black",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 255.0,
+   "step": 0.5
+  },
+  {
+   "id": "lvGInWhite",
+   "label": "Green Input White",
+   "type": "float",
+   "default": 255.0,
+   "min": 0.0,
+   "max": 255.0,
+   "step": 0.5
+  },
+  {
+   "id": "lvGGamma",
+   "label": "Green Gamma",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.1,
+   "max": 10.0,
+   "step": 0.01
+  },
+  {
+   "id": "lvGOutBlack",
+   "label": "Green Output Black",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 255.0,
+   "step": 0.5
+  },
+  {
+   "id": "lvGOutWhite",
+   "label": "Green Output White",
+   "type": "float",
+   "default": 255.0,
+   "min": 0.0,
+   "max": 255.0,
+   "step": 0.5
+  },
+  {
+   "id": "lvBInBlack",
+   "label": "Blue Input Black",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 255.0,
+   "step": 0.5
+  },
+  {
+   "id": "lvBInWhite",
+   "label": "Blue Input White",
+   "type": "float",
+   "default": 255.0,
+   "min": 0.0,
+   "max": 255.0,
+   "step": 0.5
+  },
+  {
+   "id": "lvBGamma",
+   "label": "Blue Gamma",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.1,
+   "max": 10.0,
+   "step": 0.01
+  },
+  {
+   "id": "lvBOutBlack",
+   "label": "Blue Output Black",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 255.0,
+   "step": 0.5
+  },
+  {
+   "id": "lvBOutWhite",
+   "label": "Blue Output White",
+   "type": "float",
+   "default": 255.0,
+   "min": 0.0,
+   "max": 255.0,
+   "step": 0.5
+  },
+  {
+   "id": "lvAInBlack",
+   "label": "Alpha Input Black",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 255.0,
+   "step": 0.5
+  },
+  {
+   "id": "lvAInWhite",
+   "label": "Alpha Input White",
+   "type": "float",
+   "default": 255.0,
+   "min": 0.0,
+   "max": 255.0,
+   "step": 0.5
+  },
+  {
+   "id": "lvAGamma",
+   "label": "Alpha Gamma",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.1,
+   "max": 10.0,
+   "step": 0.01
+  },
+  {
+   "id": "lvAOutBlack",
+   "label": "Alpha Output Black",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 255.0,
+   "step": 0.5
+  },
+  {
+   "id": "lvAOutWhite",
+   "label": "Alpha Output White",
+   "type": "float",
+   "default": 255.0,
+   "min": 0.0,
+   "max": 255.0,
+   "step": 0.5
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 amSize;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float lvClipBlack;\nuniform float lvClipWhite;\nuniform float lvMix;\nuniform float lvMInBlack;\nuniform float lvMInWhite;\nuniform float lvMGamma;\nuniform float lvMOutBlack;\nuniform float lvMOutWhite;\nuniform float lvRInBlack;\nuniform float lvRInWhite;\nuniform float lvRGamma;\nuniform float lvROutBlack;\nuniform float lvROutWhite;\nuniform float lvGInBlack;\nuniform float lvGInWhite;\nuniform float lvGGamma;\nuniform float lvGOutBlack;\nuniform float lvGOutWhite;\nuniform float lvBInBlack;\nuniform float lvBInWhite;\nuniform float lvBGamma;\nuniform float lvBOutBlack;\nuniform float lvBOutWhite;\nuniform float lvAInBlack;\nuniform float lvAInWhite;\nuniform float lvAGamma;\nuniform float lvAOutBlack;\nuniform float lvAOutWhite;\n    float lvl(float c, float ib, float iw, float g, float ob, float ow) {\n        float t = (c * 255.0 - ib) / max(iw - ib, 0.0001);\n        if ((lvClipBlack>0.5)) t = max(t, 0.0);\n        if ((lvClipWhite>0.5)) t = min(t, 1.0);\n        t = t >= 0.0 ? pow(t, 1.0 / max(g, 0.001)) : t;\n        return (ob + t * (ow - ob)) / 255.0;\n    }\n    void amzRender() {\n        float4 src = amzTexture(0, amzScreenNorm());\n        float a = src.a;\n        float3 c = a > 0.00001 ? src.rgb / a : float3(0.0);\n        c.r = lvl(c.r, lvRInBlack, lvRInWhite, lvRGamma, lvROutBlack, lvROutWhite);\n        c.g = lvl(c.g, lvGInBlack, lvGInWhite, lvGGamma, lvGOutBlack, lvGOutWhite);\n        c.b = lvl(c.b, lvBInBlack, lvBInWhite, lvBGamma, lvBOutBlack, lvBOutWhite);\n        c.r = lvl(c.r, lvMInBlack, lvMInWhite, lvMGamma, lvMOutBlack, lvMOutWhite);\n        c.g = lvl(c.g, lvMInBlack, lvMInWhite, lvMGamma, lvMOutBlack, lvMOutWhite);\n        c.b = lvl(c.b, lvMInBlack, lvMInWhite, lvMGamma, lvMOutBlack, lvMOutWhite);\n        float na = clamp(lvl(a, lvAInBlack, lvAInWhite, lvAGamma, lvAOutBlack, lvAOutWhite), 0.0, 1.0);\n        float4 outc = float4(clamp(c, 0.0, 1.0) * na, na);\n        amzOutput = mix(src, outc, clamp(lvMix, 0.0, 1.0));\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+}

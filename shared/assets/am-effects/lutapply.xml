@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  APPLY LUT (Ruschtt) — applies a .cube LUT atlas (written by the Color deck
+  to am-effects/textures/lut-current.png) with per-pixel sampling of the
+  atlas the deck generated. Atlas layout: width = size*size, height = size,
+  pixel (blue*size + red, green) holds lut[red][green][blue]. Sampling is
+  linear in the atlas; intensity blends graded vs original.
+-->
+<effect
+    id="absent.lutapply"
+    name="Apply LUT"
+    name-en="Apply LUT"
+    desc="Applies the .cube LUT chosen in the Color deck to the layer."
+    desc-en="Applies the .cube LUT chosen in the Color deck to the layer."
+    category="color"
+    tags="lut,cube,color grading">
+
+    <params>
+        <texture id="inputImg" src="content" />
+        <texture id="lut" src="textures/lut-current.png" />
+        <slider id="intensity" label="Intensity" default="1.0" min="0.0" max="1.0" step="0.01" snap="1.0" />
+        <slider id="lutsize" label="LUT Size" default="33.0" min="2.0" max="65.0" step="1.0" snap="33.0" />
+    </params>
+
+    <shader><![CDATA[
+void main() {
+    ivec2 T = textureSize(inputImg, 0);
+    vec4 fonte = texelFetch(inputImg, ivec2(min(floor(acScreenNorm * vec2(T)), vec2(T) - 1.0)), 0);
+    float a = fonte.a;
+    vec3 rgb = a > 0.001 ? fonte.rgb / a : fonte.rgb;
+    float n = max(lutsize, 2.0);
+    float b = floor(clamp(rgb.b, 0.0, 1.0) * (n - 1.0) + 0.5);
+    vec2 uv = vec2((b * n + clamp(rgb.r, 0.0, 1.0) * (n - 1.0)) / (n * n), (clamp(rgb.g, 0.0, 1.0) * (n - 1.0) + 0.5) / n);
+    vec3 graded = texture(lut, uv).rgb;
+    fragColor = vec4(mix(fonte.rgb, graded * a, clamp(intensity, 0.0, 1.0)), a);
+}
+]]></shader>
+</effect>

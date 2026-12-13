@@ -1,0 +1,303 @@
+{
+ "id": "true-parallax-stars-camera-link",
+ "name": "Parallax Stars (Camera Link)",
+ "category": "stylize",
+ "description": "Procedural parallax star field that follows the scene camera or this layer's null parent in X, Y, Z and rotation. Needs Patcher > Effect Camera Link ON. Use it as a template for any camera linked effect.",
+ "params": [
+  {
+   "id": "scale",
+   "label": "Scale",
+   "type": "float",
+   "default": 0.5,
+   "min": 0.1,
+   "max": 50.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "angle",
+   "label": "Rotate",
+   "type": "angle",
+   "default": 0.0,
+   "min": -3600.0,
+   "max": 3600.0,
+   "step": 0.5
+  },
+  {
+   "id": "position",
+   "label": "Offset",
+   "type": "point",
+   "default": [
+    0.0,
+    0.0
+   ],
+   "min": -10000.0,
+   "max": 10000.0,
+   "step": 0.01,
+   "componentMin": [
+    -10000.0,
+    -10000.0
+   ],
+   "componentMax": [
+    10000.0,
+    10000.0
+   ]
+  },
+  {
+   "id": "stretch",
+   "label": "Stretch",
+   "type": "point",
+   "default": [
+    1.0,
+    1.0
+   ],
+   "min": 0.01,
+   "max": 10.0,
+   "step": 0.01,
+   "componentMin": [
+    0.01,
+    0.01
+   ],
+   "componentMax": [
+    10.0,
+    10.0
+   ]
+  },
+  {
+   "id": "alpha",
+   "label": "Alpha",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "hardness",
+   "label": "Hard/Brightness",
+   "type": "float",
+   "default": 1.0,
+   "min": 1.0,
+   "max": 3.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "blendMode",
+   "label": "blendMode",
+   "type": "choice",
+   "default": 3.0,
+   "options": [
+    "NORMAL",
+    "LAYER",
+    "MULTIPLY",
+    "SCREEN"
+   ],
+   "optionValues": [
+    0.0,
+    3.0,
+    1.0,
+    2.0
+   ]
+  },
+  {
+   "id": "alphaComp",
+   "label": "Alpha Comp",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "srcSel",
+   "label": "Follow",
+   "type": "choice",
+   "default": 2.0,
+   "options": [
+    "Camera",
+    "Null",
+    "Both"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0
+   ]
+  },
+  {
+   "id": "posInf",
+   "label": "Position Influence",
+   "type": "float",
+   "default": 1.0,
+   "min": -5.0,
+   "max": 5.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "zInf",
+   "label": "Z Influence",
+   "type": "float",
+   "default": 1.0,
+   "min": -5.0,
+   "max": 5.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "rotInf",
+   "label": "Rotation Influence",
+   "type": "float",
+   "default": 1.0,
+   "min": -5.0,
+   "max": 5.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "depthRange",
+   "label": "Depth Range",
+   "type": "float",
+   "default": 4000.0,
+   "min": 200.0,
+   "max": 30000.0,
+   "step": 10.0
+  },
+  {
+   "id": "cellSize",
+   "label": "Cell Size",
+   "type": "float",
+   "default": 260.0,
+   "min": 40.0,
+   "max": 2000.0,
+   "step": 1.0
+  },
+  {
+   "id": "density",
+   "label": "Density",
+   "type": "float",
+   "default": 0.45,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "starSize",
+   "label": "Star Size",
+   "type": "float",
+   "default": 3.0,
+   "min": 0.2,
+   "max": 60.0,
+   "step": 0.1
+  },
+  {
+   "id": "glowSize",
+   "label": "Glow Size",
+   "type": "float",
+   "default": 4.0,
+   "min": 0.0,
+   "max": 30.0,
+   "step": 0.1
+  },
+  {
+   "id": "brightness",
+   "label": "Brightness",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 5.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "twinkle",
+   "label": "Twinkle",
+   "type": "float",
+   "default": 0.3,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "twinkleSpeed",
+   "label": "Twinkle Speed",
+   "type": "float",
+   "default": 2.0,
+   "min": 0.0,
+   "max": 20.0,
+   "step": 0.1
+  },
+  {
+   "id": "seed",
+   "label": "Random Seed",
+   "type": "float",
+   "default": 1.0,
+   "min": 1.0,
+   "max": 99999.0,
+   "step": 1.0
+  },
+  {
+   "id": "color",
+   "label": "Color",
+   "type": "color",
+   "default": "#FFFFFFFF"
+  },
+  {
+   "id": "color2",
+   "label": "Second Color",
+   "type": "color",
+   "default": "#FF9CC8FF"
+  },
+  {
+   "id": "gradMap",
+   "label": "Gradient Map",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "gmTri",
+   "label": "Tritone",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "gmFg",
+   "label": "FG Color",
+   "type": "color",
+   "default": "#FFFFFFFF"
+  },
+  {
+   "id": "gmMid",
+   "label": "Mid Color",
+   "type": "color",
+   "default": "#FF808080"
+  },
+  {
+   "id": "gmBg",
+   "label": "BG Color",
+   "type": "color",
+   "default": "#00000000"
+  },
+  {
+   "id": "layers",
+   "label": "Depth Layers",
+   "type": "float",
+   "default": 6.0,
+   "min": 1.0,
+   "max": 12.0,
+   "step": 1.0
+  },
+  {
+   "id": "overdrawOn",
+   "label": "Overdraw",
+   "type": "switch",
+   "default": false
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 amSize;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float scale;\nuniform float angle;\nuniform float2 position;\nuniform float2 stretch;\nuniform float alpha;\nuniform float hardness;\nuniform float blendMode;\nuniform float alphaComp;\nuniform float srcSel;\nuniform float posInf;\nuniform float zInf;\nuniform float rotInf;\nuniform float depthRange;\nuniform float cellSize;\nuniform float density;\nuniform float starSize;\nuniform float glowSize;\nuniform float brightness;\nuniform float twinkle;\nuniform float twinkleSpeed;\nuniform float seed;\nlayout(color) uniform half4 color;\nlayout(color) uniform half4 color2;\nuniform float gradMap;\nuniform float gmTri;\nlayout(color) uniform half4 gmFg;\nlayout(color) uniform half4 gmMid;\nlayout(color) uniform half4 gmBg;\nuniform float layers;\nuniform float overdrawOn;\n    uniform float3 nmCamPos;\n    uniform float3 nmCamRot;\n    uniform float nmCamZoom;\n    uniform float nmCamPersp;\n    uniform float nmCamOn;\n    uniform float3 nmLayPos;\n    uniform float3 nmLayRot;\n    uniform float2 nmScene;\n    float hash(float2 p) {\n        float3 p3 = fract(float3(p.xyx) * 0.1031);\n        p3 += dot(p3, p3.yzx + 33.33);\n        return fract((p3.x + p3.y) * p3.z);\n    }\n    float2 nmRot(float2 q, float a) { float c = cos(a), s = sin(a); return float2(c * q.x - s * q.y, s * q.x + c * q.y); }\n    float2 nmStd(float2 p, float pxk) {\n        float z = max(scale * 2.0, 0.002);\n        p -= position * pxk;\n        p = nmRot(p, -radians(angle));\n        return p / (z * max(stretch, float2(0.01)));\n    }\n    float2 nmStdUp(float2 d, float pxk) { float2 p = nmStd(float2(d.x, -d.y), pxk); return float2(p.x, -p.y); }\n    float4 nmBlend(float4 tex, float4 fx) {\n        float4 f = clamp(fx * hardness, 0.0, 1.0) * clamp(alpha, 0.0, 1.0);\n        float4 b = tex * clamp(alphaComp, 0.0, 1.0);\n        if (int(blendMode) == 0) return f;\n        if (int(blendMode) == 1) return float4(b.rgb * (f.rgb + (1.0 - f.a)), b.a);\n        if (int(blendMode) == 2) return float4(b.rgb + f.rgb - b.rgb * f.rgb, b.a + f.a - b.a * f.a);\n        return f + b * (1.0 - f.a);\n    }\n    float4 nmGradMap(float4 fx) {\n        if (!(gradMap>0.5)) return fx;\n        float3 un = fx.a > 0.0001 ? fx.rgb / fx.a : float3(0.0);\n        float v = clamp(fx.a * (0.25 + 0.75 * dot(un, float3(0.299, 0.587, 0.114))), 0.0, 1.0);\n        float4 pB = float4(gmBg.rgb * gmBg.a, gmBg.a), pM = float4(gmMid.rgb * gmMid.a, gmMid.a), pF = float4(gmFg.rgb * gmFg.a, gmFg.a);\n        float4 c = (gmTri>0.5) ? (v < 0.5 ? mix(pB, pM, v * 2.0) : mix(pM, pF, v * 2.0 - 1.0)) : mix(pB, pF, v);\n        return c;\n    }\n    float4 lightFx(float3 L) { L = clamp(L, 0.0, 1.0); return float4(L, max(L.r, max(L.g, L.b))); }\n    void amzRender() {\n        float4 src = amzTexture(0, amzScreenNorm());\n        if (!(overdrawOn>0.5) && src.a <= 0.0001) { amzOutput=float4(0.0); return; }\n        float sc = nmScene.y > 1.0 ? screen.zw.y / nmScene.y : screen.zw.y / max(screen.zw.y, 1.0);\n        float2 so = float2(fract(seed * 0.1317), fract(seed * 0.4371)) * 97.0;\n        float2 q = (float2(amzScreenNorm().x, 1.0 - amzScreenNorm().y) * screen.zw - screen.zw * 0.5) / sc;\n        q = nmStd(q, 1.0);\n        float3 P = nmCamPos;\n        float3 R = nmCamRot;\n        float zoom = nmCamZoom > 1.0 ? nmCamZoom : 1500.0;\n        float fw = nmCamPos.z + zoom;\n        if (int(srcSel) == 1) { P = nmLayPos; R = nmLayRot; fw = nmLayPos.z; }\n        else if (int(srcSel) == 2) { P = nmCamPos + nmLayPos; R = nmCamRot + nmLayRot; fw = nmCamPos.z + zoom + nmLayPos.z; }\n        fw *= zInf;\n        float2 cp = P.xy * posInf;\n        float2 shift = float2(tan(radians(clamp(R.y * rotInf, -80.0, 80.0))),\n                         -tan(radians(clamp(R.x * rotInf, -80.0, 80.0)))) * zoom;\n        float roll = radians(-R.z * rotInf);\n        q = float2(cos(roll) * q.x - sin(roll) * q.y, sin(roll) * q.x + cos(roll) * q.y);\n        float3 col = float3(0.0);\n        float lc = max(layers, 1.0);\n        for (int L = 0; L < 12; L++) {\n            if (float(L) >= lc) break;\n            float d = (float(L) + 0.5) / lc;\n            float Dz = depthRange * (0.1 + 0.9 * d);\n            float dist = Dz + zoom - fw;\n            if (dist < 1.0) continue;\n            float psc = zoom / dist;\n            float2 w = (q + shift) / psc + cp;\n            float2 gi = floor(w / cellSize);\n            for (int j = -1; j <= 1; j++) {\n                for (int i = -1; i <= 1; i++) {\n                    float2 id = gi + float2(float(i), float(j));\n                    float2 sid = id + float2(float(L) * 37.0) + so;\n                    float h0 = hash(sid);\n                    if (h0 > density) continue;\n                    float2 r = float2(hash(sid + 7.7), hash(sid + 19.1));\n                    float2 sp = (id + r) * cellSize;\n                    float dd = length((w - sp) * psc);\n                    float rad = starSize * (0.5 + hash(sid + 3.3)) * (1.0 - 0.5 * d);\n                    float core = 1.0 - smoothstep(0.0, rad, dd);\n                    float glow = glowSize > 0.0 ? exp(-dd / (rad * glowSize * 0.25 + 0.0001)) * 0.35 : 0.0;\n                    glow *= 1.0 - smoothstep(0.5, 1.0, dd / (cellSize * psc));\n                    float tw = 1.0 - twinkle * 0.5 * (1.0 + sin(time * twinkleSpeed + hash(sid + 5.5) * 6.2832));\n                    float3 c = mix(color.rgb, color2.rgb, hash(sid + 11.1));\n                    col += c * (core + glow) * tw * brightness * (1.0 - 0.6 * d);\n                }\n            }\n        }\n        amzOutput = nmBlend(src, nmGradMap(lightFx(col)));\n        if (!(overdrawOn>0.5)) amzOutput *= src.a;\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+}

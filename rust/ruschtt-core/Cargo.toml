@@ -1,0 +1,19 @@
+[package]
+name = "ruschtt-core"
+version = "1.0.0"
+edition = "2021"
+license = "GPL-3.0-only"
+description = "Ruschtt Rust core: portable engine logic ported from Elysium/Schnitt (easing, speed curves), exposed to Android via JNI"
+
+[lib]
+name = "ruschtt_core"
+crate-type = ["cdylib", "rlib"]
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"

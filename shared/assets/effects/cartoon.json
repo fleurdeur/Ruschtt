@@ -1,0 +1,25 @@
+{
+ "id": "cartoon",
+ "name": "Cartoon",
+ "category": "drawing",
+ "since": "5.3.0",
+ "description": "Flattens the colors into a few bands and draws outlines where the picture changes sharply. Strength sets how many edges get an outline.",
+ "params": [
+  {
+   "id": "strength",
+   "label": "Strength",
+   "type": "float",
+   "default": 20,
+   "min": 0,
+   "max": 100,
+   "step": 0.1
+  },
+  {
+   "id": "color",
+   "label": "Outline Color",
+   "type": "color",
+   "default": "#000000"
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 size;\nuniform float time;\nuniform float strength;\nlayout(color) uniform half4 color;\nfloat4 px(float2 p) { return float4(image.eval(p)); }\nhalf4 main(float2 coord) {\n    float4 c = px(coord);\n    float4 rt = px(coord + float2(1.0, 0.0));\n    float4 up = px(coord + float2(0.0, -1.0));\n    float4 dr = abs(c - rt);\n    float4 du = abs(c - up);\n    float g = max(max(max(dr.r, dr.g), max(dr.b, dr.a)), max(max(du.r, du.g), max(du.b, du.a)));\n    float t = clamp((g * strength - 1.5) * 0.5, 0.0, 1.0) * float(color.a);\n    float3 base = c.a > 0.0 ? min(floor(c.rgb / c.a * 7.0) / 6.0, float3(1.0)) * c.a : float3(0.0);\n    float3 rgb = mix(base, float3(color.rgb) * float(color.a), t);\n    float a = mix(c.a, float(color.a), t);\n    return half4(half3(rgb), half(a));\n}"
+}

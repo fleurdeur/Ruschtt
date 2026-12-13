@@ -1,0 +1,2 @@
+5.33.2
+- Unsharp Mask reuses blurred copy; Warp Blur/Wave Warp/Noise Displace no-op outs; motion no-op skips; Samples 1/32; Beat Markers crash; all effects.

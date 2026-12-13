@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ============================================================================
+   CARD WIPE — o Card Wipe.aex do After Effects (APC CardWipeCam, Brian Maffitt / Atomic Power)
+  ============================================================================
+
+  Pedido do snow: Card Wipe igual ao After Effects.
+
+  DE ONDE VEIO (tools/cardwipe): o plugin descompilado (Ghidra) e portado na ordem das contas. 429 das 452 funções do
+  Card Wipe.aex são as MESMAS do Card Dance.aex (câmera, luz, material e o renderizador de varredura da Adobe), então
+  o porte usa o model/carddance/ e acrescenta só o que é do Card Wipe (model/cardwipe/): a conclusão que vira cada
+  cartão de 0 a 180°, as 9 ordens (a 9ª pelo gradiente), o Timing Randomness e o eixo/direção sorteados (o gerador do
+  plugin, semente = Random Seed), o Position Jitter e o Rotation Jitter no tempo, e o verso com a Back Layer espelhada.
+
+  O ORÁCULO é o Card Wipe.aex chamado fora do AE (tools/cardwipe/leitura/host.py). Contra ele, 46 de 46 renders saem
+  com 0 byte diferente: as ordens, eixos, direções, verso, tremores no tempo, câmera, Corner Pins, luz e 320×180.
+
+  Roda na CPU (PasseDoCardDance no modo Card Wipe), como o plugin. A Back Layer vazia é a própria camada (o padrão do
+  plugin, PF_LayerDefault_MYSELF).
+
+  O QUE NÃO ENTROU: a qualidade Draft do plugin (o app desenha sempre em Best) e o caminho de 16 bpc.
+-->
+<effect
+    id="nova.effect.cardwipe"
+    name="Card Wipe"
+    name-en="Card Wipe"
+    desc="Transição em que a camada vira como cartões de estádio, mostrando o verso, com o mesmo resultado do After Effects."
+    desc-en="Transition that flips the layer like stadium cards to reveal the back, matching After Effects."
+    category="transition"
+    stage="cardwipe"
+    tags="card wipe,cartões,cards,cartas,virar,flip,transição,transition,grade,grid,3d,after effects">
+
+    <params>
+        <texture id="inputImg" src="content" />
+
+        <slider id="transitionCompletion" label="Transition Completion" default="25.0" min="0.0" max="100.0" step="0.1" />
+        <slider id="transitionWidth" label="Transition Width" default="50.0" min="0.0" max="100.0" step="0.1" />
+        <texture id="backLayer" src="layer" label="Back Layer" empty="transparent" />
+        <selector id="rowsColumns" label="Rows &amp; Columns" default="1" options="Independent|Columns Follows Rows" values="1|2" />
+        <slider id="rows" label="Rows" default="9" min="1" max="1000" step="1" type="integer" />
+        <slider id="columns" label="Columns" default="12" min="1" max="1000" step="1" type="integer" />
+        <slider id="cardScale" label="Card Scale" default="1.0" min="0.0" max="10.0" step="0.01" />
+        <selector id="flipAxis" label="Flip Axis" default="1" options="X|Y|Random" values="1|2|3" />
+        <selector id="flipDirection" label="Flip Direction" default="1" options="Positive|Negative|Random" values="1|2|3" />
+        <selector id="flipOrder" label="Flip Order" default="1"
+            options="Left to Right|Right to Left|Top to Bottom|Bottom to Top|Top Left to Bottom Right|Top Right to Bottom Left|Bottom Left to Top Right|Bottom Right to Top Left|Gradient"
+            values="1|2|3|4|5|6|7|8|9" />
+        <texture id="gradientLayer1" src="layer" label="Gradient Layer" empty="transparent" />
+        <slider id="timingRandomness" label="Timing Randomness" default="0.0" min="0.0" max="1.0" step="0.01" />
+        <slider id="randomSeed" label="Random Seed" default="1" min="1" max="1000" step="1" type="integer" />
+
+        <selector id="cameraSystem" label="Camera System" default="1" options="Camera Position|Corner Pins|Comp Camera" values="1|2|3" />
+        <slider id="camXRotation" group="Camera Position" label="X Rotation" default="0.0" min="-36000.0" max="36000.0" step="1.0" type="angle" />
+        <slider id="camYRotation" group="Camera Position" label="Y Rotation" default="0.0" min="-36000.0" max="36000.0" step="1.0" type="angle" />
+        <slider id="camZRotation" group="Camera Position" label="Z Rotation" default="0.0" min="-36000.0" max="36000.0" step="1.0" type="angle" />
+        <point id="camXYPosition" group="Camera Position" label="X, Y Position" defaultX="0.5" defaultY="0.5" min="-10" max="11" />
+        <slider id="camZPosition" group="Camera Position" label="Z Position" default="2.0" min="0.0" max="100.0" step="0.01" />
+        <slider id="camFocalLength" group="Camera Position" label="Focal Length" default="70.0" min="1.0" max="1000.0" step="0.1" />
+        <selector id="camTransformOrder" group="Camera Position" label="Transform Order" default="1" options="Rotate XYZ, Position|Rotate XZY, Position|Rotate YXZ, Position|Rotate YZX, Position|Rotate ZXY, Position|Rotate ZYX, Position|Position, Rotate XYZ|Position, Rotate XZY|Position, Rotate YXZ|Position, Rotate YZX|Position, Rotate ZXY|Position, Rotate ZYX"
+            values="1|2|3|4|5|6|7|8|9|10|11|12" />
+        <point id="upperLeftCorner" group="Corner Pins" label="Upper Left Corner" defaultX="0" defaultY="0" min="-10" max="11" />
+        <point id="upperRightCorner" group="Corner Pins" label="Upper Right Corner" defaultX="1" defaultY="0" min="-10" max="11" />
+        <point id="lowerLeftCorner" group="Corner Pins" label="Lower Left Corner" defaultX="0" defaultY="1" min="-10" max="11" />
+        <point id="lowerRightCorner" group="Corner Pins" label="Lower Right Corner" defaultX="1" defaultY="1" min="-10" max="11" />
+        <switch id="autoFocalLength" group="Corner Pins" label="Auto Focal Length" default="false" />
+        <slider id="cornerFocalLength" group="Corner Pins" label="Focal Length" default="70.0" min="1.0" max="1000.0" step="0.1" />
+
+        <selector id="lightType" group="Lighting" label="Light Type" default="2" options="Point Source|Distant Source|First Comp Light" values="1|2|3" />
+        <slider id="lightIntensity" group="Lighting" label="Light Intensity" default="1.0" min="0.0" max="100.0" step="0.01" />
+        <color id="lightColor" group="Lighting" label="Light Color" default="#FFFFFF" />
+        <point id="lightPosition" group="Lighting" label="Light Position" defaultX="0.5" defaultY="0.5" min="-10" max="11" />
+        <slider id="lightDepth" group="Lighting" label="Light Depth" default="1.0" min="-100.0" max="100.0" step="0.01" />
+        <slider id="ambientLight" group="Lighting" label="Ambient Light" default="0.25" min="0.0" max="100.0" step="0.01" />
+
+        <slider id="diffuseReflection" group="Material" label="Diffuse Reflection" default="0.75" min="0.0" max="100.0" step="0.01" />
+        <slider id="specularReflection" group="Material" label="Specular Reflection" default="0.0" min="0.0" max="100.0" step="0.01" />
+        <slider id="highlightSharpness" group="Material" label="Highlight Sharpness" default="10.0" min="0.0" max="100.0" step="0.1" />
+
+        <slider id="xJitterAmount" group="Position Jitter" label="X Jitter Amount" default="0.0" min="0.0" max="5.0" step="0.01" />
+        <slider id="xJitterSpeed" group="Position Jitter" label="X Jitter Speed" default="1.0" min="0.0" max="1000.0" step="0.01" />
+        <slider id="yJitterAmount" group="Position Jitter" label="Y Jitter Amount" default="0.0" min="0.0" max="5.0" step="0.01" />
+        <slider id="yJitterSpeed" group="Position Jitter" label="Y Jitter Speed" default="1.0" min="0.0" max="1000.0" step="0.01" />
+        <slider id="zJitterAmount" group="Position Jitter" label="Z Jitter Amount" default="0.0" min="0.0" max="25.0" step="0.01" />
+        <slider id="zJitterSpeed" group="Position Jitter" label="Z Jitter Speed" default="1.0" min="0.0" max="1000.0" step="0.01" />
+        <slider id="xRotJitterAmount" group="Rotation Jitter" label="X Rot Jitter Amount" default="0.0" min="0.0" max="360.0" step="0.1" />
+        <slider id="xRotJitterSpeed" group="Rotation Jitter" label="X Rot Jitter Speed" default="1.0" min="0.0" max="1000.0" step="0.01" />
+        <slider id="yRotJitterAmount" group="Rotation Jitter" label="Y Rot Jitter Amount" default="0.0" min="0.0" max="360.0" step="0.1" />
+        <slider id="yRotJitterSpeed" group="Rotation Jitter" label="Y Rot Jitter Speed" default="1.0" min="0.0" max="1000.0" step="0.01" />
+        <slider id="zRotJitterAmount" group="Rotation Jitter" label="Z Rot Jitter Amount" default="0.0" min="0.0" max="360.0" step="0.1" />
+        <slider id="zRotJitterSpeed" group="Rotation Jitter" label="Z Rot Jitter Speed" default="1.0" min="0.0" max="1000.0" step="0.01" />
+    </params>
+
+    <!-- A cópia da entrada: quem desenha é o `PasseDoCardDance` no modo Card Wipe (ver o comentário do topo). -->
+    <shader><![CDATA[
+void main() {
+    fragColor = texture(inputImg, acScreenNorm);
+}
+]]></shader>
+</effect>

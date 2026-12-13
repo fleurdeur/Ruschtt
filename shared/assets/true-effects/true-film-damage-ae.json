@@ -1,0 +1,194 @@
+{
+ "id": "true-film-damage-ae",
+ "name": "Film Damage AE",
+ "category": "stylize",
+ "description": "Old film look: grain, dust and dirt specks, running scratches, hair, flicker, gate weave, burn blotches, vignette and a faded tint, all changing every film frame, like BCC Film Damage.",
+ "params": [
+  {
+   "id": "fps",
+   "label": "Damage Frame Rate",
+   "type": "float",
+   "default": 24.0,
+   "min": 1.0,
+   "max": 60.0,
+   "step": 1.0
+  },
+  {
+   "id": "seed",
+   "label": "Random Seed",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 9999.0,
+   "step": 1.0
+  },
+  {
+   "id": "grain",
+   "label": "Grain Amount",
+   "type": "float",
+   "default": 0.35,
+   "min": 0.0,
+   "max": 2.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "grainSize",
+   "label": "Grain Size (px)",
+   "type": "float",
+   "default": 1.5,
+   "min": 0.5,
+   "max": 20.0,
+   "step": 0.1
+  },
+  {
+   "id": "dust",
+   "label": "Dust Amount",
+   "type": "float",
+   "default": 0.5,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "dustSize",
+   "label": "Dust Size (px)",
+   "type": "float",
+   "default": 3.0,
+   "min": 0.5,
+   "max": 50.0,
+   "step": 0.5
+  },
+  {
+   "id": "whiteDust",
+   "label": "White Dust",
+   "type": "float",
+   "default": 0.3,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "scratches",
+   "label": "Scratch Amount",
+   "type": "float",
+   "default": 0.5,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "scratchWidth",
+   "label": "Scratch Width (px)",
+   "type": "float",
+   "default": 1.5,
+   "min": 0.5,
+   "max": 20.0,
+   "step": 0.1
+  },
+  {
+   "id": "scratchLife",
+   "label": "Scratch Life (Frames)",
+   "type": "float",
+   "default": 12.0,
+   "min": 1.0,
+   "max": 120.0,
+   "step": 1.0
+  },
+  {
+   "id": "hair",
+   "label": "Hair",
+   "type": "float",
+   "default": 0.3,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "flicker",
+   "label": "Flicker",
+   "type": "float",
+   "default": 0.25,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "weave",
+   "label": "Gate Weave (px)",
+   "type": "float",
+   "default": 2.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.1
+  },
+  {
+   "id": "blotch",
+   "label": "Burn Blotches",
+   "type": "float",
+   "default": 0.2,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "vignette",
+   "label": "Vignette",
+   "type": "float",
+   "default": 0.45,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "tint",
+   "label": "Tint Color",
+   "type": "color",
+   "default": "#FFE8C99A"
+  },
+  {
+   "id": "tintAmt",
+   "label": "Tint Amount",
+   "type": "float",
+   "default": 0.45,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "fade",
+   "label": "Fade",
+   "type": "float",
+   "default": 0.2,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "desat",
+   "label": "Desaturate",
+   "type": "float",
+   "default": 0.4,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "overdrawOn",
+   "label": "Overdraw",
+   "type": "switch",
+   "default": false
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 amSize;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float fps;\nuniform float seed;\nuniform float grain;\nuniform float grainSize;\nuniform float dust;\nuniform float dustSize;\nuniform float whiteDust;\nuniform float scratches;\nuniform float scratchWidth;\nuniform float scratchLife;\nuniform float hair;\nuniform float flicker;\nuniform float weave;\nuniform float blotch;\nuniform float vignette;\nlayout(color) uniform half4 tint;\nuniform float tintAmt;\nuniform float fade;\nuniform float desat;\nuniform float overdrawOn;\n    float2 l2s(float2 v) { return (float4(v, 0.0, 1.0) * amzLayerToScreen()).xy; }\n    float pxs() { return screen.zw.x / max(screen.zw.x, 1.0); }\n    float fr;\n    float h1(float x) { return fract(sin(x * 91.345 + seed * 13.7) * 43758.5453); }\n    float h2(float2 p) { return fract(sin(dot(p, float2(127.1, 311.7)) + seed * 3.91 + fr * 17.13) * 43758.5453); }\n    float vn(float2 p) {\n        float2 i = floor(p), f = fract(p);\n        f = f * f * (3.0 - 2.0 * f);\n        return mix(mix(h2(i), h2(i + float2(1.0, 0.0)), f.x), mix(h2(i + float2(0.0, 1.0)), h2(i + float2(1.0, 1.0)), f.x), f.y);\n    }\n    void nmFxMain() {\n        float2 W = layer;\n        float2 uv = amzLayerNorm();\n        float2 p = uv * W;\n        float px = pxs();\n        fr = floor(time * max(fps, 1.0));\n        float U = min(W.x, W.y);\n        float2 wv = (float2(h1(fr * 1.7), h1(fr * 2.3 + 5.0)) - 0.5) * 2.0 * weave * px;\n        float2 suv = clamp((p - wv) / W, 0.0, 1.0);\n        float4 c = amzTexture(0, l2s(suv));\n        float3 u = c.a > 0.0001 ? c.rgb / c.a : float3(0.0);\n        float l = dot(u, float3(0.299, 0.587, 0.114));\n        u = mix(u, float3(l), clamp(desat, 0.0, 1.0));\n        u = mix(u, u * tint.rgb * 1.15 + tint.rgb * 0.05, clamp(tintAmt, 0.0, 1.0));\n        u = mix(u, u * 0.8 + 0.12, clamp(fade, 0.0, 1.0));\n        u *= 1.0 + (h1(fr * 3.1 + 11.0) - 0.5) * 0.5 * flicker;\n        if (blotch > 0.0) {\n            float bn = vn(p / (U * 0.12) + fr * 0.37);\n            float bd = smoothstep(0.78, 0.95, bn) * blotch;\n            u = mix(u, u * float3(0.55, 0.42, 0.3), bd);\n        }\n        float gs = max(grainSize, 0.5) * px;\n        float g = vn(p / gs) + vn(p / (gs * 0.5) + 7.0) * 0.5 - 0.75;\n        u += g * 0.25 * grain;\n        if (dust > 0.0) {\n            float ds = max(dustSize, 0.5) * px;\n            float2 cellSz = float2(ds * 12.0);\n            float2 ci = floor(p / cellSz);\n            for (int j = 0; j < 4; j++) {\n                float2 cc = ci + float2(float(j - (j / 2) * 2), float(j / 2)) - 0.5 + step(0.5, fract(p / cellSz)) - 0.5;\n                cc = floor(cc + 0.5);\n                if (h2(cc + 3.3) > dust * 0.35) continue;\n                float2 sp = (cc + float2(h2(cc + 1.1), h2(cc + 2.2))) * cellSz;\n                float rr = ds * (0.4 + h2(cc + 4.4));\n                float2 dq = (p - sp) / rr;\n                dq.x *= 0.6 + h2(cc + 5.5) * 0.8;\n                float m = 1.0 - smoothstep(0.6, 1.0, length(dq) + (vn(dq * 2.0 + cc) - 0.5) * 0.5);\n                bool white = h2(cc + 6.6) < whiteDust;\n                u = mix(u, white ? float3(0.95) : float3(0.04), m * 0.9);\n            }\n        }\n        if (scratches > 0.0) {\n            float life = max(scratchLife, 1.0);\n            for (int k = 0; k < 6; k++) {\n                float fk = float(k);\n                if (fk >= 1.0 + scratches * 5.0) break;\n                float gen = floor((fr + fk * 7.0) / life);\n                float sx = h1(gen * 13.1 + fk * 3.7) * W.x;\n                float age = mod(fr + fk * 7.0, life) / life;\n                sx += (h1(gen * 5.3 + fk) - 0.5) * 40.0 * px * age;\n                float wob = (vn(float2(p.y / (U * 0.1), gen + fk * 9.0)) - 0.5) * 3.0 * px;\n                float w = max(scratchWidth, 0.5) * px;\n                float d = abs(p.x - sx - wob);\n                float m = (1.0 - smoothstep(w * 0.5, w * 0.5 + px, d)) * (0.5 + 0.5 * vn(float2(p.y / (U * 0.05), gen)));\n                bool bright = h1(gen * 2.9 + fk) > 0.5;\n                if (h1(gen * 7.7 + fk * 1.3) < scratches) u = mix(u, bright ? float3(0.92) : float3(0.08), m * 0.8);\n            }\n        }\n        if (hair > 0.0 && h1(floor(fr / 6.0) * 4.1) < hair) {\n            float hg = floor(fr / 6.0);\n            float2 hc = float2(h1(hg * 1.3), h1(hg * 2.7)) * W;\n            float2 q = (p - hc) / (U * 0.08);\n            float best = 9.0;\n            float2 prev = float2(0.0);\n            for (int j = 1; j <= 16; j++) {\n                float t = float(j) / 16.0;\n                float2 cur = float2(t * 2.0 - 1.0, sin(t * 7.0 + hg) * 0.35 + sin(t * 17.0 + hg * 2.0) * 0.12);\n                cur = float2(cur.x * cos(hg) - cur.y * sin(hg), cur.x * sin(hg) + cur.y * cos(hg));\n                float2 ab = cur - prev;\n                float tt = clamp(dot(q - prev, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);\n                best = min(best, length(q - prev - ab * tt));\n                prev = cur;\n            }\n            float m = 1.0 - smoothstep(0.004, 0.02, best);\n            u = mix(u, float3(0.05), m * 0.85);\n        }\n        float2 vq = (uv - 0.5) * float2(W.x / U, W.y / U);\n        u *= 1.0 - clamp(vignette, 0.0, 1.0) * smoothstep(0.3, 0.95, length(vq));\n        u = clamp(u, 0.0, 1.0);\n        amzOutput = float4(u * c.a, c.a);\n    }\n    void amzRender() {\n        nmFxMain();\n        if (!(overdrawOn>0.5)) amzOutput *= amzTexture(0, amzScreenNorm()).a;\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+}

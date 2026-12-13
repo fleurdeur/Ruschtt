@@ -1,0 +1,2 @@
+5.33.3
+- Imported effects remap automatically on confident matches; others open Replace Effects keeping every property, keyframe and easing.

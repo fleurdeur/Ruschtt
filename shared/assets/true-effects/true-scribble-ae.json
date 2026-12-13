@@ -1,0 +1,189 @@
+{
+ "id": "true-scribble-ae",
+ "name": "Scribble AE",
+ "category": "stylize",
+ "description": "Fills the shape of the layer with animated hand-drawn scribble strokes, with write-on and wiggle.",
+ "params": [
+  {
+   "id": "scribMode",
+   "label": "Mode",
+   "type": "choice",
+   "default": 1.0,
+   "options": [
+    "CONTINUOUS",
+    "CLASSIC"
+   ],
+   "optionValues": [
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "id": "fillType",
+   "label": "Fill Type",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "Inside",
+    "Centered Edge",
+    "Inside Edge",
+    "Outside Edge"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0,
+    3.0
+   ]
+  },
+  {
+   "id": "edgeWidth",
+   "label": "Edge Width (px)",
+   "type": "float",
+   "default": 16.0,
+   "min": 1.0,
+   "max": 200.0,
+   "step": 0.5
+  },
+  {
+   "id": "color",
+   "label": "Color",
+   "type": "color",
+   "default": "#FFFF3B3B"
+  },
+  {
+   "id": "opacity",
+   "label": "Opacity",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "angle",
+   "label": "Angle",
+   "type": "angle",
+   "default": 45.0,
+   "min": -3600.0,
+   "max": 3600.0,
+   "step": 0.5
+  },
+  {
+   "id": "strokeWidth",
+   "label": "Stroke Width (px)",
+   "type": "float",
+   "default": 4.0,
+   "min": 0.5,
+   "max": 100.0,
+   "step": 0.1
+  },
+  {
+   "id": "spacing",
+   "label": "Spacing (px)",
+   "type": "float",
+   "default": 9.0,
+   "min": 1.0,
+   "max": 200.0,
+   "step": 0.1
+  },
+  {
+   "id": "spacingVar",
+   "label": "Spacing Variation",
+   "type": "float",
+   "default": 0.3,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "curviness",
+   "label": "Curviness",
+   "type": "float",
+   "default": 0.3,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "start",
+   "label": "Start",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.001,
+   "percent": true
+  },
+  {
+   "id": "end",
+   "label": "End",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.001,
+   "percent": true
+  },
+  {
+   "id": "wiggleType",
+   "label": "Wiggle Type",
+   "type": "choice",
+   "default": 1.0,
+   "options": [
+    "Static",
+    "Jumpy",
+    "Smooth"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0
+   ]
+  },
+  {
+   "id": "wiggles",
+   "label": "Wiggles Per Second",
+   "type": "float",
+   "default": 8.0,
+   "min": 0.0,
+   "max": 60.0,
+   "step": 0.1
+  },
+  {
+   "id": "seed",
+   "label": "Random Seed",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 9999.0,
+   "step": 1.0
+  },
+  {
+   "id": "composite",
+   "label": "Composite",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "On Transparent",
+    "On Original Image",
+    "Reveal Original Image"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0
+   ]
+  },
+  {
+   "id": "overdrawOn",
+   "label": "Overdraw",
+   "type": "switch",
+   "default": true
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 amSize;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float scribMode;\nuniform float fillType;\nuniform float edgeWidth;\nlayout(color) uniform half4 color;\nuniform float opacity;\nuniform float angle;\nuniform float strokeWidth;\nuniform float spacing;\nuniform float spacingVar;\nuniform float curviness;\nuniform float start;\nuniform float end;\nuniform float wiggleType;\nuniform float wiggles;\nuniform float seed;\nuniform float composite;\nuniform float overdrawOn;\n    float2 l2s(float2 v) { return (float4(v, 0.0, 1.0) * amzLayerToScreen()).xy; }\n    bool inside(float2 uv) { return uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0; }\n    float4 layerAt(float2 uv) { return inside(uv) ? amzTexture(0, l2s(uv)) : float4(0.0); }\n    float h1(float x, float k) { return fract(sin(x * 127.1 + k * 311.7 + seed * 17.13) * 43758.5453); }\n    float wig(float j, float k, float t) {\n        if (int(wiggleType) == 0) return h1(j, k) * 2.0 - 1.0;\n        float f = floor(t), g = fract(t);\n        float a = h1(j + f * 13.0, k) * 2.0 - 1.0;\n        if (int(wiggleType) == 1) return a;\n        float b = h1(j + (f + 1.0) * 13.0, k) * 2.0 - 1.0;\n        return mix(a, b, g * g * (3.0 - 2.0 * g));\n    }\n    float alphaAt(float2 px, float2 W) {\n        return layerAt(float2(px.x / W.x + 0.5, 0.5 - px.y / W.y)).a;\n    }\n    float2 gW; float2 gDir; float2 gPer; float gHu; float gHv; float gSp; float gT; float gExt;\n    bool inShape(float u, float v) { return alphaAt(gDir * u + gPer * v, gW) > 0.5; }\n    float passV(float j) { return -gHv + (j + 0.5) * gSp + spacingVar * gSp * 0.5 * wig(j, 1.0, gT); }\n    float2 spanOf(float j) {\n        float v = passV(j);\n        float st = 2.0 * gHu / 18.0;\n        float uL = 1e5, uR = -1e5;\n        for (int s = 0; s < 18; s++) {\n            float u = -gHu + (float(s) + 0.5) * st;\n            if (inShape(u, v)) { uL = min(uL, u); uR = max(uR, u); }\n        }\n        if (uL > uR) return float2(1.0, -1.0);\n        float a = uL - st, b = uL;\n        for (int r = 0; r < 4; r++) { float m = 0.5 * (a + b); if (inShape(m, v)) b = m; else a = m; }\n        uL = b;\n        a = uR; b = uR + st;\n        for (int r = 0; r < 4; r++) { float m = 0.5 * (a + b); if (inShape(m, v)) a = m; else b = m; }\n        uR = a;\n        return float2(uL - gExt, uR + gExt);\n    }\n    float segD(float2 p, float2 a, float2 b) {\n        float2 pa = p - a, ba = b - a;\n        float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-4), 0.0, 1.0);\n        return length(pa - ba * h);\n    }\n    float classicCover(float2 P, float2 W) {\n        float an = radians(angle);\n        float2 dir = float2(cos(an), sin(an));\n        float2 per = float2(-dir.y, dir.x);\n        float u = dot(P, dir), v = dot(P, per);\n        float hu = 0.5 * (abs(W.x * dir.x) + abs(W.y * dir.y)) + edgeWidth;\n        float hv = 0.5 * (abs(W.x * per.x) + abs(W.y * per.y)) + edgeWidth;\n        float sp = max(spacing, 0.5);\n        float uf = clamp((u + hu) / (2.0 * hu), 0.0, 1.0);\n        float passes = floor(2.0 * hv / sp) + 2.0;\n        float t = time * wiggles;\n        float cover = 0.0;\n        float sw = max(strokeWidth, 0.3) * 0.5;\n        float jc = floor((v + hv) / sp - 0.5 * uf);\n        for (int q = -2; q <= 2; q++) {\n            float j = jc + float(q);\n            if (j < 0.0 || j > passes) continue;\n            bool even = mod(j, 2.0) < 0.5;\n            float along = even ? uf : 1.0 - uf;\n            float amzLocal_pos = (j + along) / (passes + 1.0);\n            if (amzLocal_pos < start || amzLocal_pos > end) continue;\n            float lv = -hv + j * sp + sp * along;\n            lv += spacingVar * sp * 0.5 * wig(j, 1.0, t);\n            float bend = curviness * sp * 1.2;\n            lv += bend * sin(along * 6.2831853 * (1.0 + h1(j, 3.0)) + 6.2831853 * wig(j, 2.0, t));\n            float d = abs(v - lv);\n            cover = max(cover, 1.0 - smoothstep(sw - 0.7, sw + 0.7, d));\n        }\n        return cover;\n    }\n    void nmMain() {\n        float2 W = layer;\n        float2 P = (float2(amzLayerNorm().x, 1.0 - amzLayerNorm().y) - 0.5) * W;\n        float4 orig = layerAt(amzLayerNorm());\n        float a0 = orig.a;\n        float m = 1.0;\n        if (int(fillType) != 0) {\n            float e = max(edgeWidth, 1.0) * (int(fillType) == 1 ? 0.5 : 1.0);\n            float mn = a0, mx = a0;\n            for (int i = 0; i < 12; i++) {\n                float an = float(i) * 0.5235988;\n                float2 d = float2(cos(an), sin(an));\n                float s1 = alphaAt(P + d * e, W);\n                float s2 = alphaAt(P + d * e * 0.5, W);\n                mn = min(mn, min(s1, s2));\n                mx = max(mx, max(s1, s2));\n            }\n            if (int(fillType) == 1) m = smoothstep(0.3, 0.7, mx) * (1.0 - smoothstep(0.3, 0.7, mn));\n            else if (int(fillType) == 2) m = smoothstep(0.3, 0.7, a0) * (1.0 - smoothstep(0.3, 0.7, mn));\n            else m = (1.0 - smoothstep(0.3, 0.7, a0)) * smoothstep(0.3, 0.7, mx);\n        }\n        if (int(scribMode) == 1) {\n            if (int(fillType) == 0) m = smoothstep(0.3, 0.7, a0);\n            float cc = classicCover(P, W);\n            float kc = clamp(cc * m * opacity, 0.0, 1.0);\n            float4 inkc = float4(color.rgb * kc, kc);\n            if (int(composite) == 0) amzOutput = inkc;\n            else if (int(composite) == 1) amzOutput = inkc + orig * (1.0 - inkc.a);\n            else amzOutput = orig * clamp(cc * m, 0.0, 1.0) * opacity;\n            return;\n        }\n        float an = radians(angle);\n        gDir = float2(cos(an), sin(an));\n        gPer = float2(-gDir.y, gDir.x);\n        gW = W;\n        gHu = 0.5 * (abs(W.x * gDir.x) + abs(W.y * gDir.y)) + edgeWidth;\n        gHv = 0.5 * (abs(W.x * gPer.x) + abs(W.y * gPer.y)) + edgeWidth;\n        gSp = max(spacing, 0.5);\n        gT = time * wiggles;\n        gExt = (int(fillType) == 1 || int(fillType) == 3) ? max(edgeWidth, 1.0) * (int(fillType) == 1 ? 0.5 : 1.0) : 0.0;\n        float u = dot(P, gDir), v = dot(P, gPer);\n        float passes = floor(2.0 * gHv / gSp) + 1.0;\n        float sw = max(strokeWidth, 0.3) * 0.5;\n        float bend = curviness * gSp * 1.2;\n        float loopR = gSp * 0.55 + sw;\n        float2 pq = float2(u, v);\n        float jc = floor((v + gHv) / gSp - 0.5);\n        float best = 1e5;\n        float2 S0 = spanOf(jc - 2.0), S1 = spanOf(jc - 1.0), S2 = spanOf(jc), S3 = spanOf(jc + 1.0), S4 = spanOf(jc + 2.0), S5 = spanOf(jc + 3.0);\n        for (int q = 0; q < 5; q++) {\n            float j = jc - 2.0 + float(q);\n            if (j < 0.0 || j >= passes) continue;\n            float2 sj = q == 0 ? S0 : (q == 1 ? S1 : (q == 2 ? S2 : (q == 3 ? S3 : S4)));\n            float2 sn = q == 0 ? S1 : (q == 1 ? S2 : (q == 2 ? S3 : (q == 3 ? S4 : S5)));\n            bool even = mod(j, 2.0) < 0.5;\n            float vj = passV(j);\n            float vn = passV(j + 1.0);\n            float pj = j / passes, pn = (j + 1.0) / passes;\n            if (sj.x <= sj.y) {\n                float len = max(sj.y - sj.x, 1e-3);\n                float tl = clamp((u - sj.x) / len, 0.0, 1.0);\n                float alongP = even ? tl : 1.0 - tl;\n                float amzLocal_pos = pj + alongP * (pn - pj) * 0.85;\n                if (amzLocal_pos >= start && amzLocal_pos <= end) {\n                    float lv = vj + bend * sin(3.1415927 * tl) * sin(6.2831853 * (h1(j, 3.0) + wig(j, 2.0, gT) * 0.5));\n                    float d = (u >= sj.x && u <= sj.y) ? abs(v - lv) : length(pq - float2(clamp(u, sj.x, sj.y), vj));\n                    best = min(best, d);\n                }\n                if (j + 1.0 < passes && sn.x <= sn.y) {\n                    float posT = pj + (pn - pj) * 0.925;\n                    if (posT >= start && posT <= end) {\n                        float ua = even ? sj.y : sj.x;\n                        float ub = even ? sn.y : sn.x;\n                        float uc = even ? max(ua, ub) + gSp * 0.55 : min(ua, ub) - gSp * 0.55;\n                        float2 A = float2(ua, vj), B = float2(uc, 0.5 * (vj + vn)), C = float2(ub, vn);\n                        float2 prev = A;\n                        for (int k = 1; k <= 8; k++) {\n                            float tt = float(k) / 8.0;\n                            float2 pt = (1.0 - tt) * (1.0 - tt) * A + 2.0 * (1.0 - tt) * tt * B + tt * tt * C;\n                            best = min(best, segD(pq, prev, pt));\n                            prev = pt;\n                        }\n                    }\n                }\n            }\n        }\n        float cover = 1.0 - smoothstep(sw - 0.7, sw + 0.7, best);\n        if (int(fillType) == 0) {\n            float near = a0;\n            for (int i = 0; i < 8; i++) {\n                float a2 = float(i) * 0.7853982;\n                near = max(near, alphaAt(P + float2(cos(a2), sin(a2)) * loopR, W));\n            }\n            m = smoothstep(0.2, 0.6, near);\n        }\n        float k = clamp(cover * m * opacity, 0.0, 1.0);\n        float4 ink = float4(color.rgb * k, k);\n        if (int(composite) == 0) amzOutput = ink;\n        else if (int(composite) == 1) amzOutput = ink + orig * (1.0 - ink.a);\n        else amzOutput = orig * clamp(cover * m, 0.0, 1.0) * opacity;\n    }\n    void amzRender() {\n        nmMain();\n        if (!(overdrawOn>0.5)) amzOutput *= amzTexture(0, amzScreenNorm()).a;\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+}

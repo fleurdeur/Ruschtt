@@ -1,0 +1,149 @@
+{
+ "id": "true-glitchify-ae",
+ "name": "Glitchify AE",
+ "category": "distort",
+ "description": "Digital glitch storm: shifting blocks, RGB split, color corruption, scan line tears, pixelated patches and noise that burst and change over time, like Red Giant Universe Glitchify.",
+ "params": [
+  {
+   "id": "amount",
+   "label": "Glitch Amount",
+   "type": "float",
+   "default": 0.6,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "speed",
+   "label": "Glitch Speed",
+   "type": "float",
+   "default": 12.0,
+   "min": 0.0,
+   "max": 60.0,
+   "step": 0.1
+  },
+  {
+   "id": "burst",
+   "label": "Burstiness",
+   "type": "float",
+   "default": 0.5,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "seed",
+   "label": "Random Seed",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 9999.0,
+   "step": 1.0
+  },
+  {
+   "id": "blockSize",
+   "label": "Block Size (px)",
+   "type": "float",
+   "default": 48.0,
+   "min": 2.0,
+   "max": 1000.0,
+   "step": 1.0
+  },
+  {
+   "id": "blockShift",
+   "label": "Block Shift (px)",
+   "type": "float",
+   "default": 60.0,
+   "min": 0.0,
+   "max": 2000.0,
+   "step": 0.5
+  },
+  {
+   "id": "pixelate",
+   "label": "Pixelate Blocks",
+   "type": "float",
+   "default": 0.3,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "rgbSplit",
+   "label": "RGB Split (px)",
+   "type": "float",
+   "default": 12.0,
+   "min": 0.0,
+   "max": 500.0,
+   "step": 0.5
+  },
+  {
+   "id": "corrupt",
+   "label": "Color Corruption",
+   "type": "float",
+   "default": 0.4,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "tear",
+   "label": "Scan Line Tear",
+   "type": "float",
+   "default": 0.5,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "tearShift",
+   "label": "Tear Shift (px)",
+   "type": "float",
+   "default": 40.0,
+   "min": 0.0,
+   "max": 2000.0,
+   "step": 0.5
+  },
+  {
+   "id": "scanlines",
+   "label": "Scanlines",
+   "type": "float",
+   "default": 0.2,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "noise",
+   "label": "Noise",
+   "type": "float",
+   "default": 0.15,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "mixAmt",
+   "label": "Mix",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "overdrawOn",
+   "label": "Overdraw",
+   "type": "switch",
+   "default": false
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 amSize;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float amount;\nuniform float speed;\nuniform float burst;\nuniform float seed;\nuniform float blockSize;\nuniform float blockShift;\nuniform float pixelate;\nuniform float rgbSplit;\nuniform float corrupt;\nuniform float tear;\nuniform float tearShift;\nuniform float scanlines;\nuniform float noise;\nuniform float mixAmt;\nuniform float overdrawOn;\n    float2 l2s(float2 v) { return (float4(v, 0.0, 1.0) * amzLayerToScreen()).xy; }\n    float T;\n    float h1(float x) { return fract(sin(x * 91.345 + seed * 13.7 + T * 7.31) * 43758.5453); }\n    float h2(float2 p) { return fract(sin(dot(p, float2(127.1, 311.7)) + seed * 3.91 + T * 17.13) * 43758.5453); }\n    float4 at(float2 px) {\n        float2 uv = px / layer;\n        uv.x = fract(uv.x);\n        uv.y = clamp(uv.y, 0.0, 1.0);\n        return amzTexture(0, l2s(uv));\n    }\n    void nmMain() {\n        float2 W = layer;\n        float2 p = amzLayerNorm() * W;\n        float px = screen.zw.x / max(screen.zw.x, 1.0);\n        T = floor(time * max(speed, 0.0));\n        float4 orig = at(p);\n        float env = 1.0;\n        if (burst > 0.0) {\n            float bt = floor(time * 2.0);\n            env = mix(1.0, step(0.55, fract(sin((bt + seed) * 12.9898) * 43758.5453)) * 1.3, clamp(burst, 0.0, 1.0));\n        }\n        float A = clamp(amount, 0.0, 1.0) * env;\n        float2 q = p;\n        float3 col;\n        float a;\n        float bs = max(blockSize, 2.0) * px;\n        float2 bi = floor(p / float2(bs * (1.0 + 3.0 * h2(float2(floor(p.y / bs), 1.0))), bs));\n        float gb = step(1.0 - A * 0.6, h2(bi + 0.5));\n        q.x += (h2(bi + 1.7) - 0.5) * 2.0 * blockShift * px * gb;\n        float ly = floor(p.y / (2.0 * px + h1(3.0) * 6.0 * px));\n        float tl = step(1.0 - A * tear * 0.35, h2(float2(ly, 9.1)));\n        q.x += (h2(float2(ly, 4.2)) - 0.5) * 2.0 * tearShift * px * tl;\n        float pb = gb * step(1.0 - pixelate, h2(bi + 3.3));\n        if (pb > 0.5) { float ps = bs * 0.25; q = (floor(q / ps) + 0.5) * ps; }\n        float g = max(gb, tl);\n        float2 sp = float2(rgbSplit * px * (0.3 + 0.7 * g) * (0.4 + A), 0.0);\n        float4 cr = at(q + sp), cg = at(q), cb = at(q - sp);\n        a = max(cg.a, max(cr.a, cb.a));\n        col = float3(cr.r, cg.g, cb.b);\n        float3 u = a > 0.0001 ? col / a : float3(0.0);\n        if (g > 0.5 && h2(bi + 5.9) < corrupt) {\n            float k = h2(bi + 7.1);\n            if (k < 0.25) u = u.brg;\n            else if (k < 0.5) u = 1.0 - u;\n            else if (k < 0.75) u = floor(u * 3.0 + 0.5) / 3.0;\n            else u = float3(u.g, u.r * 0.2, u.b * 1.4);\n        }\n        u *= 1.0 - scanlines * 0.35 * step(0.5, fract(p.y / (3.0 * px)));\n        u += (h2(floor(p / max(px, 0.5)) + 13.0) - 0.5) * noise * 0.5;\n        u = clamp(u, 0.0, 1.0);\n        float4 o = float4(u * a, a);\n        o = mix(orig, o, clamp(mixAmt, 0.0, 1.0));\n        amzOutput = float4(min(o.rgb, float3(o.a)), o.a);\n    }\n    void amzRender() {\n        nmMain();\n        if (!(overdrawOn>0.5)) amzOutput *= amzTexture(0, amzScreenNorm()).a;\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+}

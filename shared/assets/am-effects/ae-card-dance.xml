@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ============================================================================
+   CARD DANCE — o Card Dance.aex do After Effects (APC CardDanceCam, Brian Maffitt / Atomic Power)
+  ============================================================================
+
+  Pedido do snow (20/11/2026): "card dance 100% igual o after effects".
+
+  DE ONDE VEIO (tools/carddance): o plugin descompilado (Ghidra + o assembly) e portado na ordem das contas — a grade
+  de cartões, os 8 grupos (posição, rotação, escala) lidos nas Gradient Layers (intensidade, R, G, B, A e as
+  inclinações), as três câmeras (Camera Position, Corner Pins com a focal automática, Comp Camera), a luz (Point,
+  Distant, First Comp Light; difusa + especular com a tabela de potência do plugin) e o renderizador de linhas de
+  varredura da Adobe (A-buffer 8x8, cartões que se atravessam, mipmap trilinear em ponto fixo, Back Layer nas costas).
+
+  O ORÁCULO é o Card Dance.aex chamado fora do AE (tools/carddance/leitura/host.py, com as suites AEGP da câmera e da
+  luz em camera_comp.py). Contra ele, 131 de 131 renders saem com 0 byte diferente: grade, os 8 grupos com as 19
+  fontes, ordens, luz, cartões cruzados, tamanhos ímpares, alfa, Back Layer, sorteados, Corner Pins (inclusive o
+  contorno branco de cantos impossíveis), câmera da comp, a primeira luz da comp e a prévia em 1/2, 1/3 e 2/3.
+
+  Roda na CPU (PasseDoCardDance; a conta em model/carddance/), como o plugin. Sem estado entre quadros: só a câmera e
+  a luz da comp mudam no tempo. A Back Layer vazia é a própria camada (o padrão do plugin, PF_LayerDefault_MYSELF).
+
+  O QUE NÃO ENTROU: a qualidade Draft do plugin (o app desenha sempre em Best) e o caminho de 16 bpc.
+-->
+<effect
+    id="nova.effect.carddance"
+    name="Card Dance"
+    name-en="Card Dance"
+    desc="Divide a camada em cartões 3D que se movem, giram e escalam conforme camadas de gradiente, com o mesmo resultado do After Effects."
+    desc-en="Splits the layer into 3D cards that move, rotate and scale driven by gradient layers, matching After Effects."
+    category="stylize"
+    stage="carddance"
+    tags="card dance,cartões,cards,cartas,grade,grid,mosaico,tiles,3d,gradiente,gradient,after effects">
+
+    <params>
+        <texture id="inputImg" src="content" />
+
+        <selector id="rowsColumns" label="Rows &amp; Columns" default="1" options="Independent|Columns Follows Rows" values="1|2" />
+        <slider id="rows" label="Rows" default="9" min="1" max="1000" step="1" type="integer" />
+        <slider id="columns" label="Columns" default="12" min="1" max="1000" step="1" type="integer" />
+        <texture id="backLayer" src="layer" label="Back Layer" empty="transparent" />
+        <texture id="gradientLayer1" src="layer" label="Gradient Layer 1" empty="transparent" />
+        <texture id="gradientLayer2" src="layer" label="Gradient Layer 2" empty="transparent" />
+        <selector id="rotationOrder" label="Rotation Order" default="1" options="XYZ|XZY|YXZ|YZX|ZXY|ZYX" values="1|2|3|4|5|6" />
+        <selector id="transformationOrder" label="Transformation Order" default="6"
+            options="Position, Rotate, Scale|Position, Scale, Rotate|Rotate, Position, Scale|Rotate, Scale, Position|Scale, Position, Rotate|Scale, Rotate, Position"
+            values="1|2|3|4|5|6" />
+        <selector id="xPosSource" group="X Position" label="Source" default="1" options="None|Intensity 1|Red 1|Green 1|Blue 1|Alpha 1|Intensity H Slope 1|Intensity V Slope 1|Red H Slope 1|Red V Slope 1|Intensity 2|Red 2|Green 2|Blue 2|Alpha 2|Intensity H Slope 2|Intensity V Slope 2|Red H Slope 2|Red V Slope 2" values="1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19" />
+        <slider id="xPosMultiplier" group="X Position" label="Multiplier" default="1.0" min="-100.0" max="100.0" step="0.01" />
+        <slider id="xPosOffset" group="X Position" label="Offset" default="0.0" min="-100.0" max="100.0" step="0.01" />
+        <selector id="yPosSource" group="Y Position" label="Source" default="1" options="None|Intensity 1|Red 1|Green 1|Blue 1|Alpha 1|Intensity H Slope 1|Intensity V Slope 1|Red H Slope 1|Red V Slope 1|Intensity 2|Red 2|Green 2|Blue 2|Alpha 2|Intensity H Slope 2|Intensity V Slope 2|Red H Slope 2|Red V Slope 2" values="1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19" />
+        <slider id="yPosMultiplier" group="Y Position" label="Multiplier" default="1.0" min="-100.0" max="100.0" step="0.01" />
+        <slider id="yPosOffset" group="Y Position" label="Offset" default="0.0" min="-100.0" max="100.0" step="0.01" />
+        <selector id="zPosSource" group="Z Position" label="Source" default="1" options="None|Intensity 1|Red 1|Green 1|Blue 1|Alpha 1|Intensity H Slope 1|Intensity V Slope 1|Red H Slope 1|Red V Slope 1|Intensity 2|Red 2|Green 2|Blue 2|Alpha 2|Intensity H Slope 2|Intensity V Slope 2|Red H Slope 2|Red V Slope 2" values="1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19" />
+        <slider id="zPosMultiplier" group="Z Position" label="Multiplier" default="1.0" min="-100.0" max="100.0" step="0.01" />
+        <slider id="zPosOffset" group="Z Position" label="Offset" default="0.0" min="-100.0" max="100.0" step="0.01" />
+        <selector id="xRotSource" group="X Rotation" label="Source" default="1" options="None|Intensity 1|Red 1|Green 1|Blue 1|Alpha 1|Intensity H Slope 1|Intensity V Slope 1|Red H Slope 1|Red V Slope 1|Intensity 2|Red 2|Green 2|Blue 2|Alpha 2|Intensity H Slope 2|Intensity V Slope 2|Red H Slope 2|Red V Slope 2" values="1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19" />
+        <slider id="xRotMultiplier" group="X Rotation" label="Multiplier" default="90.0" min="-3600.0" max="3600.0" step="0.01" />
+        <slider id="xRotOffset" group="X Rotation" label="Offset" default="0.0" min="-3600.0" max="3600.0" step="0.01" />
+        <selector id="yRotSource" group="Y Rotation" label="Source" default="1" options="None|Intensity 1|Red 1|Green 1|Blue 1|Alpha 1|Intensity H Slope 1|Intensity V Slope 1|Red H Slope 1|Red V Slope 1|Intensity 2|Red 2|Green 2|Blue 2|Alpha 2|Intensity H Slope 2|Intensity V Slope 2|Red H Slope 2|Red V Slope 2" values="1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19" />
+        <slider id="yRotMultiplier" group="Y Rotation" label="Multiplier" default="90.0" min="-3600.0" max="3600.0" step="0.01" />
+        <slider id="yRotOffset" group="Y Rotation" label="Offset" default="0.0" min="-3600.0" max="3600.0" step="0.01" />
+        <selector id="zRotSource" group="Z Rotation" label="Source" default="1" options="None|Intensity 1|Red 1|Green 1|Blue 1|Alpha 1|Intensity H Slope 1|Intensity V Slope 1|Red H Slope 1|Red V Slope 1|Intensity 2|Red 2|Green 2|Blue 2|Alpha 2|Intensity H Slope 2|Intensity V Slope 2|Red H Slope 2|Red V Slope 2" values="1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19" />
+        <slider id="zRotMultiplier" group="Z Rotation" label="Multiplier" default="90.0" min="-3600.0" max="3600.0" step="0.01" />
+        <slider id="zRotOffset" group="Z Rotation" label="Offset" default="0.0" min="-3600.0" max="3600.0" step="0.01" />
+        <selector id="xScaleSource" group="X Scale" label="Source" default="1" options="None|Intensity 1|Red 1|Green 1|Blue 1|Alpha 1|Intensity H Slope 1|Intensity V Slope 1|Red H Slope 1|Red V Slope 1|Intensity 2|Red 2|Green 2|Blue 2|Alpha 2|Intensity H Slope 2|Intensity V Slope 2|Red H Slope 2|Red V Slope 2" values="1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19" />
+        <slider id="xScaleMultiplier" group="X Scale" label="Multiplier" default="1.0" min="-100.0" max="100.0" step="0.01" />
+        <slider id="xScaleOffset" group="X Scale" label="Offset" default="1.0" min="-100.0" max="100.0" step="0.01" />
+        <selector id="yScaleSource" group="Y Scale" label="Source" default="1" options="None|Intensity 1|Red 1|Green 1|Blue 1|Alpha 1|Intensity H Slope 1|Intensity V Slope 1|Red H Slope 1|Red V Slope 1|Intensity 2|Red 2|Green 2|Blue 2|Alpha 2|Intensity H Slope 2|Intensity V Slope 2|Red H Slope 2|Red V Slope 2" values="1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19" />
+        <slider id="yScaleMultiplier" group="Y Scale" label="Multiplier" default="1.0" min="-100.0" max="100.0" step="0.01" />
+        <slider id="yScaleOffset" group="Y Scale" label="Offset" default="1.0" min="-100.0" max="100.0" step="0.01" />
+
+        <selector id="cameraSystem" label="Camera System" default="1" options="Camera Position|Corner Pins|Comp Camera" values="1|2|3" />
+        <slider id="camXRotation" group="Camera Position" label="X Rotation" default="0.0" min="-36000.0" max="36000.0" step="1.0" type="angle" />
+        <slider id="camYRotation" group="Camera Position" label="Y Rotation" default="0.0" min="-36000.0" max="36000.0" step="1.0" type="angle" />
+        <slider id="camZRotation" group="Camera Position" label="Z Rotation" default="0.0" min="-36000.0" max="36000.0" step="1.0" type="angle" />
+        <point id="camXYPosition" group="Camera Position" label="X, Y Position" defaultX="0.5" defaultY="0.5" min="-10" max="11" />
+        <slider id="camZPosition" group="Camera Position" label="Z Position" default="2.0" min="0.0" max="100.0" step="0.01" />
+        <slider id="camFocalLength" group="Camera Position" label="Focal Length" default="70.0" min="1.0" max="1000.0" step="0.1" />
+        <selector id="camTransformOrder" group="Camera Position" label="Transform Order" default="1" options="Rotate XYZ, Position|Rotate XZY, Position|Rotate YXZ, Position|Rotate YZX, Position|Rotate ZXY, Position|Rotate ZYX, Position|Position, Rotate XYZ|Position, Rotate XZY|Position, Rotate YXZ|Position, Rotate YZX|Position, Rotate ZXY|Position, Rotate ZYX"
+            values="1|2|3|4|5|6|7|8|9|10|11|12" />
+        <point id="upperLeftCorner" group="Corner Pins" label="Upper Left Corner" defaultX="0" defaultY="0" min="-10" max="11" />
+        <point id="upperRightCorner" group="Corner Pins" label="Upper Right Corner" defaultX="1" defaultY="0" min="-10" max="11" />
+        <point id="lowerLeftCorner" group="Corner Pins" label="Lower Left Corner" defaultX="0" defaultY="1" min="-10" max="11" />
+        <point id="lowerRightCorner" group="Corner Pins" label="Lower Right Corner" defaultX="1" defaultY="1" min="-10" max="11" />
+        <switch id="autoFocalLength" group="Corner Pins" label="Auto Focal Length" default="false" />
+        <slider id="cornerFocalLength" group="Corner Pins" label="Focal Length" default="70.0" min="1.0" max="1000.0" step="0.1" />
+
+        <selector id="lightType" group="Lighting" label="Light Type" default="2" options="Point Source|Distant Source|First Comp Light" values="1|2|3" />
+        <slider id="lightIntensity" group="Lighting" label="Light Intensity" default="1.0" min="0.0" max="100.0" step="0.01" />
+        <color id="lightColor" group="Lighting" label="Light Color" default="#FFFFFF" />
+        <point id="lightPosition" group="Lighting" label="Light Position" defaultX="0.5" defaultY="0.5" min="-10" max="11" />
+        <slider id="lightDepth" group="Lighting" label="Light Depth" default="1.0" min="-100.0" max="100.0" step="0.01" />
+        <slider id="ambientLight" group="Lighting" label="Ambient Light" default="0.25" min="0.0" max="100.0" step="0.01" />
+
+        <slider id="diffuseReflection" group="Material" label="Diffuse Reflection" default="0.75" min="0.0" max="100.0" step="0.01" />
+        <slider id="specularReflection" group="Material" label="Specular Reflection" default="0.0" min="0.0" max="100.0" step="0.01" />
+        <slider id="highlightSharpness" group="Material" label="Highlight Sharpness" default="10.0" min="0.0" max="100.0" step="0.1" />
+    </params>
+
+    <!-- A cópia da entrada: quem desenha é o `PasseDoCardDance` (ver o comentário do topo). -->
+    <shader><![CDATA[
+void main() {
+    fragColor = texture(inputImg, acScreenNorm);
+}
+]]></shader>
+</effect>

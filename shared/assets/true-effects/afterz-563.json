@@ -1,0 +1,166 @@
+{
+ "id": "afterz-563",
+ "name": "[Z+] Turbulent Pro",
+ "category": "distort",
+ "description": "Warp image using fractal noise (FBM) or curl noise, similar to Adobe After Effects Turbulent Displace",
+ "params": [
+  {
+   "id": "amount",
+   "label": "Displace Amount",
+   "type": "float",
+   "default": 0.05,
+   "shaderId": "amzp_amount",
+   "min": 0,
+   "max": 0.5,
+   "step": 0.001
+  },
+  {
+   "id": "scale",
+   "label": "Noise Scale",
+   "type": "float",
+   "default": 2,
+   "shaderId": "amzp_scale",
+   "min": 0.1,
+   "max": 10,
+   "step": 0.01
+  },
+  {
+   "id": "octaves",
+   "label": "Octaves",
+   "type": "float",
+   "default": 4,
+   "shaderId": "amzp_octaves",
+   "min": 1,
+   "max": 8,
+   "step": 1
+  },
+  {
+   "id": "lacunarity",
+   "label": "Lacunarity",
+   "type": "float",
+   "default": 2,
+   "shaderId": "amzp_lacunarity",
+   "min": 1,
+   "max": 4,
+   "step": 0.01
+  },
+  {
+   "id": "gain",
+   "label": "Gain",
+   "type": "float",
+   "default": 0.5,
+   "shaderId": "amzp_gain",
+   "min": 0,
+   "max": 1,
+   "step": 0.01
+  },
+  {
+   "id": "xStrength",
+   "label": "X Strength",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_xStrength",
+   "min": 0,
+   "max": 2,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "yStrength",
+   "label": "Y Strength",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_yStrength",
+   "min": 0,
+   "max": 2,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "warpAmount",
+   "label": "Domain Warp",
+   "type": "float",
+   "default": 0.25,
+   "shaderId": "amzp_warpAmount",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "evolution",
+   "label": "Evolution",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_evolution",
+   "min": 0,
+   "max": 100,
+   "step": 0.01
+  },
+  {
+   "id": "evolutionSpeed",
+   "label": "Evolution Speed",
+   "type": "float",
+   "default": 0.2,
+   "shaderId": "amzp_evolutionSpeed",
+   "min": 0,
+   "max": 5,
+   "step": 0.01
+  },
+  {
+   "id": "seed",
+   "label": "Random Seed",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_seed",
+   "min": 0,
+   "max": 100,
+   "step": 0.01
+  },
+  {
+   "id": "mode",
+   "label": "Mode",
+   "type": "choice",
+   "default": 0,
+   "shaderId": "amzp_mode",
+   "options": [
+    "Fractal (FBM)",
+    "Flow (Curl)"
+   ],
+   "optionValues": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "wrapMode",
+   "label": "Wrap",
+   "type": "choice",
+   "default": 2,
+   "shaderId": "amzp_wrapMode",
+   "options": [
+    "Clamp",
+    "Repeat",
+    "Mirror"
+   ],
+   "optionValues": [
+    0,
+    1,
+    2
+   ]
+  },
+  {
+   "id": "alpha",
+   "label": "Alpha",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_alpha",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "percent": true
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 size;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float amzp_amount;\nuniform float amzp_scale;\nuniform float amzp_octaves;\nuniform float amzp_lacunarity;\nuniform float amzp_gain;\nuniform float amzp_xStrength;\nuniform float amzp_yStrength;\nuniform float amzp_warpAmount;\nuniform float amzp_evolution;\nuniform float amzp_evolutionSpeed;\nuniform float amzp_seed;\nuniform float amzp_mode;\nuniform float amzp_wrapMode;\nuniform float amzp_alpha;\n        float random(float2 st) {\n            return fract(sin(dot(st.xy, float2(12.9898,78.233))) * 43758.5453123);\n        }\n        float valueNoise(float2 st) {\n            float2 i = floor(st);\n            float2 f = fract(st);\n            float a = random(i);\n            float b = random(i + float2(1.0, 0.0));\n            float c = random(i + float2(0.0, 1.0));\n            float d = random(i + float2(1.0, 1.0));\n            float2 u = f * f * (3.0 - 2.0 * f);\n            return mix(a, b, u.x) + (c - a) * u.y * (1.0 - u.x) + (d - b) * u.x * u.y;\n        }\n        float fbm(float2 p, float oct, float lac, float g) {\n            float sum = 0.0;\n            float amp = 0.5;\n            float freq = 1.0;\n            for (float i = 0.0; i < 8.0; i += 1.0) {\n                if (i >= oct) break;\n                sum += amp * valueNoise(p * freq);\n                freq *= lac;\n                amp *= g;\n            }\n            return sum;\n        }\n        float2 curl(float2 p, float oct, float lac, float g) {\n            float eps = 0.001;\n            float n1 = fbm(p + float2(0.0, eps), oct, lac, g);\n            float n2 = fbm(p - float2(0.0, eps), oct, lac, g);\n            float n3 = fbm(p + float2(eps, 0.0), oct, lac, g);\n            float n4 = fbm(p - float2(eps, 0.0), oct, lac, g);\n            float dx = (n3 - n4) / (2.0 * eps);\n            float dy = (n1 - n2) / (2.0 * eps);\n            return float2(dy, -dx);\n        }\n        float2 wrapUV(float2 uv) {\n            if (int(amzp_wrapMode) == 1) {\n                return fract(uv);\n            } else if (int(amzp_wrapMode) == 2) {\n                float2 wrapped = fract(uv);\n                float2 mirror = step(0.5, fract(uv * 0.5));\n                return mix(wrapped, 1.0 - wrapped, mirror);\n            } else {\n                return clamp(uv, float2(0.0), float2(1.0));\n            }\n        }\n        void amzRender() {\n            float2 uv = amzScreenNorm().xy;\n            float t = amzp_evolution + time * amzp_evolutionSpeed + amzp_seed * 0.1234;\n            float2 baseP = uv * amzp_scale + float2(t);\n            float2 warpVec;\n            float nA = fbm(baseP + float2(13.1, 7.3), amzp_octaves, amzp_lacunarity, amzp_gain);\n            float nB = fbm(baseP + float2(-9.7, 2.6), amzp_octaves, amzp_lacunarity, amzp_gain);\n            warpVec = float2(nA, nB) * amzp_warpAmount;\n            float2 p = baseP + warpVec * 2.0;\n            float2 disp;\n            if (int(amzp_mode) == 0) {\n                float nx = fbm(p + float2(5.2, 1.3), amzp_octaves, amzp_lacunarity, amzp_gain);\n                float ny = fbm(p + float2(-3.1, 9.9), amzp_octaves, amzp_lacunarity, amzp_gain);\n                disp = float2(nx, ny) - 0.5;\n            } else {\n                disp = curl(p, amzp_octaves, amzp_lacunarity, amzp_gain);\n            }\n            float2 offset = disp * amzp_amount * float2(amzp_xStrength, amzp_yStrength);\n            float2 sampleUV = wrapUV(uv + offset);\n            float4 color = amzTexture(0, sampleUV);\n            color.a *= amzp_alpha;\n            amzOutput = color;\n        }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n",
+ "stages": []
+}

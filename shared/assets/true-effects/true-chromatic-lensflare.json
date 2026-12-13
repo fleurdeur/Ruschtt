@@ -1,0 +1,186 @@
+{
+ "id": "true-chromatic-lensflare",
+ "name": "Chromatic Lensflare",
+ "category": "stylize",
+ "description": "Adds a chromatic lens flare with halo.",
+ "params": [
+  {
+   "id": "WITHHALO",
+   "label": "Halo",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "autop",
+   "label": "Auto Blink",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "position",
+   "label": "Position",
+   "type": "point",
+   "default": [
+    0.0,
+    0.0
+   ],
+   "min": -10000.0,
+   "max": 10000.0,
+   "step": 0.01,
+   "componentMin": [
+    -10000.0,
+    -10000.0
+   ],
+   "componentMax": [
+    10000.0,
+    10000.0
+   ]
+  },
+  {
+   "id": "xxb",
+   "label": "Angle",
+   "type": "float",
+   "default": 1.0,
+   "min": -1000.0,
+   "max": 1000.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "scale",
+   "label": "Scale",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.1,
+   "max": 50.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "xxc",
+   "label": "Distance",
+   "type": "float",
+   "default": 1.0,
+   "min": -1000.0,
+   "max": 1000.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "SMALLENS",
+   "label": "Small Lens",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "BIGLENS",
+   "label": "Big Lens",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "xxa",
+   "label": "Evolution ",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1000.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "flares",
+   "label": "Flare Strength",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 3.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "halos",
+   "label": "Halo Strength",
+   "type": "float",
+   "default": 0.3,
+   "min": 0.0,
+   "max": 3.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "inners",
+   "label": "Inner Strength",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 3.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "alpha",
+   "label": "Comp Alpha",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "stretch",
+   "label": "Stretch",
+   "type": "point",
+   "default": [
+    1.0,
+    1.0
+   ],
+   "min": 0.01,
+   "max": 10.0,
+   "step": 0.01,
+   "componentMin": [
+    0.01,
+    0.01
+   ],
+   "componentMax": [
+    10.0,
+    10.0
+   ]
+  },
+  {
+   "id": "angle",
+   "label": "Rotate UV",
+   "type": "angle",
+   "default": 0.0,
+   "min": -3600.0,
+   "max": 3600.0,
+   "step": 0.5
+  },
+  {
+   "id": "colorlens",
+   "label": "Inner ColorLens",
+   "type": "color",
+   "default": "#FFFFFFFF"
+  },
+  {
+   "id": "blendMode",
+   "label": "blendMode",
+   "type": "choice",
+   "default": 3.0,
+   "options": [
+    "NORMAL",
+    "LAYER",
+    "MULTIPLY",
+    "SCREEN"
+   ],
+   "optionValues": [
+    0.0,
+    3.0,
+    1.0,
+    2.0
+   ]
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 amSize;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nuniform shader amzt_xcipher;\nfloat4 amzSample_xcipher(float2 uv) { return float4(amzt_xcipher.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);if(tex==1) return amzSample_xcipher(uv);return float4(0.0); }\nuniform float WITHHALO;\nuniform float autop;\nuniform float2 position;\nuniform float xxb;\nuniform float scale;\nuniform float xxc;\nuniform float SMALLENS;\nuniform float BIGLENS;\nuniform float xxa;\nuniform float flares;\nuniform float halos;\nuniform float inners;\nuniform float alpha;\nuniform float2 stretch;\nuniform float angle;\nlayout(color) uniform half4 colorlens;\nuniform float blendMode;\n    float4 newLayer( float4 a, float4 b) { return a * (1. - b.a) + b; }\n    float2x2 rot2m(float a){ float s = sin(a); float c = cos(a); return float2x2(c, -s, s, c); }\n    float2 l2s( float2 v ) { return (float4(v,0.,1.)*amzLayerToScreen()).xy; }\n        const float PI = 3.1415925358;\n        float safety_sin( in float x ) { return sin( mod( x, PI ) ); }\n        float saturatef( in float x ) { return clamp( x, 0., 1. ); }\n        float3 saturatev( in float3 x ) { return clamp( x, 0., 1. ); }\n        float2 rotate( in float2 p, float r )\n        {\n         float s = sin( r );\n         float c = cos( r );\n         return float2x2( c, -s, s, c ) * p;\n        }\n        float rand( in float2 p ) { return fract( safety_sin( dot(p, float2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }\n        float rand( in float2 p, in float t ) { return fract( safety_sin( dot(p, float2( 12.9898, 78.233 ) ) ) * 43758.5453 + t ); }\n        float noise( in float2 x )\n        {\n         float2 i = floor( x );\n         float2 f = fract( x );\n         float4 h;\n         f = f * f * ( f * -2.0 + 3.0 );\n         h.x = rand( i + float2( 0., 0. ) );\n         h.y = rand( i + float2( 1., 0. ) );\n         h.z = rand( i + float2( 0., 1. ) );\n         h.w = rand( i + float2( 1., 1. ) );\n         return mix( mix( h.x, h.y, f.x ), mix( h.z, h.w, f.x ), f.y );\n        }\n        float noise( in float2 x, in float t )\n        {\n         float2 i = floor( x );\n         float2 f = fract( x );\n         float4 h;\n         f = f * f * ( f * -2.0 + 3.0 );\n         h.x = rand( i + float2( 0., 0. ), t );\n         h.y = rand( i + float2( 1., 0. ), t );\n         h.z = rand( i + float2( 0., 1. ), t );\n         h.w = rand( i + float2( 1., 1. ), t );\n         return mix( mix( h.x, h.y, f.x ), mix( h.z, h.w, f.x ), f.y );\n        }\n        float sdCircle( in float2 p, in float r )\n        {\n            return length(p) - r;\n        }\n        float sdHexagon( in float2 p, in float r )\n        {\n            const float3 k = float3(-0.866025404,0.5,0.577350269);\n            p = abs(p);\n            p -= 2.0*min(dot(k.xy,p),0.0)*k.xy;\n            p -= float2(clamp(p.x, -k.z*r, k.z*r), r);\n            return length(p)*sign(p.y);\n        }\n        float star_burst( in float2 p, in float2 center )\n        {\n            float c0 = 0.5;\n            float c1 = 2.0;\n            float c2 = 6.0;\n            float c3 = 12.0;\n            float c4 = 2.0;\n            float c5 = 6.2;\n            float c6 = 4.0;\n            float c7 = 0.1;\n            float c8 = 6.2;\n            float t = (autop>0.5)? xxa * 0.35+(time*0.5) : xxa * 0.35;\n            float l = length( p );\n            float l2 = pow( l, c0 );\n            float n0 = noise( float2( atan( p.y, p.x ) * c1, l2 ) * c2, t );\n            float n1 = noise( float2( atan( -p.y, -p.x ) * c1, l2 ) * c2, t );\n            float n = pow( max( n0, n1 ), c3 ) * pow( saturatef( 1.0 - l * c4 ), c5 );\n            n += pow( saturatef( 1.0 - ( l * c6 - c7 ) ), c8 );\n            return n;\n        }\n        float3 star_burst3( in float2 p, in float2 center )\n        {\n            p -= center;\n            float3 col;\n            col.r = star_burst( p * 0.9, center );\n            col.g = star_burst( p * 1.0, center );\n            col.b = star_burst( p * 1.1, center );\n            return col * float3( colorlens.r+1.0, colorlens.g+0.5, colorlens.b );\n        }\n        float halo( in float2 p, in float2 center, in float r, in float offset )\n        {\n            float c0 = 0.5;\n            float c1 = 32.0;\n            float c2 = 12.0;\n            float c3 = 2.0;\n            float c4 = 0.7;\n            float c5 = 4.0;\n            float c6 = 5.2;\n            float c7 = 0.5;\n            float c8 = 1.5;\n            float c9 = 0.25;\n            float t = dot( center, float2( c9 ) );\n            float l = length( p );\n            float l1 = abs( l - r );\n            float l2 = pow( l, c0 );\n            float n0 = noise( float2( atan( p.y, p.x ) * c1, l2 ) * c2, t );\n            float n1 = noise( float2( atan( -p.y, -p.x ) * c1, l2 ) * c2, t );\n            float n = mix( pow( max( n0, n1 ), c3 ), 1.0, c4 ) * pow( saturate( 1.0 - l1 * c5 ), c6 );\n            return n * 0.2 * saturatef( pow(\n                1.0 - saturatef( pow( length( center ), c7 ) ),\n                ( length( p - center ) / r ) * c8\n            ) );\n        }\n        float3 ghost3( in float2 p, in float2 center, float focus, in float r, in float offset )\n        {\n            float shape_factor = 0.4;\n            p -= center * offset;\n            float2 p2 = rotate( p, 0.25 );\n            float d0 = mix( sdCircle( p2 * 0.85, r ), sdHexagon( p2 * 0.85, r ), shape_factor );\n            float d1 = mix( sdCircle( p2, r ), sdHexagon( p2, r ), shape_factor );\n            float d2 = mix( sdCircle( p2 * 1.15, r ), sdHexagon( p2 * 1.15, r ), shape_factor );\n            return mix(\n                float3(\n                    halo( p * 1.05, center, r, offset ),\n                    halo( p * 1.0, center, r, offset ),\n                    halo( p * 0.95, center, r, offset )\n                ) * float3( 2.0, 1.5, 1.0 ),\n                pow( saturatev( 1.0 - float3( d0, d1, d2 ) ), float3( 200. ) ),\n                focus\n            );\n        }\n        void amzRender() {\n        float4 texColor = amzTexture(0,amzScreenNorm());\n        float4 texColorX = float4(0.0,0.0,0.0,1.0) * texColor.a;\n        float2 image_size = getTexSize((screen.zw/1.0));\n        float2 iResolution = float2(screen.zw.x, screen.zw.y);\n        float2 iMouse = float2(0.5, 0.5);\n        float2 satriyaid;\n        satriyaid = amzScreenNorm();\n        satriyaid /= scale;\n        satriyaid *= rot2m((0.0+angle)*0.0174533);\n        satriyaid += float2((250.0+position.x), (-250.0+position.y))*float2(-1.,1.)/500.;\n        float2 scaleVec;\n        scaleVec = float2(scale*stretch.x,scale*stretch.y);\n        satriyaid /= scaleVec;\n     float4 fragColor;\n            float2 p = satriyaid;\n            p.x *= iResolution.x/iResolution.y;\n            float t0 = mod( xxb * 1.5, 2.0*PI );\n            float t1 = mod( xxc * 0.4, 2.0*PI );\n            float2 center = float2( cos( t0 ), sin( t0 ) ) * 0.4 * ( sin( t1 ) * 0.5 + 0.5 );\n            float3 col = float3(0.0);\n         col += star_burst3( p, center ) * inners;\n            if((WITHHALO>0.5)) {\n            col += ghost3( p, center, 0.0, 0.15, 1.0 ) * flares;\n            col += ghost3( p, center, 0.0, 0.5, 0.85/1.5 ) * halos; }\n            if((SMALLENS>0.5)) {\n            col += ghost3( p, center, 0.3, 0.005, 0.5 /1.5 ) * float3( 0.5, 0.1, -0.05 );\n            col += ghost3( p, center, 0.3, 0.01, 0.4 /1.5 ) * float3( 0.0, 0.5, -0.05 );\n            }\n            if((BIGLENS>0.5)) {\n            col += ghost3( p, center, 0.2, 0.03, -0.8 /3.5 ) * float3( 0.5, 0.1, -0.05 );\n            col += ghost3( p, center, 0.2, 0.07, -2.0 /3.5 ) * float3( 0.05, -0.05, 0.45 );\n            col += ghost3( p, center, 0.25, 0.04, -3.15/3.5 ) * float3( 0.0, 0.4, 0.2 );\n            col += ghost3( p, center, 0.15, 0.085, -3.75/3.5 ) * float3( 0.0, 0.2, 0.05 );\n            }\n            col = pow( col, float3( 1.0 / 2.2 ) );\n            float alpbg = int(blendMode)==3? 0.0 : 1.0;\n            fragColor = float4( col, alpbg );\n     float4 factor = mix(texColorX,fragColor,1.0);\n        float4 resultfinal;\n          if( int(blendMode)==0 ) {\n            resultfinal = (factor * 1.0) * texColor.a; }\n          else if( int(blendMode)==1 ) { factor *= 1.0;\n            float4 c = factor + float4(1.)*(1.-factor.a);\n            resultfinal = float4((texColor.rgb/texColor.a)*c.rgb,1.0) * texColor.a; }\n          else if( int(blendMode)==2 ) { factor *= 1.0;\n            resultfinal = float4( 1.-((1.-(texColor.rgb/texColor.a))*(1.-factor.rgb)),1.0) * texColor.a; }\n          else if( int(blendMode)==3 ) { factor *= 1.0;\n            resultfinal = (newLayer(texColor, factor) * 1.0) * texColor.a; }\n     amzOutput = mix(texColor, resultfinal, alpha) * texColor.a;\n        }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+}

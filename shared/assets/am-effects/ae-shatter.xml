@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ============================================================================
+   SHATTER — o Shatter.aex do After Effects (APC Shatter, Brian Maffitt / Atomic Power, Visual Infinity)
+  ============================================================================
+
+  Pedido do snow (25/11/2026): "faça o shatter 100% igual o after effects".
+
+  DE ONDE VEIO (tools/shatter): o plugin descompilado (Ghidra + o assembly) e portado na ordem das contas — os 20
+  padrões do próprio .aex ladrilhados, girados e recortados na camada (com o std::sort do MSVC, que decide a ordem das
+  peças), a física em float32 passo a passo de 1/30 s desde o começo da camada (forças com raio que cresce, gradiente
+  com limiar, gravidade, viscosidade, massa, rotação, eixos, o sorteio gaussiano do plugin), o sinf/cosf/logf/powf do
+  ucrtbase (caminho FMA3, o do PC do snow) e o desenho: a parte da camada ainda inteira + cada peça solta, com frente,
+  fundo e lados extrudados, as texturas Color/Layer/Tinted ± Opacity, a luz (copiada da frente para lado e fundo, como
+  o plugin faz) e o mesmo renderizador do Card Dance (A-buffer 8×8). As vistas de arame (Wireframe, Front View e
+  + Forces) também. O Custom Shatter Map (Pattern = Custom): o mapa vira regiões de cor (8 cores, alfa ≥ 50 %), as
+  bordas são traçadas e simplificadas como no plugin e cada região vira uma peça (furos inclusos); White Tiles Fixed
+  prende as brancas. Custom sem mapa escolhido = nenhuma peça (a camada some, como no AE).
+
+  O ORÁCULO é o Shatter.aex chamado fora do AE (tools/shatter/leitura/host.py). Contra ele: 34/34 casos de peças,
+  12/12 de peças do mapa, 17/17 de física e 46/46 renders inteiros saem com 0 byte diferente (padrões, tempo,
+  extrusão, Render All/Layer/Pieces, modos de textura, camadas de textura, gradiente, câmera girada, Corner Pins,
+  luzes, retrato, arame, Custom Shatter Map).
+
+  Roda na CPU (PasseDoShatter; a conta em model/shatter/). A simulação é guardada por instância e anda só para a
+  frente; voltar no tempo recomeça do zero (como o plugin, que guarda pontos no sequence_data).
+
+  Padrão do app: View = Rendered (o AE abre em "Wireframe + Forces"; projetos importados trazem o valor deles).
+
+  O QUE NÃO ENTROU: a qualidade Draft do renderizador (o app desenha em Best) e o caminho de 16 bpc.
+-->
+<effect
+    id="nova.effect.ae-shatter"
+    name="Shatter"
+    name-en="Shatter"
+    desc="Explode a camada em peças 3D (tijolos, vidro, quebra-cabeça e mais 17 padrões) com forças, física e luz — o mesmo resultado do After Effects."
+    desc-en="Blows the layer into extruded 3D pieces (bricks, glass, puzzle and 17 more patterns) with forces, physics and lighting, matching After Effects."
+    category="stylize"
+    stage="aeshatter"
+    tags="shatter,estilhacar,estilhaçar,explodir,explode,vidro,glass,quebrar,break,pedacos,pieces,tijolos,bricks,puzzle,3d,after effects,transicao,transition">
+
+    <params>
+        <texture id="inputImg" src="content" />
+
+        <selector id="view" label="View" default="1"
+            options="Rendered|Wireframe Front View|Wireframe|Wireframe Front View + Forces|Wireframe + Forces" values="1|2|3|4|5" />
+        <selector id="render" label="Render" default="1" options="All|Layer|Pieces" values="1|2|3" />
+
+        <selector id="pattern" group="Shape" label="Pattern" default="3"
+            options="Custom|Bricks|Carpenter's Wheel|Chevrons|Crescents|Eggs|Glass|Herringbone 1|Herringbone 2|Hexagons|Js|Octagons &amp; Squares|Overlaid Squares|Planks|Puzzle|Rhombi|Squares|Squares &amp; Triangles|Stars &amp; Triangles|Triangles 1|Triangles 2"
+            values="1|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22" />
+        <texture id="customShatterMap" group="Shape" src="layer" label="Custom Shatter Map" empty="transparent" />
+        <switch id="whiteTilesFixed" group="Shape" label="White Tiles Fixed" default="false" />
+        <slider id="repetitions" group="Shape" label="Repetitions" default="10.000991821289062" min="1.0" max="100.0" step="0.01" />
+        <slider id="direction" group="Shape" label="Direction" default="0.0" min="-36000.0" max="36000.0" step="1.0" type="angle" />
+        <point id="origin" group="Shape" label="Origin" defaultX="0.5" defaultY="0.5" min="-10" max="11" />
+        <slider id="extrusionDepth" group="Shape" label="Extrusion Depth" default="0.1999969482421875" min="0.0" max="1.0" step="0.01" />
+
+        <point id="force1Position" group="Force 1" label="Position" defaultX="0.5" defaultY="0.5" min="-10" max="11" />
+        <slider id="force1Depth" group="Force 1" label="Depth" default="0.0999908447265625" min="-1.0" max="1.0" step="0.01" />
+        <slider id="force1Radius" group="Force 1" label="Radius" default="0.399993896484375" min="0.0" max="4.0" step="0.01" />
+        <slider id="force1Strength" group="Force 1" label="Strength" default="5.0" min="-20.0" max="20.0" step="0.01" />
+
+        <point id="force2Position" group="Force 2" label="Position" defaultX="0.75" defaultY="0.5" min="-10" max="11" />
+        <slider id="force2Depth" group="Force 2" label="Depth" default="0.0999908447265625" min="-1.0" max="1.0" step="0.01" />
+        <slider id="force2Radius" group="Force 2" label="Radius" default="0.0" min="0.0" max="4.0" step="0.01" />
+        <slider id="force2Strength" group="Force 2" label="Strength" default="5.0" min="-20.0" max="20.0" step="0.01" />
+
+        <slider id="shatterThreshold" group="Gradient" label="Shatter Threshold" default="0.0" min="0.0" max="100.0" step="0.1" />
+        <texture id="gradientLayer" group="Gradient" src="layer" label="Gradient Layer" empty="transparent" />
+        <switch id="invertGradient" group="Gradient" label="Invert Gradient" default="false" />
+
+        <slider id="rotationSpeed" group="Physics" label="Rotation Speed" default="0.1999969482421875" min="0.0" max="1.0" step="0.01" />
+        <selector id="tumbleAxis" group="Physics" label="Tumble Axis" default="1" options="Free|None|X|Y|Z|XY|XZ|YZ" values="1|2|3|4|5|6|7|8" />
+        <slider id="randomness" group="Physics" label="Randomness" default="0.0999908447265625" min="0.0" max="1.0" step="0.01" />
+        <slider id="viscosity" group="Physics" label="Viscosity" default="0.0999908447265625" min="0.0" max="1.0" step="0.01" />
+        <slider id="massVariance" group="Physics" label="Mass Variance" default="30.0" min="0.0" max="100.0" step="0.1" />
+        <slider id="gravity" group="Physics" label="Gravity" default="3.0" min="-100.0" max="100.0" step="0.01" />
+        <slider id="gravityDirection" group="Physics" label="Gravity Direction" default="180.0" min="-36000.0" max="36000.0" step="1.0" type="angle" />
+        <slider id="gravityInclination" group="Physics" label="Gravity Inclination" default="0.0" min="-90.0" max="90.0" step="0.1" />
+
+        <color id="color" group="Textures" label="Color" default="#FFFFFF" />
+        <slider id="opacity" group="Textures" label="Opacity" default="1.0" min="0.0" max="1.0" step="0.01" />
+        <selector id="frontMode" group="Textures" label="Front Mode" default="2"
+            options="Color|Layer|Tinted Layer|Color + Opacity|Layer + Opacity|Tinted Layer + Opacity" values="1|2|3|4|5|6" />
+        <texture id="frontLayer" group="Textures" src="layer" label="Front Layer" empty="transparent" />
+        <selector id="sideMode" group="Textures" label="Side Mode" default="2"
+            options="Color|Layer|Tinted Layer|Color + Opacity|Layer + Opacity|Tinted Layer + Opacity" values="1|2|3|4|5|6" />
+        <texture id="sideLayer" group="Textures" src="layer" label="Side Layer" empty="transparent" />
+        <selector id="backMode" group="Textures" label="Back Mode" default="2"
+            options="Color|Layer|Tinted Layer|Color + Opacity|Layer + Opacity|Tinted Layer + Opacity" values="1|2|3|4|5|6" />
+        <texture id="backLayer" group="Textures" src="layer" label="Back Layer" empty="transparent" />
+
+        <selector id="cameraSystem" label="Camera System" default="1" options="Camera Position|Corner Pins|Comp Camera" values="1|2|3" />
+        <slider id="camXRotation" group="Camera Position" label="X Rotation" default="0.0" min="-36000.0" max="36000.0" step="1.0" type="angle" />
+        <slider id="camYRotation" group="Camera Position" label="Y Rotation" default="0.0" min="-36000.0" max="36000.0" step="1.0" type="angle" />
+        <slider id="camZRotation" group="Camera Position" label="Z Rotation" default="0.0" min="-36000.0" max="36000.0" step="1.0" type="angle" />
+        <point id="camXYPosition" group="Camera Position" label="X, Y Position" defaultX="0.5" defaultY="0.5" min="-10" max="11" />
+        <slider id="camZPosition" group="Camera Position" label="Z Position" default="2.0" min="0.0" max="100.0" step="0.01" />
+        <slider id="camFocalLength" group="Camera Position" label="Focal Length" default="70.0" min="1.0" max="1000.0" step="0.1" />
+        <selector id="camTransformOrder" group="Camera Position" label="Transform Order" default="1"
+            options="Rotate XYZ, Position|Rotate XZY, Position|Rotate YXZ, Position|Rotate YZX, Position|Rotate ZXY, Position|Rotate ZYX, Position|Position, Rotate XYZ|Position, Rotate XZY|Position, Rotate YXZ|Position, Rotate YZX|Position, Rotate ZXY|Position, Rotate ZYX"
+            values="1|2|3|4|5|6|7|8|9|10|11|12" />
+        <point id="upperLeftCorner" group="Corner Pins" label="Upper Left Corner" defaultX="0.0" defaultY="0.0" min="-10" max="11" />
+        <point id="upperRightCorner" group="Corner Pins" label="Upper Right Corner" defaultX="1.0" defaultY="0.0" min="-10" max="11" />
+        <point id="lowerLeftCorner" group="Corner Pins" label="Lower Left Corner" defaultX="0.0" defaultY="1.0" min="-10" max="11" />
+        <point id="lowerRightCorner" group="Corner Pins" label="Lower Right Corner" defaultX="1.0" defaultY="1.0" min="-10" max="11" />
+        <switch id="autoFocalLength" group="Corner Pins" label="Auto Focal Length" default="false" />
+        <slider id="cornerFocalLength" group="Corner Pins" label="Focal Length" default="70.0" min="1.0" max="1000.0" step="0.1" />
+
+        <selector id="lightType" group="Lighting" label="Light Type" default="2" options="Point Source|Distant Source|First Comp Light" values="1|2|3" />
+        <slider id="lightIntensity" group="Lighting" label="Light Intensity" default="1.0" min="0.0" max="100.0" step="0.01" />
+        <color id="lightColor" group="Lighting" label="Light Color" default="#FFFFFF" />
+        <point id="lightPosition" group="Lighting" label="Light Position" defaultX="0.5" defaultY="0.5" min="-10" max="11" />
+        <slider id="lightDepth" group="Lighting" label="Light Depth" default="1.0" min="-100.0" max="100.0" step="0.01" />
+        <slider id="ambientLight" group="Lighting" label="Ambient Light" default="0.25" min="0.0" max="100.0" step="0.01" />
+        <slider id="diffuseReflection" group="Material" label="Diffuse Reflection" default="0.75" min="0.0" max="100.0" step="0.01" />
+        <slider id="specularReflection" group="Material" label="Specular Reflection" default="0.0" min="0.0" max="100.0" step="0.01" />
+        <slider id="highlightSharpness" group="Material" label="Highlight Sharpness" default="10.0" min="0.0" max="100.0" step="0.1" />
+    </params>
+
+    <!-- A cópia da entrada: quem desenha é o `PasseDoShatter` (ver o comentário do topo). -->
+    <shader><![CDATA[
+void main() {
+    fragColor = texture(inputImg, acScreenNorm);
+}
+]]></shader>
+</effect>

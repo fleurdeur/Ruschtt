@@ -1,0 +1,418 @@
+{
+ "id": "true-orbit-particles",
+ "name": "Orbit Particles",
+ "category": "stylize",
+ "description": "A cloud of 3D ball particles that tumbles around its center in all three axes, with depth of field blur, strong flicker and a five color palette. Ported from Shadertoy.",
+ "params": [
+  {
+   "id": "autop",
+   "label": "Auto Progress",
+   "type": "switch",
+   "default": true
+  },
+  {
+   "id": "aSpeed",
+   "label": "Speed AutoProg",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "progress",
+   "label": "Progress",
+   "type": "float",
+   "default": 0.0,
+   "min": -10000.0,
+   "max": 10000.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "scale",
+   "label": "Scale",
+   "type": "float",
+   "default": 0.5,
+   "min": 0.1,
+   "max": 50.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "angle",
+   "label": "Rotate",
+   "type": "angle",
+   "default": 0.0,
+   "min": -3600.0,
+   "max": 3600.0,
+   "step": 0.5
+  },
+  {
+   "id": "position",
+   "label": "Offset",
+   "type": "point",
+   "default": [
+    0.0,
+    0.0
+   ],
+   "min": -10000.0,
+   "max": 10000.0,
+   "step": 0.01,
+   "componentMin": [
+    -10000.0,
+    -10000.0
+   ],
+   "componentMax": [
+    10000.0,
+    10000.0
+   ]
+  },
+  {
+   "id": "stretch",
+   "label": "Stretch",
+   "type": "point",
+   "default": [
+    1.0,
+    1.0
+   ],
+   "min": 0.01,
+   "max": 10.0,
+   "step": 0.01,
+   "componentMin": [
+    0.01,
+    0.01
+   ],
+   "componentMax": [
+    10.0,
+    10.0
+   ]
+  },
+  {
+   "id": "alpha",
+   "label": "Alpha",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "hardness",
+   "label": "Hard/Brightness",
+   "type": "float",
+   "default": 1.0,
+   "min": 1.0,
+   "max": 3.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "blendMode",
+   "label": "Blend Mode",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "NORMAL",
+    "LAYER",
+    "MULTIPLY",
+    "SCREEN",
+    "ADD"
+   ],
+   "optionValues": [
+    0.0,
+    3.0,
+    1.0,
+    2.0,
+    4.0
+   ]
+  },
+  {
+   "id": "alphaComp",
+   "label": "Alpha Comp",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "numPts",
+   "label": "Particles",
+   "type": "float",
+   "default": 10.0,
+   "min": 1.0,
+   "max": 100.0,
+   "step": 1.0
+  },
+  {
+   "id": "ptSize",
+   "label": "Particle Size",
+   "type": "float",
+   "default": 0.01,
+   "min": 0.001,
+   "max": 0.5,
+   "step": 0.001
+  },
+  {
+   "id": "shape",
+   "label": "Particle Shape",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "Circle",
+    "Square",
+    "Diamond",
+    "Triangle",
+    "Star",
+    "Heart",
+    "Ring",
+    "Cross",
+    "Spark"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0
+   ]
+  },
+  {
+   "id": "randRot",
+   "label": "Random Rotation",
+   "type": "switch",
+   "default": true
+  },
+  {
+   "id": "shapeSpin",
+   "label": "Shape Spin",
+   "type": "float",
+   "default": 0.0,
+   "min": -10.0,
+   "max": 10.0,
+   "step": 0.01
+  },
+  {
+   "id": "spread",
+   "label": "Spread",
+   "type": "float",
+   "default": 0.2,
+   "min": 0.01,
+   "max": 3.0,
+   "step": 0.01
+  },
+  {
+   "id": "rotSpd",
+   "label": "Tumble Speed",
+   "type": "float",
+   "default": 1.5,
+   "min": -10.0,
+   "max": 10.0,
+   "step": 0.01
+  },
+  {
+   "id": "oriX",
+   "label": "Orient X",
+   "type": "angle",
+   "default": 0.0,
+   "min": -3600.0,
+   "max": 3600.0,
+   "step": 0.5
+  },
+  {
+   "id": "oriY",
+   "label": "Orient Y",
+   "type": "angle",
+   "default": 0.0,
+   "min": -3600.0,
+   "max": 3600.0,
+   "step": 0.5
+  },
+  {
+   "id": "oriZ",
+   "label": "Orient Z",
+   "type": "angle",
+   "default": 0.0,
+   "min": -3600.0,
+   "max": 3600.0,
+   "step": 0.5
+  },
+  {
+   "id": "camZ",
+   "label": "Camera Distance",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.1,
+   "max": 10.0,
+   "step": 0.01
+  },
+  {
+   "id": "focus",
+   "label": "Focus",
+   "type": "float",
+   "default": 2.0,
+   "min": 0.1,
+   "max": 10.0,
+   "step": 0.01
+  },
+  {
+   "id": "aperture",
+   "label": "Aperture",
+   "type": "float",
+   "default": 0.08,
+   "min": 0.0,
+   "max": 2.0,
+   "step": 0.001
+  },
+  {
+   "id": "blurAmt",
+   "label": "Blur Amount",
+   "type": "float",
+   "default": 0.01,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.001
+  },
+  {
+   "id": "flickF",
+   "label": "Flicker Speed",
+   "type": "float",
+   "default": 10.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.1
+  },
+  {
+   "id": "flickA",
+   "label": "Flicker Amount",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 2.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "seed",
+   "label": "Random Seed",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 9999.0,
+   "step": 1.0
+  },
+  {
+   "id": "colMode",
+   "label": "Color Mode",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "Multi",
+    "Single"
+   ],
+   "optionValues": [
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "id": "single",
+   "label": "Single Color",
+   "type": "color",
+   "default": "#FFFFCC80"
+  },
+  {
+   "id": "c1",
+   "label": "Color 1",
+   "type": "color",
+   "default": "#FFFF8066"
+  },
+  {
+   "id": "c2",
+   "label": "Color 2",
+   "type": "color",
+   "default": "#FF66CCFF"
+  },
+  {
+   "id": "c3",
+   "label": "Color 3",
+   "type": "color",
+   "default": "#FF99FF99"
+  },
+  {
+   "id": "c4",
+   "label": "Color 4",
+   "type": "color",
+   "default": "#FFFFFF66"
+  },
+  {
+   "id": "c5",
+   "label": "Color 5",
+   "type": "color",
+   "default": "#FFE666FF"
+  },
+  {
+   "id": "hueRot",
+   "label": "Hue Shift",
+   "type": "angle",
+   "default": 180.0,
+   "min": -3600.0,
+   "max": 3600.0,
+   "step": 0.5
+  },
+  {
+   "id": "gradMap",
+   "label": "Gradient Map",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "gmTri",
+   "label": "Tritone",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "gmFg",
+   "label": "FG Color",
+   "type": "color",
+   "default": "#FFFFFFFF"
+  },
+  {
+   "id": "gmMid",
+   "label": "Mid Color",
+   "type": "color",
+   "default": "#FF808080"
+  },
+  {
+   "id": "gmBg",
+   "label": "BG Color",
+   "type": "color",
+   "default": "#00000000"
+  },
+  {
+   "id": "quality",
+   "label": "Quality",
+   "type": "float",
+   "default": 1.0,
+   "min": 1.0,
+   "max": 5.0,
+   "step": 1.0
+  },
+  {
+   "id": "overdrawOn",
+   "label": "Overdraw",
+   "type": "switch",
+   "default": false
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 amSize;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float autop;\nuniform float aSpeed;\nuniform float progress;\nuniform float scale;\nuniform float angle;\nuniform float2 position;\nuniform float2 stretch;\nuniform float alpha;\nuniform float hardness;\nuniform float blendMode;\nuniform float alphaComp;\nuniform float numPts;\nuniform float ptSize;\nuniform float shape;\nuniform float randRot;\nuniform float shapeSpin;\nuniform float spread;\nuniform float rotSpd;\nuniform float oriX;\nuniform float oriY;\nuniform float oriZ;\nuniform float camZ;\nuniform float focus;\nuniform float aperture;\nuniform float blurAmt;\nuniform float flickF;\nuniform float flickA;\nuniform float seed;\nuniform float colMode;\nlayout(color) uniform half4 single;\nlayout(color) uniform half4 c1;\nlayout(color) uniform half4 c2;\nlayout(color) uniform half4 c3;\nlayout(color) uniform half4 c4;\nlayout(color) uniform half4 c5;\nuniform float hueRot;\nuniform float gradMap;\nuniform float gmTri;\nlayout(color) uniform half4 gmFg;\nlayout(color) uniform half4 gmMid;\nlayout(color) uniform half4 gmBg;\nuniform float quality;\nuniform float overdrawOn;\n    const float NMCUT = 0.04;\n    float2 l2s(float2 v) { return (float4(v, 0.0, 1.0) * amzLayerToScreen()).xy; }\n    float pxs() { return screen.zw.x / max(screen.zw.x, 1.0); }\n    float4 layerAt(float2 uv) { return (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) ? amzTexture(0, l2s(uv)) : float4(0.0); }\n    float TT() { return (autop>0.5) ? progress + time * aSpeed : progress; }\n    float2 nmRot(float2 q, float a) { float c = cos(a), s = sin(a); return float2(c * q.x - s * q.y, s * q.x + c * q.y); }\n    float nmZ() { return max(scale * 2.0, 0.002); }\n    float2 nmStd(float2 p, float pxsc) {\n        p -= position * pxsc;\n        p = nmRot(p, -radians(angle));\n        return p / (nmZ() * max(stretch, float2(0.01)));\n    }\n    float2 stdFC() {\n        float2 W = layer;\n        float2 q = amzLayerNorm() * W - 0.5 * W;\n        q.y = -q.y;\n        q = nmStd(q, pxs());\n        q.y = -q.y;\n        return q + 0.5 * W;\n    }\n    float4 nmGradMap(float4 fx) {\n        if (!(gradMap>0.5)) return fx;\n        float3 un = fx.a > 0.0001 ? fx.rgb / fx.a : float3(0.0);\n        float v = clamp(fx.a * (0.25 + 0.75 * dot(un, float3(0.299, 0.587, 0.114))), 0.0, 1.0);\n        float4 pB = float4(gmBg.rgb * gmBg.a, gmBg.a), pM = float4(gmMid.rgb * gmMid.a, gmMid.a), pF = float4(gmFg.rgb * gmFg.a, gmFg.a);\n        float4 c = (gmTri>0.5) ? (v < 0.5 ? mix(pB, pM, v * 2.0) : mix(pM, pF, v * 2.0 - 1.0)) : mix(pB, pF, v);\n        return c;\n    }\n    float4 nmBlend(float4 tex, float4 fx) {\n        float4 fr = clamp(fx * hardness, 0.0, 64.0) * clamp(alpha, 0.0, 1.0);\n        float4 f = clamp(fx * hardness, 0.0, 1.0) * clamp(alpha, 0.0, 1.0);\n        float4 b = tex * clamp(alphaComp, 0.0, 1.0);\n        float4 o;\n        if (int(blendMode) == 0) {\n            float na = clamp((f.a - NMCUT) / (1.0 - NMCUT), 0.0, 1.0);\n            o = float4(f.rgb * (na / max(f.a, 0.0001)), na);\n        }\n        else if (int(blendMode) == 1) o = float4(b.rgb * (f.rgb + (1.0 - f.a)), b.a);\n        else if (int(blendMode) == 2) o = float4(b.rgb + f.rgb - b.rgb * f.rgb, b.a + f.a - b.a * f.a);\n        else if (int(blendMode) == 4) o = float4(b.rgb + fr.rgb, max(b.a, max(f.a, max(f.r, max(f.g, f.b)))));\n        else o = f + b * (1.0 - f.a);\n        o = clamp(o, 0.0, 1.0);\n        return float4(min(o.rgb, float3(o.a)), o.a);\n    }\n    float hs(float n) { return fract(sin(n) * 43758.5453); }\n    float3x3 rX(float a) { float s = sin(a), c = cos(a); return float3x3(1.0, 0.0, 0.0, 0.0, c, -s, 0.0, s, c); }\n    float3x3 rY(float a) { float s = sin(a), c = cos(a); return float3x3(c, 0.0, s, 0.0, 1.0, 0.0, -s, 0.0, c); }\n    float3x3 rZ(float a) { float s = sin(a), c = cos(a); return float3x3(c, -s, 0.0, s, c, 0.0, 0.0, 0.0, 1.0); }\n    float3 hueRotC(float3 c, float a) {\n        float3 k = float3(0.57735);\n        float ca = cos(a), sa = sin(a);\n        return clamp(c * ca + cross(k, c) * sa + k * dot(k, c) * (1.0 - ca), 0.0, 1.0);\n    }\n    float3 palCol(float i) {\n        float s = mod(i, 5.0);\n        if (s < 1.0) return c1.rgb;\n        if (s < 2.0) return c2.rgb;\n        if (s < 3.0) return c3.rgb;\n        if (s < 4.0) return c4.rgb;\n        return c5.rgb;\n    }\n    float sdTri(float2 p, float r) {\n        const float k = 1.7320508;\n        p.x = abs(p.x) - r; p.y = p.y + r / k;\n        if (p.x + k * p.y > 0.0) p = float2(p.x - k * p.y, -k * p.x - p.y) / 2.0;\n        p.x -= clamp(p.x, -2.0 * r, 0.0);\n        return -length(p) * sign(p.y);\n    }\n    float sdStar5(float2 p, float r, float rf) {\n        float2 k1 = float2(0.809016994375, -0.587785252292), k2 = float2(-k1.x, k1.y);\n        p.x = abs(p.x);\n        p -= 2.0 * max(dot(k1, p), 0.0) * k1;\n        p -= 2.0 * max(dot(k2, p), 0.0) * k2;\n        p.x = abs(p.x); p.y -= r;\n        float2 ba = rf * float2(-k1.y, k1.x) - float2(0.0, 1.0);\n        float h = clamp(dot(p, ba) / dot(ba, ba), 0.0, r);\n        return length(p - ba * h) * sign(p.y * ba.x - p.x * ba.y);\n    }\n    float dd2(float2 v) { return dot(v, v); }\n    float sdHeart(float2 p) {\n        p.x = abs(p.x);\n        if (p.y + p.x > 1.0) return sqrt(dd2(p - float2(0.25, 0.75))) - 0.35355339;\n        return sqrt(min(dd2(p - float2(0.0, 1.0)), dd2(p - 0.5 * max(p.x + p.y, 0.0)))) * sign(p.x - p.y);\n    }\n    float sdPlus(float2 p, float2 b) {\n        p = abs(p); p = (p.y > p.x) ? p.yx : p.xy;\n        float2 q = p - b; float k = max(q.y, q.x);\n        float2 w = (k > 0.0) ? q : float2(b.y - p.x, -k);\n        return sign(k) * length(max(w, 0.0));\n    }\n    float shapeSD(float2 q, float dn, float2 dir) {\n        if (int(shape) == 0) return dn - 1.0;\n        if (int(shape) == 1) { float2 d = abs(q) - 0.82; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0); }\n        if (int(shape) == 2) return (abs(q.x) + abs(q.y) - 1.05) * 0.70710678;\n        if (int(shape) == 3) return sdTri(q + float2(0.0, 0.18), 0.98);\n        if (int(shape) == 4) return sdStar5(q, 1.1, 0.45);\n        if (int(shape) == 5) return sdHeart(q * 0.6 + float2(0.0, 0.52)) / 0.6;\n        if (int(shape) == 6) return abs(length(q) - 0.8) - 0.2;\n        if (int(shape) == 7) return sdPlus(q, float2(1.0, 0.3));\n        float a = dot(q, dir), b = dot(q, float2(-dir.y, dir.x));\n        float L = 1.9;\n        float w = 0.26 * (1.0 - 0.75 * clamp(abs(a) / L, 0.0, 1.0));\n        return length(float2(max(abs(a) - L, 0.0), b)) - w;\n    }\n    float2 shapeRotQ(float2 q, float id, float T) {\n        if (int(shape) == 0 || int(shape) == 8) return q;\n        float r = 0.0, s = 1.0;\n        if ((randRot>0.5)) { r = hs(id * 91.7 + 3.3) * 6.28318531; s = (hs(id * 17.3 + 1.1) < 0.5 ? -1.0 : 1.0) * (0.6 + 0.8 * hs(id * 37.1 + 5.9)); }\n        r += T * shapeSpin * 6.28318531 * s;\n        float c = cos(r), sn = sin(r);\n        return float2(c * q.x + sn * q.y, -sn * q.x + c * q.y);\n    }\n    int qSamples() { float q = clamp(quality, 1.0, 5.0); return q < 1.5 ? 4 : (q < 2.5 ? 8 : (q < 3.5 ? 16 : (q < 4.5 ? 24 : 32))); }\n    void nmMain() {\n        float2 W = layer;\n        float4 orig = layerAt(amzLayerNorm());\n        float2 I = stdFC();\n        float T = TT();\n        float2 uv = (I - 0.5 * W) / W.y;\n        float t = T * rotSpd;\n        float3 ro = float3(0.0, 0.0, -camZ);\n        float3x3 ori = rZ(radians(oriZ)) * rY(radians(oriY)) * rX(radians(oriX));\n        float tp = t - 0.05 * rotSpd;\n        float3x3 rot = ori * (rZ(sin(t)) * rY(cos(t)) * rX(sin(t)));\n        float3x3 rotP = ori * (rZ(sin(tp)) * rY(cos(tp)) * rX(sin(tp)));\n        float3 c = float3(0.0);\n        int NS = qSamples();\n        float NP = clamp(floor(numPts + 0.5), 1.0, 100.0);\n        float A = 0.0;\n        for (int i = 0; i < 32; i++) {\n            if (i >= NS) break;\n            float fi = float(i);\n            float an = hs(fi + 13.1) * 6.2831;\n            float2 off = float2(cos(an), sin(an)) * aperture * hs(fi + 71.7);\n            float3 D = -ro + float3(uv + off * blurAmt, focus);\n            float3 rd = normalize(D);\n            float pw = 1.0 / (W.y * nmZ() * max(min(stretch.x, stretch.y), 0.01) * length(D));\n            float3 hc = float3(0.0); float ha = 0.0;\n            for (int j = 0; j < 100; j++) {\n                float id = float(j);\n                if (id >= NP) break;\n                float sd = id + seed * 101.0;\n                float3 bp = float3(hs(sd * 13.37) * 2.0 - 1.0, hs(sd * 73.42) * 2.0 - 1.0, hs(sd * 31.69) * 2.0 - 1.0) * spread;\n                float3 amzLocal_pos = rot * bp;\n                float3 oc = amzLocal_pos - ro;\n                float tc = dot(oc, rd);\n                float3 v = rd * tc - oc;\n                float dn = length(v) / ptSize;\n                if (tc > 0.0 && dn < 2.3) {\n                    float aw = max(tc * pw / ptSize, 1e-4);\n                    float2 q = shapeRotQ(v.xy / ptSize, id, T);\n                    float2 mv = int(shape) == 8 ? (amzLocal_pos - rotP * bp).xy : float2(1.0, 0.0);\n                    mv = length(mv) > 1e-6 ? normalize(mv) : (length(amzLocal_pos.xy) > 1e-6 ? normalize(amzLocal_pos.xy) : float2(1.0, 0.0));\n                    float cov = clamp(0.5 - shapeSD(q, dn, mv) / aw, 0.0, 1.0);\n                    if (cov > 0.0) {\n                        float fl = max(1.0 + sin(T * flickF + id * 19.19) * flickA, 0.0);\n                        float3 bc = int(colMode) == 0 ? palCol(id) : single.rgb;\n                        hc = mix(hc, hueRotC(bc, radians(hueRot)) * fl, cov); ha = mix(ha, 1.0, cov);\n                    }\n                }\n            }\n            c += hc; A += ha;\n        }\n        c /= float(NS); A /= float(NS);\n        float4 G = float4(c, clamp(max(A, max(c.r, max(c.g, c.b))), 0.0, 1.0));\n        amzOutput = nmBlend(orig, nmGradMap(G));\n    }\n    void amzRender() {\n        nmMain();\n        if (!(overdrawOn>0.5)) amzOutput *= amzTexture(0, amzScreenNorm()).a;\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+}

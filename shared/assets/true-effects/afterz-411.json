@@ -1,0 +1,67 @@
+{
+ "id": "afterz-411",
+ "name": "[Z+] TV Analogue",
+ "category": "stylize",
+ "description": "Adds an analog TV look with noise and scanlines.",
+ "params": [
+  {
+   "id": "position",
+   "label": "Offset",
+   "type": "point",
+   "default": [
+    0,
+    0
+   ],
+   "shaderId": "amzp_position",
+   "min": -10000,
+   "max": 10000,
+   "step": 0.01
+  },
+  {
+   "id": "progressa",
+   "label": "Progress",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_progressa",
+   "min": 0,
+   "max": 1000,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "scale",
+   "label": "Scale",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_scale",
+   "min": 0.1,
+   "max": 5,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "bright",
+   "label": "Brightness",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_bright",
+   "min": 1,
+   "max": 3,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "alpha",
+   "label": "Alpha",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_alpha",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "percent": true
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 size;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float2 amzp_position;\nuniform float amzp_progressa;\nuniform float amzp_scale;\nuniform float amzp_bright;\nuniform float amzp_alpha;\n    float2x2 rot2m(float a){\n float s = sin(a);\n float c = cos(a);\n return float2x2(c, -s, s, c);\n    }\n    float2 l2s( float2 v ) {\n        return (float4(v,0.,1.)*amzLayerToScreen()).xy;\n    }\n           float hash( float2 p )\n        {\n         float h = dot(p + amzp_progressa * 0.0001,float2(127.1,311.7));\n            return fract(sin(h)*43758.5453123);\n        }\n        float hash2( float2 p )\n        {\n         float h = dot(p ,float2(127.1,311.7));\n            return fract(sin(h)*43758.5453123);\n        }\n        float noise( in float2 p )\n        {\n            float2 i = floor( p );\n            float2 f = fract( p );\n         float2 u = f*f*(3.0-2.0*f);\n            return mix( mix( hash( i + float2(0.0,0.0) ),\n                             hash( i + float2(1.0,0.0) ), u.x),\n                        mix( hash( i + float2(0.0,1.0) ),\n                             hash( i + float2(1.0,1.0) ), u.x), u.y);\n        }\n    void amzRender()\n    {\n        float4 texColor = amzTexture(0,amzScreenNorm());\n        float4 texColorX = float4(0.0,0.0,0.0,1.0) * texColor.a;\n        float2 satriyaid;\n        satriyaid = amzScreenNorm();\n        satriyaid /= amzp_scale;\n        satriyaid += float2((0.0+amzp_position.x), (0.0+amzp_position.y))*float2(-1.,1.)/500.;\n        if(amzp_progressa <= 0.0) { amzOutput = amzTexture(0,amzScreenNorm()); }\n        else if(amzp_progressa >= 0.0001) {\n     float4 fragColor;\n           float2 uv = satriyaid;\n            float glitch = hash2(floor(amzp_progressa * 4.0 - uv * 20.0) / 20.0);\n            uv += pow(fract(glitch + amzp_progressa * 0.1), 30.0);\n            float n = pow((noise(uv * 150.0) + noise(uv * 350.0)) * 0.5, 3.0);\n            n *= abs(sin(uv.y * 250.0 + amzp_progressa * 2.0));\n            float offset = sign(sin(uv.x * 6.0 + amzp_progressa * 3.0)) * 0.1;\n            offset += sign(sin(uv.y * 10.0 + uv.x * 14.5 + amzp_progressa * 20.0)) * 0.1;\n            offset += sign(sin(sin(amzp_progressa) * uv.y * 12.0 - uv.x * 22.0 - amzp_progressa * 40.0)) * 0.2;\n            offset = pow(offset - 0.5, 4.0);\n            n *= min(1.0, floor((1.5 - uv.y + offset) * 3.0) / 3.0);\n            float waver = abs(noise(float2(amzp_progressa * 3.7)) * 2.0);\n            n *= pow(fract(floor(uv.y * 15.0) / 15.0 + amzp_progressa * 0.3) * waver * 0.4 + 0.4, 0.65);\n            n *= 0.75 + waver * 0.125;\n            n = clamp(n, 0.0, 1.0);\n         fragColor = float4(n);\n     float4 factor = mix(texColorX,fragColor,amzp_alpha);\n        float4 resultfinal;\n            factor *= amzp_bright;\n            resultfinal = float4( 1.-((1.-(texColor.rgb/texColor.a))*(1.-factor.rgb)),1.0) * texColor.a;\n     amzOutput = resultfinal;\n     }\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n",
+ "stages": []
+}

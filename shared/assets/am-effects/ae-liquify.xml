@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ============================================================================
+   LIQUIFY — o efeito nativo do After Effects, lido do Liquify.aex
+  ============================================================================
+
+  Os presets e projetos com Liquify (a malha pintada no AE com o Warp, Twirl, Pucker, Bloat…) convertem com a
+  malha deles.
+
+  DE ONDE VEIO (tools/liquify — o Liquify.aex do AE 2023 desmontado no Ghidra e a bancada em tools/liquify/benchmark):
+  a Distortion Mesh é um mapa de deslocamentos a cada 4 px da camada (o `aRbp` do plugin). O render copia a camada,
+  anda pela grade de 4 px (o deslocamento de cada nó lido em nó − Offset, bilinear entre 4 nós quando a fração passa
+  de 0,05), faz dois triângulos em cada célula onde algum deslocamento × Percentage chega a 0,05 px e os varre com o
+  rasterizador do Mesh Warp (o mesmo qsort e o mesmo pintor, `model/MeshWarpDoAe.kt`) por cima da cópia. A saída é
+  a camada, do mesmo tamanho.
+
+  QUANTO BATE (rodada 1, 20 casos: translado, redemoinho de 0 a 200 %, lupa, ruído com dobras, Offset inteiro e
+  fracionário, malha que passa da borda, retrato): byte a byte com o AE em 453 mil pixels, menos 555 — todos pixels que
+  os dois triângulos de uma mesma célula dobrada cobrem, que o próprio AE sorteia entre as threads (dois renders do
+  mesmo projeto no AE diferem entre si nesses pixels).
+
+  A conta é `model/LiquifyDoAe.kt`, a do `tools/liquify/benchmark/modelo.py`; roda na CPU (`PasseDoLiquify`) pela
+  mesma razão do Mesh Warp: a soma em float das bordas, linha a linha, não cabe num shader sem mudar o último bit.
+
+  O QUE NÃO ENTROU: as ferramentas de pintar a malha (Warp, Turbulence, Twirl, Pucker, Bloat, Shift Pixels,
+  Reflection, Clone, Reconstruction) e a Freeze Area Mask — a malha só vem do .aep; a malha com quadros-chave entra
+  com a do começo; 16 e 32 bpc.
+-->
+<effect
+    id="nova.effect.aeliquify"
+    name="Liquify (AE)"
+    name-en="Liquify (AE)"
+    desc="O Liquify do After Effects: a malha de deformação pintada no AE empurra, torce e incha a camada, com o mesmo resultado do AE."
+    desc-en="After Effects' Liquify: the distortion mesh painted in AE pushes, twirls and bloats the layer, matching AE."
+    category="distort"
+    stage="liquify"
+    tags="liquify,liquidificar,malha,mesh,warp,deformar,distorcer,distort,twirl,pucker,bloat,after effects">
+
+    <params>
+        <texture id="inputImg" src="content" />
+
+        <liquify-mesh id="distortionMesh" label="Distortion Mesh" />
+        <point id="distortionMeshOffset" label="Distortion Mesh Offset" spinner="true" defaultX="0" defaultY="0" />
+        <slider id="distortionPercentage" label="Distortion Percentage" default="100" min="0" max="200" step="1" />
+    </params>
+
+    <!-- A cópia da entrada: quem desenha é o `PasseDoLiquify` (ver o comentário do topo). -->
+    <shader><![CDATA[
+void main() {
+    fragColor = texture(inputImg, acScreenNorm);
+}
+    ]]></shader>
+</effect>

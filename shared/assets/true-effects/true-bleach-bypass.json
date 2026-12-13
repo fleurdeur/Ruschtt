@@ -1,0 +1,58 @@
+{
+ "id": "true-bleach-bypass",
+ "name": "Bleach Bypass",
+ "category": "color",
+ "description": "The film look of skipping the bleach bath: muted colors, punchy contrast and silver highlights, with silver amount, desaturation, film contrast, exposure in stops and mix.",
+ "params": [
+  {
+   "id": "bbAmount",
+   "label": "Silver Amount",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "bbDesat",
+   "label": "Desaturation",
+   "type": "float",
+   "default": 0.7,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "bbContrast",
+   "label": "Film Contrast",
+   "type": "float",
+   "default": 0.9,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "bbStops",
+   "label": "Exposure (Stops)",
+   "type": "float",
+   "default": 0.0,
+   "min": -4.0,
+   "max": 4.0,
+   "step": 0.01
+  },
+  {
+   "id": "bbMix",
+   "label": "Mix",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 amSize;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float bbAmount;\nuniform float bbDesat;\nuniform float bbContrast;\nuniform float bbStops;\nuniform float bbMix;\n    void amzRender() {\n        float4 src = amzTexture(0, amzScreenNorm());\n        float k = clamp(bbAmount, 0.0, 1.0);\n        float st = clamp(bbStops, -4.0, 4.0);\n        if ((k == 0.0 && st == 0.0) || src.a <= 0.0) { amzOutput = src; return; }\n        float3 rgb = clamp(src.rgb / max(src.a, 0.0001), 0.0, 1.0);\n        float y = dot(rgb, float3(0.2126, 0.7152, 0.0722));\n        float3 m = mix(rgb, float3(y), k * clamp(bbDesat, 0.0, 1.0));\n        float3 f = m + (clamp(bbContrast, 0.0, 1.0) * k) * m * (1.0 - m) * (2.0 * m - 1.0);\n        float3 res = clamp(f * exp2(st), 0.0, 1.0);\n        amzOutput = mix(src, float4(res * src.a, src.a), clamp(bbMix, 0.0, 1.0));\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+}

@@ -1,0 +1,209 @@
+{
+ "id": "true-ink-splash-ae",
+ "name": "Ink Splash AE",
+ "category": "key",
+ "description": "Reveals or hides the layer with spreading ink splats: rough organic edges, tendrils, flying droplets and an ink rim, like the ink splash transitions in After Effects.",
+ "params": [
+  {
+   "id": "completion",
+   "label": "Completion",
+   "type": "float",
+   "default": 0.5,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.001,
+   "percent": true
+  },
+  {
+   "id": "dir",
+   "label": "Direction",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "Reveal",
+    "Hide"
+   ],
+   "optionValues": [
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "id": "splats",
+   "label": "Splats",
+   "type": "float",
+   "default": 5.0,
+   "min": 1.0,
+   "max": 10.0,
+   "step": 1.0
+  },
+  {
+   "id": "cx",
+   "label": "Center X",
+   "type": "float",
+   "default": 0.5,
+   "min": -1.0,
+   "max": 2.0,
+   "step": 0.005,
+   "percent": true
+  },
+  {
+   "id": "cy",
+   "label": "Center Y",
+   "type": "float",
+   "default": 0.5,
+   "min": -1.0,
+   "max": 2.0,
+   "step": 0.005,
+   "percent": true
+  },
+  {
+   "id": "spread",
+   "label": "Spread",
+   "type": "float",
+   "default": 0.35,
+   "min": 0.0,
+   "max": 2.0,
+   "step": 0.005,
+   "percent": true
+  },
+  {
+   "id": "stagger",
+   "label": "Stagger",
+   "type": "float",
+   "default": 0.4,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.005,
+   "percent": true
+  },
+  {
+   "id": "rough",
+   "label": "Edge Roughness",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 3.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "detail",
+   "label": "Edge Detail",
+   "type": "float",
+   "default": 4.0,
+   "min": 0.5,
+   "max": 30.0,
+   "step": 0.01
+  },
+  {
+   "id": "tendrils",
+   "label": "Tendrils",
+   "type": "float",
+   "default": 0.6,
+   "min": 0.0,
+   "max": 3.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "drops",
+   "label": "Droplets",
+   "type": "float",
+   "default": 0.5,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "dropSize",
+   "label": "Droplet Size",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.1,
+   "max": 5.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "feather",
+   "label": "Feather (px)",
+   "type": "float",
+   "default": 1.5,
+   "min": 0.0,
+   "max": 200.0,
+   "step": 0.1
+  },
+  {
+   "id": "rimW",
+   "label": "Rim Width (px)",
+   "type": "float",
+   "default": 4.0,
+   "min": 0.0,
+   "max": 200.0,
+   "step": 0.1
+  },
+  {
+   "id": "rimColor",
+   "label": "Rim Color",
+   "type": "color",
+   "default": "#FF0B0B0F"
+  },
+  {
+   "id": "rimOp",
+   "label": "Rim Opacity",
+   "type": "float",
+   "default": 0.85,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "seed",
+   "label": "Random Seed",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 9999.0,
+   "step": 1.0
+  },
+  {
+   "id": "advScale",
+   "label": "Scale",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.05,
+   "max": 20.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "advAngle",
+   "label": "Angle",
+   "type": "angle",
+   "default": 0.0,
+   "min": -3600.0,
+   "max": 3600.0,
+   "step": 0.5
+  },
+  {
+   "id": "autop",
+   "label": "Auto Progress",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "autoSpeed",
+   "label": "Speed AutoProg",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01,
+   "percent": true
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 amSize;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float completion;\nuniform float dir;\nuniform float splats;\nuniform float cx;\nuniform float cy;\nuniform float spread;\nuniform float stagger;\nuniform float rough;\nuniform float detail;\nuniform float tendrils;\nuniform float drops;\nuniform float dropSize;\nuniform float feather;\nuniform float rimW;\nlayout(color) uniform half4 rimColor;\nuniform float rimOp;\nuniform float seed;\nuniform float advScale;\nuniform float advAngle;\nuniform float autop;\nuniform float autoSpeed;\n    float2 advRot(float2 q, float a) { float cs = cos(a), sn = sin(a); return float2(cs * q.x - sn * q.y, sn * q.x + cs * q.y); }\n    float2 advF(float2 uv, float2 pv) { float2 W = layer; float2 q = advRot((uv - pv) * W, radians(advAngle)) / max(advScale, 0.01); return q / W + pv; }\n    float prog(float p) { return (autop>0.5) ? p + time * (autoSpeed * 0.5) : p; }\n    float2 l2s(float2 v) { return (float4(v, 0.0, 1.0) * amzLayerToScreen()).xy; }\n    float h1(float n) { return fract(sin(n * 12.9898 + seed * 7.137) * 43758.5453); }\n    float hh(float2 p) { return fract(sin(dot(p, float2(127.1, 311.7)) + seed * 3.17) * 43758.5453); }\n    float vnoise(float2 p) {\n        float2 i = floor(p), f = fract(p);\n        f = f * f * (3.0 - 2.0 * f);\n        return mix(mix(hh(i), hh(i + float2(1.0, 0.0)), f.x), mix(hh(i + float2(0.0, 1.0)), hh(i + float2(1.0, 1.0)), f.x), f.y);\n    }\n    float fbm(float2 p) { return vnoise(p) * 0.55 + vnoise(p * 2.07 + 5.3) * 0.28 + vnoise(p * 4.13 + 1.7) * 0.17; }\n    void amzRender() {\n        float2 W = layer;\n        float M = min(W.x, W.y);\n        float2 asp = W / M;\n        float2 uv = amzLayerNorm();\n        float4 src = amzTexture(0, l2s(uv));\n        float C = clamp(prog(completion), 0.0, 1.0);\n        if (C <= 0.0) { amzOutput = int(dir) == 1 ? src : float4(0.0); return; }\n        if (C >= 1.0) { amzOutput = int(dir) == 1 ? float4(0.0) : src; return; }\n        float2 q = (advF(uv, float2(0.5)) - 0.5) * asp;\n        float2 cen = (float2(cx, 1.0 - cy) - 0.5) * asp;\n        float fe = max(feather, 0.0) / M + 0.0008;\n        float rw = max(rimW, 0.0) / M;\n        float f = -10.0;\n        float dropM = 0.0;\n        float2 cell = q * 26.0 / max(dropSize, 0.1);\n        float2 ci = floor(cell);\n        float2 dc = (ci + 0.2 + 0.6 * float2(hh(ci + 3.1), hh(ci + 7.7))) / (26.0 / max(dropSize, 0.1));\n        float dr = (0.05 + 0.13 * hh(ci + 1.3)) / 26.0 * max(dropSize, 0.1);\n        bool dropOn = hh(ci + 9.4) < drops * 0.55;\n        for (int i = 0; i < 10; i++) {\n            if (float(i) >= splats) break;\n            float fi = float(i);\n            float2 c = cen + (i == 0 ? float2(0.0) : (float2(h1(fi * 3.1 + 1.0), h1(fi * 5.7 + 2.0)) - 0.5) * 2.0 * spread * asp);\n            float st = i == 0 ? 0.0 : h1(fi * 9.3 + 4.0) * stagger;\n            float pi = clamp((C - st) / max(1.0 - st, 0.05), 0.0, 1.0);\n            float far = length(abs(c) + asp * 0.5) * 1.15 + 0.1;\n            float r = far * pow(pi, 1.05) * (0.85 + 0.3 * h1(fi * 1.7 + 8.0));\n            r = pi >= 1.0 ? far * 1.2 : r;\n            float2 d = q - c;\n            float dl = length(d);\n            float2 un = dl > 1e-5 ? d / dl : float2(1.0, 0.0);\n            float ang = fbm(un * detail * 0.5 + fi * 7.3) - 0.5;\n            float ten = pow(vnoise(un * (5.0 + detail) + fi * 3.9 + 11.0), 7.0) * tendrils * 1.6;\n            float fine = (fbm(q * detail * 6.0 + fi) - 0.5) * 0.12;\n            float edge = r * (1.0 + ang * rough * 0.7 + ten) + fine * rough * min(r, 0.25);\n            f = max(f, edge - dl);\n            if (dropOn && pi > 0.02 && pi < 0.999) {\n                float dd = length(dc - c);\n                float zone = r * (1.0 + 0.45 * drops) + 0.02;\n                if (dd > r * 0.9 && dd < zone) dropM = max(dropM, smoothstep(dr + fe, dr - fe, length(q - dc)));\n            }\n        }\n        float m0 = smoothstep(-fe, fe, f);\n        dropM *= 1.0 - m0;\n        float m = max(m0, dropM);\n        float rim = rw > 0.0 ? (1.0 - smoothstep(rw - fe, rw + fe, f)) * m0 : 0.0;\n        rim = max(rim, dropM * 0.6 * step(0.0001, rw));\n        float vis = int(dir) == 1 ? 1.0 - m : m;\n        float rimV = int(dir) == 1 ? (rw > 0.0 ? (1.0 - smoothstep(rw - fe, rw + fe, -f)) * (1.0 - m) : 0.0) : rim;\n        float4 o = src * vis;\n        o.rgb = mix(o.rgb, rimColor.rgb * o.a, clamp(rimV * rimOp, 0.0, 1.0));\n        amzOutput = o;\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+}

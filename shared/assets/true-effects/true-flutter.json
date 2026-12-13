@@ -1,0 +1,260 @@
+{
+ "id": "true-flutter",
+ "name": "Flutter",
+ "category": "distort",
+ "description": "Makes the layer flutter: Wave mode ripples it like a flag or cloth in the wind with shading, Fly Away mode breaks it into square or triangle pieces that flip, spin and flutter away one after another like paper in the wind.",
+ "params": [
+  {
+   "id": "safeRender",
+   "label": "Safe Render",
+   "type": "switch",
+   "default": true
+  },
+  {
+   "id": "autop",
+   "label": "Auto Progress",
+   "type": "switch",
+   "default": true
+  },
+  {
+   "id": "autoSpeed",
+   "label": "Speed AutoProg",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "evolution",
+   "label": "Evolution",
+   "type": "float",
+   "default": 0.0,
+   "min": -100000.0,
+   "max": 100000.0,
+   "step": 0.01
+  },
+  {
+   "id": "mode",
+   "label": "Mode",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "Wave",
+    "Fly Away"
+   ],
+   "optionValues": [
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "id": "windAngle",
+   "label": "Wind Direction",
+   "type": "angle",
+   "default": 0.0,
+   "min": -3600.0,
+   "max": 3600.0,
+   "step": 0.5
+  },
+  {
+   "id": "seed",
+   "label": "Random Seed",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 9999.0,
+   "step": 1.0
+  },
+  {
+   "id": "amp",
+   "label": "Wave Height (px)",
+   "type": "float",
+   "default": 25.0,
+   "min": 0.0,
+   "max": 2000.0,
+   "step": 0.5
+  },
+  {
+   "id": "wavelength",
+   "label": "Wavelength (px)",
+   "type": "float",
+   "default": 320.0,
+   "min": 5.0,
+   "max": 10000.0,
+   "step": 1.0
+  },
+  {
+   "id": "turb",
+   "label": "Turbulence",
+   "type": "float",
+   "default": 0.4,
+   "min": 0.0,
+   "max": 2.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "pin",
+   "label": "Pinned Edge",
+   "type": "choice",
+   "default": 1.0,
+   "options": [
+    "None",
+    "Left",
+    "Right",
+    "Top",
+    "Bottom"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0
+   ]
+  },
+  {
+   "id": "shade",
+   "label": "Fold Shading",
+   "type": "float",
+   "default": 0.35,
+   "min": 0.0,
+   "max": 2.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "completion",
+   "label": "Completion",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.001,
+   "percent": true
+  },
+  {
+   "id": "pieceSize",
+   "label": "Piece Size (px)",
+   "type": "float",
+   "default": 40.0,
+   "min": 3.0,
+   "max": 1000.0,
+   "step": 0.5
+  },
+  {
+   "id": "pieceShape",
+   "label": "Piece Shape",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "Square",
+    "Triangle"
+   ],
+   "optionValues": [
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "id": "travel",
+   "label": "Travel (px)",
+   "type": "float",
+   "default": 700.0,
+   "min": 0.0,
+   "max": 5000.0,
+   "step": 1.0
+  },
+  {
+   "id": "spread",
+   "label": "Spread",
+   "type": "float",
+   "default": 0.35,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "spin",
+   "label": "Spin",
+   "type": "angle",
+   "default": 270.0,
+   "min": -3600.0,
+   "max": 3600.0,
+   "step": 1.0
+  },
+  {
+   "id": "flip",
+   "label": "Flutter Flip",
+   "type": "float",
+   "default": 0.6,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "stagger",
+   "label": "Stagger",
+   "type": "float",
+   "default": 0.6,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "sweepAngle",
+   "label": "Sweep Direction",
+   "type": "angle",
+   "default": 0.0,
+   "min": -3600.0,
+   "max": 3600.0,
+   "step": 0.5
+  },
+  {
+   "id": "fade",
+   "label": "Fade Pieces",
+   "type": "switch",
+   "default": true
+  },
+  {
+   "id": "overdrawOn",
+   "label": "Overdraw",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "quality",
+   "label": "Quality",
+   "type": "float",
+   "default": 2.0,
+   "min": 1.0,
+   "max": 5.0,
+   "step": 1.0
+  },
+  {
+   "id": "advScale",
+   "label": "Scale",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.05,
+   "max": 20.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "advAngle",
+   "label": "Angle",
+   "type": "angle",
+   "default": 0.0,
+   "min": -3600.0,
+   "max": 3600.0,
+   "step": 0.5
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 amSize;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float safeRender;\nuniform float autop;\nuniform float autoSpeed;\nuniform float evolution;\nuniform float mode;\nuniform float windAngle;\nuniform float seed;\nuniform float amp;\nuniform float wavelength;\nuniform float turb;\nuniform float pin;\nuniform float shade;\nuniform float completion;\nuniform float pieceSize;\nuniform float pieceShape;\nuniform float travel;\nuniform float spread;\nuniform float spin;\nuniform float flip;\nuniform float stagger;\nuniform float sweepAngle;\nuniform float fade;\nuniform float overdrawOn;\nuniform float quality;\nuniform float advScale;\nuniform float advAngle;\n    float2 advRot(float2 q, float a) { float cs = cos(a), sn = sin(a); return float2(cs * q.x - sn * q.y, sn * q.x + cs * q.y); }\n    float prog(float p) { return (autop>0.5) ? p + time * autoSpeed : p; }\n    float2 l2s(float2 v) { return (float4(v, 0.0, 1.0) * amzLayerToScreen()).xy; }\n    float2 W;\n    float4 at(float2 px) {\n        float2 uv = px / W;\n        if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return float4(0.0);\n        return amzTexture(0, l2s(uv));\n    }\n    float h1(float2 c, float k) { return fract(sin(dot(c, float2(127.1, 311.7)) + k * 17.31 + seed * 3.917) * 43758.5453); }\n    float vn(float2 x) {\n        float2 i = floor(x), f = fract(x);\n        f = f * f * (3.0 - 2.0 * f);\n        return mix(mix(h1(i, 1.0), h1(i + float2(1.0, 0.0), 1.0), f.x), mix(h1(i + float2(0.0, 1.0), 1.0), h1(i + float2(1.0, 1.0), 1.0), f.x), f.y);\n    }\n    void nmMain() {\n        W = layer;\n        float pxs = screen.zw.x / max(screen.zw.x, 1.0);\n        float sc = max(advScale, 0.05);\n        float2 p = amzLayerNorm() * W;\n        float ang = radians(windAngle + advAngle);\n        float2 wd = float2(cos(ang), -sin(ang));\n        float2 pd = float2(-wd.y, wd.x);\n        float ev = prog(evolution);\n        if (int(mode) == 0) {\n            float wl = max(wavelength * pxs * sc, 1.0);\n            float s = dot(p - 0.5 * W, wd) / wl;\n            float o = dot(p - 0.5 * W, pd) / wl;\n            float turbN = (vn(float2(s * 1.7, o * 1.7) + ev * 0.35) - 0.5) * 2.0 * max(turb, 0.0);\n            float ph = (s - ev * 0.6) * 6.2831 + turbN * 2.5 + o * 1.3;\n            float env = 1.0;\n            float2 uv = amzLayerNorm();\n            if (int(pin) == 1) env = uv.x;\n            else if (int(pin) == 2) env = 1.0 - uv.x;\n            else if (int(pin) == 3) env = 1.0 - uv.y;\n            else if (int(pin) == 4) env = uv.y;\n            env = clamp(env, 0.0, 1.0);\n            env = int(pin) == 0 ? 1.0 : smoothstep(0.0, 0.6, env);\n            float A = max(amp, 0.0) * pxs * sc * env;\n            float2 disp = pd * A * sin(ph) + wd * A * 0.25 * cos(ph * 0.5);\n            float4 c = at(p - disp);\n            float slope = cos(ph) * env;\n            float sh = clamp(shade, 0.0, 2.0);\n            float3 col = c.rgb * (1.0 + slope * sh * 0.45);\n            col += float3(max(slope, 0.0) * sh * 0.15) * c.a;\n            amzOutput = float4(min(max(col, 0.0), float3(c.a)), c.a);\n            return;\n        }\n        float s = max(pieceSize * pxs * sc, 2.0);\n        float trav = max(travel, 0.0) * pxs;\n        float comp = clamp(completion, 0.0, 1.0);\n        if (comp <= 0.0001) { amzOutput = at(p); return; }\n        if (comp >= 0.9999) { amzOutput = float4(0.0); return; }\n        float stg = clamp(stagger, 0.0, 1.0);\n        float flp = clamp(flip, 0.0, 1.0);\n        float spr = clamp(spread, 0.0, 1.0);\n        float swA = radians(sweepAngle);\n        float2 sw = float2(cos(swA), -sin(swA));\n        float swMin = min(min(dot(float2(0.0), sw), dot(float2(W.x, 0.0), sw)), min(dot(float2(0.0, W.y), sw), dot(W, sw)));\n        float swMax = max(max(dot(float2(0.0), sw), dot(float2(W.x, 0.0), sw)), max(dot(float2(0.0, W.y), sw), dot(W, sw)));\n        float pkMax = clamp(comp * (1.0 + stg), 0.0, 1.0);\n        pkMax *= pkMax;\n        float qs = quality < 1.5 ? 1.3 : (quality < 2.5 ? 1.0 : (quality < 3.5 ? 0.8 : (quality < 4.5 ? 0.7 : 0.6)));\n        float stepLen = s * qs;\n        float lat = trav * pkMax * spr * 0.6 + s * 0.6 * flp;\n        float nj = clamp(ceil(lat / s + 0.21), 1.0, 3.0);\n        float mg = (nj + 1.5) * s;\n        float2 inv = float2(abs(wd.x) < 1e-4 ? 1e8 : 1.0 / wd.x, abs(wd.y) < 1e-4 ? 1e8 : 1.0 / wd.y);\n        float2 ta = (p - (W + mg)) * inv, tb = (p + mg) * inv;\n        float2 tlo = min(ta, tb), thi = max(ta, tb);\n        float t0 = max(0.0, max(tlo.x, tlo.y));\n        float t1 = min(trav * pkMax * 1.4 + s, min(thi.x, thi.y));\n        if (t1 < t0) { amzOutput = float4(0.0); return; }\n        float i0 = floor(t0 / stepLen);\n        float steps = ceil(t1 / stepLen);\n        float4 res = float4(0.0);\n        for (int i = 0; i < 48; i++) {\n            float fi = i0 + float(i);\n            if (fi > steps) break;\n            float2 o = p - wd * fi * stepLen;\n            bool hit = false;\n            for (int jj = -3; jj <= 3; jj++) {\n                if (abs(float(jj)) > nj) continue;\n                float2 cell = floor((o + pd * float(jj) * s) / s);\n                float2 C = (cell + 0.5) * s;\n                float diag = int(pieceShape) == 1 ? (h1(cell, 9.0) > 0.5 ? 1.0 : -1.0) : 1.0;\n                for (int tt = 0; tt < 2; tt++) {\n                    float ft = float(tt);\n                    if (int(pieceShape) == 0 && tt == 1) break;\n                    float2 key = cell + float2(ft * 0.37, ft * 0.71);\n                    float2 C0 = int(pieceShape) == 1 ? C + (ft < 0.5 ? float2(1.0, diag) : float2(-1.0, -diag)) * s / 6.0 : C;\n                    float r1 = h1(key, 2.0);\n                    float order = clamp(((dot(C0, sw) - swMin) / max(swMax - swMin, 1.0)) * 0.85 + r1 * 0.15, 0.0, 1.0);\n                    float pk = clamp(comp * (1.0 + stg) - stg * order, 0.0, 1.0);\n                    if (pk >= 0.999) continue;\n                    if (pk <= 0.0001 && (fi > 0.5 || jj != 0)) continue;\n                    pk = pk * pk;\n                    float2 dc = p - C0;\n                    float alongC = dot(dc, wd), sideC = dot(dc, pd);\n                    if (alongC > trav * pk * 1.4 + s * 0.8 || alongC < trav * pk * 0.6 - s * 0.8) continue;\n                    if (abs(sideC) > trav * pk * spr * 0.6 + s * 0.6 * flp + s * 0.8) continue;\n                    float r2 = h1(key, 3.0), r3 = h1(key, 4.0), r4 = h1(key, 5.0);\n                    float speedF = 0.6 + 0.8 * r2;\n                    float2 D = wd * trav * pk * speedF + pd * trav * pk * (r3 - 0.5) * spr * 1.2;\n                    D += pd * sin(pk * 9.0 + ev * 2.0 + r4 * 6.28) * s * 0.6 * flp * step(0.0001, pk);\n                    float rot = radians(spin) * pk * (r3 * 2.0 - 1.0);\n                    float fl = mix(1.0, cos(pk * 12.0 * (0.5 + r4) + ev * 3.0), flp * step(0.0001, pk));\n                    float2 lp = advRot(p - (C0 + D), -rot);\n                    lp.x /= (abs(fl) < 0.05 ? 0.05 * sign(fl + 0.0001) : fl);\n                    float2 sq = lp + (C0 - C);\n                    if (abs(sq.x) > s * 0.5 || abs(sq.y) > s * 0.5) continue;\n                    if (int(pieceShape) == 1) {\n                        float side = sq.x + diag * sq.y;\n                        if ((ft < 0.5 && side < 0.0) || (ft > 0.5 && side >= 0.0)) continue;\n                    }\n                    float4 c = at(C + sq);\n                    if (c.a <= 0.001) continue;\n                    float fa = (fade>0.5) ? (1.0 - smoothstep(0.55, 1.0, pk)) : (pk >= 1.0 ? 0.0 : 1.0);\n                    float shadeF = mix(1.0, 0.55 + 0.45 * abs(fl), flp);\n                    c.rgb *= fl < 0.0 ? shadeF * 0.8 : shadeF;\n                    res = c * fa;\n                    hit = true;\n                    break;\n                }\n                if (hit) break;\n            }\n            if (hit) break;\n        }\n        amzOutput = res;\n    }\n    void amzRender() {\n        if ((safeRender>0.5)) { amzOutput = amzTexture(0, amzScreenNorm()); return; }\n        nmMain();\n        if (!(overdrawOn>0.5)) amzOutput *= amzTexture(0, amzScreenNorm()).a;\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+}

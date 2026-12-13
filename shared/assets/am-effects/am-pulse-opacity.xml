@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ============================================================================
+   OPACIDADE DO PULSO — o Pulse Opacity do Alight Motion, conta por conta (0.567.0)
+  ============================================================================
+
+  Pedido do snow (15/10/2026): "faz o opacidade de pulso 100% igual o do alight motion", da série "100% iguais ao
+  AM". Mesmos parâmetros, ids, faixas, passos e padrões do `com.alightcreative.effects.pulseopacity2` do AM 5.0.281
+  (um projeto do AM importado cai direto aqui). O antigo (`pulseopacity`, "deprecated" no AM) é o
+  `am-pulse-opacity-legacy.xml`, fora do catálogo. A conta foi LIDA do script do AM (`pulse_opacity2.xml`) e escrita
+  de novo em `model/OpacidadeDoPulso.kt`; o arquivo do AM não entra no repositório. A conferência é
+  `node tools/ampulsoopacidade/referencia.js` → `OpacidadeDoPulsoAmTest`: o `animate` do próprio AM, quadro a quadro.
+
+  O QUE O EFEITO DO AM FAZ (e este repete):
+
+  - A opacidade da camada vai e volta entre a dela e (1 − Intensidade) vezes a dela, numa onda: Seno ou Triângulo.
+    Com os padrões (2 Hz, Intensidade 100%), a camada some e volta UMA vez por segundo — começa na METADE,
+    subindo (a onda começa no zero dela), cheia em 0,25 s, vazia em 0,75 s.
+  - A Frequência é do tipo "hz" (ciclos acumulados, a soma do Oscilar): com quadro-chave, a camada passa a pulsar
+    mais depressa sem pular. Um ciclo = meia volta da onda: o seno é sin(x · 3,14159) e o triângulo, de período 2.
+  - A Fase Inicial vai de 0 a 2 (2 = a volta inteira).
+  - Os passos são os do AM (sem `step` lá: a potência de 10 abaixo de faixa ÷ 100).
+
+  `stage="transform"`: como no AM, o efeito não desenha pixel — ele multiplica a opacidade da camada. Quem executa é
+  o compositor (`SceneRenderer.opacidadeDaCamada`, o caminho do Piscar), no relógio do AM. O shader abaixo só copia
+  a entrada, para o caso de algum caminho que não conhece `stage` executá-lo.
+-->
+<effect
+    id="nova.effect.am-pulse-opacity"
+    name="Opacidade do pulso"
+    name-en="Pulse Opacity"
+    desc="Impulsiona a opacidade da camada ao longo do tempo de maneira automática, com base em uma onda senoidal ou triangular (o Pulse Opacity do Alight Motion)."
+    desc-en="Automatically pulses the layer opacity over time, based on a sine wave or triangular wave (Alight Motion's Pulse Opacity)."
+    category="opacity"
+    stage="transform"
+    tags="pulso,pulsar,opacidade,visibilidade,aparecer,sumir,piscar,respirar,batida,automático,pulse,pulse opacity,alight motion">
+
+    <params>
+        <texture id="inputImg" src="content" />
+
+        <spinner id="freq" label="Frequência" default="2.0" min="0.1" max="16.0" step="0.1" type="hz" />
+        <spinner id="strength" label="Intensidade" default="1" min="0" max="1" step="0.01" type="percent" />
+        <spinner id="phase" label="Fase Inicial" default="0" min="0" max="2" step="0.01" />
+        <selector id="type" label="Onda" options="Seno|Triângulo" default="0" />
+    </params>
+
+    <shader><![CDATA[
+
+void main() {
+    fragColor = texture(inputImg, acScreenNorm);
+}
+
+    ]]></shader>
+</effect>
+

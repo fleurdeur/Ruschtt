@@ -1,0 +1,24 @@
+{
+  "tag": "v5.8.0-nightly.20261117",
+  "name": "Schnitt 5.8.0 nightly",
+  "published": "2026-11-17T10:06:35Z",
+  "prerelease": true,
+  "notes": "Experimental nightly: Raster Extrude controls, 3D sliders, depth/pre-render speedups, MCP agent, expressions and model parts.",
+  "assets": [
+    {
+      "name": "Schnitt-5.8.0-nightly-arm64-v8a.apk",
+      "size": 92159397,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.8.0-nightly.20261117/Schnitt-5.8.0-nightly-arm64-v8a.apk"
+    },
+    {
+      "name": "Schnitt-5.8.0-nightly-armeabi-v7a.apk",
+      "size": 90003307,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.8.0-nightly.20261117/Schnitt-5.8.0-nightly-armeabi-v7a.apk"
+    },
+    {
+      "name": "Schnitt-5.8.0-nightly-universal.apk",
+      "size": 144360314,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.8.0-nightly.20261117/Schnitt-5.8.0-nightly-universal.apk"
+    }
+  ]
+}

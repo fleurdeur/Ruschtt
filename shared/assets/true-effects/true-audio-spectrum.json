@@ -1,0 +1,344 @@
+{
+ "id": "true-audio-spectrum",
+ "name": "Audio Spectrum",
+ "category": "stylize",
+ "description": "Transparent audio spectrum: bars and dots on a baseline that follow Audio Level, Bass, Mid and High, with gradient, rounded caps and glow. Use NM Tools > Audio Keys to sync it with an imported song.",
+ "params": [
+  {
+   "id": "scale",
+   "label": "Scale",
+   "type": "float",
+   "default": 0.5,
+   "min": 0.1,
+   "max": 50.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "angle",
+   "label": "Rotate",
+   "type": "angle",
+   "default": 0.0,
+   "min": -3600.0,
+   "max": 3600.0,
+   "step": 0.5
+  },
+  {
+   "id": "position",
+   "label": "Offset",
+   "type": "point",
+   "default": [
+    0.0,
+    0.0
+   ],
+   "min": -10000.0,
+   "max": 10000.0,
+   "step": 0.01,
+   "componentMin": [
+    -10000.0,
+    -10000.0
+   ],
+   "componentMax": [
+    10000.0,
+    10000.0
+   ]
+  },
+  {
+   "id": "stretch",
+   "label": "Stretch",
+   "type": "point",
+   "default": [
+    1.0,
+    1.0
+   ],
+   "min": 0.01,
+   "max": 10.0,
+   "step": 0.01,
+   "componentMin": [
+    0.01,
+    0.01
+   ],
+   "componentMax": [
+    10.0,
+    10.0
+   ]
+  },
+  {
+   "id": "alpha",
+   "label": "Alpha",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "blendMode",
+   "label": "blendMode",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "NORMAL",
+    "LAYER",
+    "MULTIPLY",
+    "SCREEN"
+   ],
+   "optionValues": [
+    0.0,
+    3.0,
+    1.0,
+    2.0
+   ]
+  },
+  {
+   "id": "alphaComp",
+   "label": "Alpha Comp",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "color",
+   "label": "Color",
+   "type": "color",
+   "default": "#FFD62AD9"
+  },
+  {
+   "id": "color2",
+   "label": "Tip Color",
+   "type": "color",
+   "default": "#FFD62AD9"
+  },
+  {
+   "id": "line_thickness",
+   "label": "Baseline Thickness",
+   "type": "float",
+   "default": 0.006,
+   "min": 0.0,
+   "max": 0.05,
+   "step": 0.0005
+  },
+  {
+   "id": "bar_width",
+   "label": "Bar Width",
+   "type": "float",
+   "default": 0.009,
+   "min": 0.001,
+   "max": 0.06,
+   "step": 0.0005
+  },
+  {
+   "id": "dot_size",
+   "label": "Dot Size",
+   "type": "float",
+   "default": 0.006,
+   "min": 0.0,
+   "max": 0.05,
+   "step": 0.0005
+  },
+  {
+   "id": "roundness",
+   "label": "Roundness",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "glow",
+   "label": "Glow",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 4.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "glow_size",
+   "label": "Glow Size (px)",
+   "type": "float",
+   "default": 12.0,
+   "min": 1.0,
+   "max": 200.0,
+   "step": 0.5
+  },
+  {
+   "id": "show_line",
+   "label": "Baseline",
+   "type": "switch",
+   "default": true
+  },
+  {
+   "id": "show_dots",
+   "label": "Dots",
+   "type": "switch",
+   "default": true
+  },
+  {
+   "id": "baseline_y",
+   "label": "Baseline Y",
+   "type": "float",
+   "default": 0.5,
+   "min": -0.5,
+   "max": 1.5,
+   "step": 0.001,
+   "percent": true
+  },
+  {
+   "id": "left_margin",
+   "label": "Left/Right Margin",
+   "type": "float",
+   "default": 0.06,
+   "min": 0.0,
+   "max": 0.49,
+   "step": 0.001,
+   "percent": true
+  },
+  {
+   "id": "bar_count",
+   "label": "Bar Count",
+   "type": "float",
+   "default": 60.0,
+   "min": 2.0,
+   "max": 300.0,
+   "step": 1.0
+  },
+  {
+   "id": "bar_max_height",
+   "label": "Max Height",
+   "type": "float",
+   "default": 0.2,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.001,
+   "percent": true
+  },
+  {
+   "id": "direction",
+   "label": "Direction",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "Both",
+    "Up",
+    "Down"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0
+   ]
+  },
+  {
+   "id": "bass_center",
+   "label": "Bass In Center",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "audio_level",
+   "label": "Audio Level",
+   "type": "float",
+   "default": 0.8,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.001,
+   "percent": true
+  },
+  {
+   "id": "bass",
+   "label": "Bass",
+   "type": "float",
+   "default": 0.9,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "mid",
+   "label": "Mid",
+   "type": "float",
+   "default": 0.6,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "high",
+   "label": "High",
+   "type": "float",
+   "default": 0.4,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "band_mix",
+   "label": "Band Mix",
+   "type": "float",
+   "default": 0.6,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "reactivity",
+   "label": "Reactivity",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.1,
+   "max": 3.0,
+   "step": 0.01
+  },
+  {
+   "id": "jitter",
+   "label": "Band Randomness",
+   "type": "float",
+   "default": 0.2,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "motion",
+   "label": "Idle Motion",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "speed",
+   "label": "Wobble Speed",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 5.0,
+   "step": 0.01
+  },
+  {
+   "id": "seed",
+   "label": "Seed",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 1000.0,
+   "step": 1.0
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 amSize;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float scale;\nuniform float angle;\nuniform float2 position;\nuniform float2 stretch;\nuniform float alpha;\nuniform float blendMode;\nuniform float alphaComp;\nlayout(color) uniform half4 color;\nlayout(color) uniform half4 color2;\nuniform float line_thickness;\nuniform float bar_width;\nuniform float dot_size;\nuniform float roundness;\nuniform float glow;\nuniform float glow_size;\nuniform float show_line;\nuniform float show_dots;\nuniform float baseline_y;\nuniform float left_margin;\nuniform float bar_count;\nuniform float bar_max_height;\nuniform float direction;\nuniform float bass_center;\nuniform float audio_level;\nuniform float bass;\nuniform float mid;\nuniform float high;\nuniform float band_mix;\nuniform float reactivity;\nuniform float jitter;\nuniform float motion;\nuniform float speed;\nuniform float seed;\n    float2 nmRot(float2 q, float a) { float c = cos(a), s = sin(a); return float2(c * q.x - s * q.y, s * q.x + c * q.y); }\n    float2 nmStd(float2 p, float pxs) {\n        float z = max(scale * 2.0, 0.002);\n        p -= position * pxs;\n        p = nmRot(p, -radians(angle));\n        return p / (z * max(stretch, float2(0.01)));\n    }\n    float4 nmBlend(float4 tex, float4 fx) {\n        float4 f = clamp(fx, 0.0, 1.0) * clamp(alpha, 0.0, 1.0);\n        float4 b = tex * clamp(alphaComp, 0.0, 1.0);\n        float4 o;\n        if (int(blendMode) == 0) o = f;\n        else if (int(blendMode) == 1) o = float4(b.rgb * (f.rgb + (1.0 - f.a)), b.a);\n        else if (int(blendMode) == 2) o = float4(b.rgb + f.rgb - b.rgb * f.rgb, b.a + f.a - b.a * f.a);\n        else o = f + b * (1.0 - f.a);\n        o = clamp(o, 0.0, 1.0);\n        return float4(min(o.rgb, float3(o.a)), o.a);\n    }\n    float hash11(float n) { return fract(sin(n * 127.1 + 311.7) * 43758.5453); }\n    float bandAt(float x) {\n        float wb = 1.0 - smoothstep(0.0, 0.45, x);\n        float wh = smoothstep(0.55, 1.0, x);\n        float wm = max(0.0, 1.0 - wb - wh);\n        return clamp(bass, 0.0, 1.0) * wb + clamp(mid, 0.0, 1.0) * wm + clamp(high, 0.0, 1.0) * wh;\n    }\n    float bandAmp(float i, float N) {\n        float g = (i + 0.5) / N;\n        float x = (bass_center>0.5) ? abs(g * 2.0 - 1.0) : g;\n        float lv = mix(clamp(audio_level, 0.0, 1.0), bandAt(x), clamp(band_mix, 0.0, 1.0));\n        float base = pow(lv, max(reactivity, 0.1));\n        float rnd = (hash11(i + seed) * 2.0 - 1.0) * jitter;\n        float wob = 0.5 + 0.5 * sin(time * (2.5 * speed) + i * 0.9);\n        float env = 0.85 - 0.35 * abs((i / max(N - 1.0, 1.0)) * 2.0 - 1.0);\n        return clamp(base * env * (mix(1.0, 0.6 + 0.8 * wob, clamp(motion, 0.0, 1.0)) + rnd), 0.0, 1.0);\n    }\n    float sdb(float2 q, float r) {\n        q += r;\n        return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;\n    }\n    float barD(float2 P, float i, float N, float margin, float slot, float by, float Hm, float hw, out float hgt) {\n        float amp = bandAmp(i, N);\n        float h = Hm * amp;\n        hgt = h;\n        float cx = margin + (i + 0.5) * slot;\n        float cy, hh;\n        if (int(direction) == 1) { cy = by + h * 0.5; hh = h * 0.5; }\n        else if (int(direction) == 2) { cy = by - h * 0.5; hh = h * 0.5; }\n        else { cy = by; hh = h; }\n        float r = clamp(roundness, 0.0, 1.0) * min(hw, hh);\n        return sdb(float2(abs(P.x - cx) - hw, abs(P.y - cy) - hh), r);\n    }\n    void amzRender() {\n        float2 S = screen.zw;\n        float4 lay = amzTexture(0, amzScreenNorm());\n        float2 sc = amzScreenNorm() * S - 0.5 * S;\n        sc = nmStd(float2(sc.x, -sc.y), S.x / max(screen.zw.x, 1.0));\n        float2 P = float2(sc.x, -sc.y) + 0.5 * S;\n        float margin = clamp(left_margin, 0.0, 0.49) * S.x;\n        float N = max(floor(bar_count + 0.5), 1.0);\n        float usable = max(S.x - 2.0 * margin, 1.0);\n        float slot = usable / N;\n        float by = baseline_y * S.y;\n        float Hm = max(bar_max_height, 0.0) * S.y;\n        float hw = max(bar_width * 0.5 * S.x, 0.5);\n        float gs = max(glow_size, 1.0);\n        float reach = glow > 0.0 ? gs * 4.0 : 2.0;\n        float xIn = (P.x - margin) / usable;\n        if (P.x < margin - reach || P.x > S.x - margin + reach) { amzOutput = nmBlend(lay, float4(0.0)); return; }\n        float i0 = clamp(floor(xIn * N), 0.0, N - 1.0);\n        float cov = 0.0, dmin = 1e6, t = 0.0;\n        for (int k = -1; k <= 1; k++) {\n            float i = i0 + float(k);\n            if (i < 0.0 || i > N - 1.0) continue;\n            float hgt;\n            float d = barD(P, i, N, margin, slot, by, Hm, hw, hgt);\n            if (d < dmin) {\n                dmin = d;\n                t = clamp(abs(P.y - by) / max(Hm, 1.0), 0.0, 1.0);\n            }\n            cov = max(cov, clamp(0.5 - d, 0.0, 1.0));\n        }\n        if ((show_line>0.5) && line_thickness > 0.0) {\n            float lt = max(line_thickness * 0.5 * S.y, 0.25);\n            float dl = sdb(float2(abs(P.x - S.x * 0.5) - usable * 0.5, abs(P.y - by) - lt), 0.0);\n            cov = max(cov, clamp(0.5 - dl, 0.0, 1.0));\n            dmin = min(dmin, dl);\n        }\n        if ((show_dots>0.5) && dot_size > 0.0 && N > 1.0) {\n            float kb = clamp(floor((P.x - margin) / slot + 0.5), 1.0, N - 1.0);\n            float dd = length(float2(P.x - (margin + kb * slot), P.y - by)) - dot_size * S.x;\n            cov = max(cov, clamp(0.5 - dd, 0.0, 1.0));\n            dmin = min(dmin, dd);\n        }\n        float3 col = mix(color.rgb, color2.rgb, t);\n        float a = cov;\n        float3 rgb = col * a;\n        if (glow > 0.0) {\n            float g = exp(-max(dmin, 0.0) / gs) * glow * 0.5 * (1.0 - cov);\n            rgb += col * g;\n            a = max(a, clamp(g, 0.0, 1.0));\n        }\n        rgb = min(rgb, float3(a));\n        amzOutput = nmBlend(lay, float4(rgb, a));\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+}

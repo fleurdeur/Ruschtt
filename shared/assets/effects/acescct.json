@@ -1,0 +1,34 @@
+{
+  "id": "acescct",
+  "name": "ACEScct CST",
+  "aliases": [
+    "ACES",
+    "ACEScg",
+    "ACEScct working space"
+  ],
+  "category": "color",
+  "description": "Color space transform to and from ACEScct working space (ACEScg primaries, D60 white) using the published ACEScct log curve.",
+  "params": [
+    {
+      "id": "mode",
+      "label": "Mode",
+      "type": "choice",
+      "default": 0,
+      "options": [
+        "To ACEScct",
+        "From ACEScct"
+      ]
+    },
+    {
+      "id": "exposure",
+      "label": "Exposure",
+      "type": "float",
+      "default": 0,
+      "min": -3,
+      "max": 3,
+      "step": 0.01
+    }
+  ],
+  "sksl": "uniform shader image;\nuniform float2 size;\nuniform float time;\nuniform float mode;\nuniform float exposure;\nfloat3x3 TO_AP1 = float3x3(0.636221, 0.070124, -0.021598, 0.315016, 0.916381, -0.577574, 0.048864, 0.013450, 1.599380);\nfloat3x3 FROM_AP1 = float3x3(1.635340, -0.124803, -0.022986, -0.590526, 1.130562, 0.400298, -0.044996, -0.005694, 0.622578);\nfloat enc(float x) { return x <= 0.0078125 ? (10.5402377416545 * x + 0.0729055341958355) : (log(x) * 1.4426950408889634 + 9.72) / 17.52; }\nfloat dec(float y) { return y > 0.155251141552511 ? pow(2.0, y * 17.52 - 9.72) : (y - 0.0729055341958355) / 10.5402377416545; }\nfloat toLin(float v) { v = clamp(v, 0.0, 1.0); return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4); }\nfloat fromLin(float v) { v = clamp(v, 0.0, 1.0); return v <= 0.0031308 ? v * 12.92 : 1.055 * pow(v, 1.0 / 2.4) - 0.055; }\nhalf4 main(float2 coord) {\n    half4 c = image.eval(coord);\n    if (c.a <= 0.0) return c;\n    float3 rgb = float3(c.rgb) / float(c.a);\n    float gain = pow(2.0, exposure);\n    float3 outRgb;\n    if (mode < 0.5) {\n        float3 lin = float3(toLin(rgb.r), toLin(rgb.g), toLin(rgb.b)) * gain;\n        float3 ap1 = TO_AP1 * lin;\n        outRgb = float3(enc(ap1.r), enc(ap1.g), enc(ap1.b));\n    } else {\n        float3 lin709 = FROM_AP1 * float3(dec(rgb.r), dec(rgb.g), dec(rgb.b)) * gain;\n        outRgb = float3(fromLin(lin709.r), fromLin(lin709.g), fromLin(lin709.b));\n    }\n    outRgb = clamp(outRgb, 0.0, 1.0);\n    return half4(half3(outRgb) * c.a, c.a);\n}",
+  "since": "5.29.2"
+}

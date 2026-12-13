@@ -1,0 +1,278 @@
+{
+ "id": "true-neural-network",
+ "name": "Neural Network",
+ "category": "stylize",
+ "description": "A light plexus network: glowing points drift on a jittered grid in several depth layers and link to their neighbors with thin lines that fade with distance, flying slowly toward the camera like a living neural network.",
+ "params": [
+  {
+   "id": "autop",
+   "label": "Auto Progress",
+   "type": "switch",
+   "default": true
+  },
+  {
+   "id": "aSpeed",
+   "label": "Speed AutoProg",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "progress",
+   "label": "Progress",
+   "type": "float",
+   "default": 0.0,
+   "min": -10000.0,
+   "max": 10000.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "scale",
+   "label": "Scale",
+   "type": "float",
+   "default": 0.5,
+   "min": 0.1,
+   "max": 50.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "angle",
+   "label": "Rotate",
+   "type": "angle",
+   "default": 0.0,
+   "min": -3600.0,
+   "max": 3600.0,
+   "step": 0.5
+  },
+  {
+   "id": "position",
+   "label": "Offset",
+   "type": "point",
+   "default": [
+    0.0,
+    0.0
+   ],
+   "min": -10000.0,
+   "max": 10000.0,
+   "step": 0.01,
+   "componentMin": [
+    -10000.0,
+    -10000.0
+   ],
+   "componentMax": [
+    10000.0,
+    10000.0
+   ]
+  },
+  {
+   "id": "stretch",
+   "label": "Stretch",
+   "type": "point",
+   "default": [
+    1.0,
+    1.0
+   ],
+   "min": 0.01,
+   "max": 10.0,
+   "step": 0.01,
+   "componentMin": [
+    0.01,
+    0.01
+   ],
+   "componentMax": [
+    10.0,
+    10.0
+   ]
+  },
+  {
+   "id": "alpha",
+   "label": "Alpha",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "hardness",
+   "label": "Hard/Brightness",
+   "type": "float",
+   "default": 1.0,
+   "min": 1.0,
+   "max": 3.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "blendMode",
+   "label": "Blend Mode",
+   "type": "choice",
+   "default": 2.0,
+   "options": [
+    "NORMAL",
+    "LAYER",
+    "MULTIPLY",
+    "SCREEN",
+    "ADD"
+   ],
+   "optionValues": [
+    0.0,
+    3.0,
+    1.0,
+    2.0,
+    4.0
+   ]
+  },
+  {
+   "id": "alphaComp",
+   "label": "Alpha Comp",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "layers",
+   "label": "Layers",
+   "type": "float",
+   "default": 10.0,
+   "min": 1.0,
+   "max": 10.0,
+   "step": 1.0
+  },
+  {
+   "id": "grid",
+   "label": "Grid Density",
+   "type": "float",
+   "default": 2.0,
+   "min": 0.5,
+   "max": 40.0,
+   "step": 0.01
+  },
+  {
+   "id": "linkDist",
+   "label": "Link Distance",
+   "type": "float",
+   "default": 1.1,
+   "min": 0.1,
+   "max": 3.0,
+   "step": 0.01
+  },
+  {
+   "id": "ptSize",
+   "label": "Point Size",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 10.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "lineW",
+   "label": "Line Thickness",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 10.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "motion",
+   "label": "Motion Range",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 2.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "fly",
+   "label": "Fly Speed",
+   "type": "float",
+   "default": 0.3,
+   "min": -5.0,
+   "max": 5.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "ptCol",
+   "label": "Point Color",
+   "type": "color",
+   "default": "#FF1A66FF"
+  },
+  {
+   "id": "lnCol",
+   "label": "Line Color",
+   "type": "color",
+   "default": "#FF0D3399"
+  },
+  {
+   "id": "bright",
+   "label": "Brightness",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 10.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "seed",
+   "label": "Random Seed",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 9999.0,
+   "step": 1.0
+  },
+  {
+   "id": "gradMap",
+   "label": "Gradient Map",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "gmTri",
+   "label": "Tritone",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "gmFg",
+   "label": "FG Color",
+   "type": "color",
+   "default": "#FFFFFFFF"
+  },
+  {
+   "id": "gmMid",
+   "label": "Mid Color",
+   "type": "color",
+   "default": "#FF808080"
+  },
+  {
+   "id": "gmBg",
+   "label": "BG Color",
+   "type": "color",
+   "default": "#00000000"
+  },
+  {
+   "id": "overdrawOn",
+   "label": "Overdraw",
+   "type": "switch",
+   "default": false
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 amSize;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float autop;\nuniform float aSpeed;\nuniform float progress;\nuniform float scale;\nuniform float angle;\nuniform float2 position;\nuniform float2 stretch;\nuniform float alpha;\nuniform float hardness;\nuniform float blendMode;\nuniform float alphaComp;\nuniform float layers;\nuniform float grid;\nuniform float linkDist;\nuniform float ptSize;\nuniform float lineW;\nuniform float motion;\nuniform float fly;\nlayout(color) uniform half4 ptCol;\nlayout(color) uniform half4 lnCol;\nuniform float bright;\nuniform float seed;\nuniform float gradMap;\nuniform float gmTri;\nlayout(color) uniform half4 gmFg;\nlayout(color) uniform half4 gmMid;\nlayout(color) uniform half4 gmBg;\nuniform float overdrawOn;\n    float2 l2s(float2 v) { return (float4(v, 0.0, 1.0) * amzLayerToScreen()).xy; }\n    float pxs() { return screen.zw.x / max(screen.zw.x, 1.0); }\n    float4 layerAt(float2 uv) { return (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) ? amzTexture(0, l2s(uv)) : float4(0.0); }\n    float4 layerClamp(float2 uv) { return amzTexture(0, l2s(clamp(uv, 0.0, 1.0))); }\n    float th1(float x) { x = clamp(x, -15.0, 15.0); float e = exp(2.0 * x); return (e - 1.0) / (e + 1.0); }\n    float3 th3(float3 x) { x = clamp(x, -15.0, 15.0); float3 e = exp(2.0 * x); return (e - 1.0) / (e + 1.0); }\n    float4 th4(float4 x) { x = clamp(x, -15.0, 15.0); float4 e = exp(2.0 * x); return (e - 1.0) / (e + 1.0); }\n    float2x2 rot2(float a) { float c = cos(a), s = sin(a); return float2x2(c, -s, s, c); }\n    float TT() { return (autop>0.5) ? progress + time * aSpeed : progress; }\n    float2 nmRot(float2 q, float a) { float c = cos(a), s = sin(a); return float2(c * q.x - s * q.y, s * q.x + c * q.y); }\n    float2 nmStd(float2 p, float pxsc) {\n        float z = max(scale * 2.0, 0.002);\n        p -= position * pxsc;\n        p = nmRot(p, -radians(angle));\n        return p / (z * max(stretch, float2(0.01)));\n    }\n    float2 stdFC() {\n        float2 W = layer;\n        float2 q = amzLayerNorm() * W - 0.5 * W;\n        q.y = -q.y;\n        q = nmStd(q, pxs());\n        q.y = -q.y;\n        return q + 0.5 * W;\n    }\n    const float NMCUT = 0.04;\n    float4 nmGradMap(float4 fx) {\n        if (!(gradMap>0.5)) return fx;\n        float3 un = fx.a > 0.0001 ? fx.rgb / fx.a : float3(0.0);\n        float v = clamp(fx.a * (0.25 + 0.75 * dot(un, float3(0.299, 0.587, 0.114))), 0.0, 1.0);\n        float4 pB = float4(gmBg.rgb * gmBg.a, gmBg.a), pM = float4(gmMid.rgb * gmMid.a, gmMid.a), pF = float4(gmFg.rgb * gmFg.a, gmFg.a);\n        float4 c = (gmTri>0.5) ? (v < 0.5 ? mix(pB, pM, v * 2.0) : mix(pM, pF, v * 2.0 - 1.0)) : mix(pB, pF, v);\n        return c;\n    }\n    float4 nmBlend(float4 tex, float4 fx) {\n        float4 f = clamp(fx * hardness, 0.0, 1.0) * clamp(alpha, 0.0, 1.0);\n        float4 b = tex * clamp(alphaComp, 0.0, 1.0);\n        float4 o;\n        if (int(blendMode) == 0) {\n            float na = clamp((f.a - NMCUT) / (1.0 - NMCUT), 0.0, 1.0);\n            o = float4(f.rgb * (na / max(f.a, 0.0001)), na);\n        }\n        else if (int(blendMode) == 1) o = float4(b.rgb * (f.rgb + (1.0 - f.a)), b.a);\n        else if (int(blendMode) == 2) o = float4(b.rgb + f.rgb - b.rgb * f.rgb, b.a + f.a - b.a * f.a);\n        else if (int(blendMode) == 4) o = float4(b.rgb + f.rgb, max(b.a, f.a));\n        else o = f + b * (1.0 - f.a);\n        o = clamp(o, 0.0, 1.0);\n        return float4(min(o.rgb, float3(o.a)), o.a);\n    }\n    float nnHash(float2 p) { p = fract(p * float2(233.34, 851.73) + seed * 0.731); p += dot(p, p + 23.45); return fract(p.x * p.y); }\n    float2 nnPos(float2 id, float T) {\n        float h = nnHash(id), h2 = nnHash(id + 17.3);\n        return sin(T * (0.6 + h) + float2(h, h2) * 6.2831) * 0.4 * motion;\n    }\n    float segD(float2 p, float2 a, float2 b) { float2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0); return length(pa - ba * h); }\n    float lineL(float2 p, float2 a, float2 b, float px) {\n        float d = segD(p, a, b);\n        float w = 0.012 * lineW + px;\n        float core = smoothstep(w, w * 0.25, d);\n        float fade = smoothstep(linkDist, linkDist * 0.6, length(a - b));\n        return core * fade;\n    }\n    float3 nnLayer(float2 uv, float T, float px) {\n        float2 gv = fract(uv) - 0.5;\n        float2 id = floor(uv);\n        float2 c = nnPos(id, T);\n        float ln = 0.0, pt = 0.0;\n        for (int y = -1; y <= 1; y++)\n        for (int x = -1; x <= 1; x++) {\n            float2 o = float2(float(x), float(y));\n            float2 q = o + nnPos(id + o, T);\n            ln += lineL(gv, c, q, px);\n            float2 j = (gv - q) * 18.0 / max(ptSize, 0.01);\n            pt += 1.0 / (1.0 + dot(j, j)) * (0.6 + 0.4 * sin(T * 3.0 + nnHash(id + o) * 30.0));\n        }\n        float2 p1 = float2(0.0, -1.0) + nnPos(id + float2(0.0, -1.0), T);\n        float2 p3 = float2(-1.0, 0.0) + nnPos(id + float2(-1.0, 0.0), T);\n        float2 p5 = float2(1.0, 0.0) + nnPos(id + float2(1.0, 0.0), T);\n        float2 p7 = float2(0.0, 1.0) + nnPos(id + float2(0.0, 1.0), T);\n        ln += lineL(gv, p1, p3, px) + lineL(gv, p1, p5, px) + lineL(gv, p7, p3, px) + lineL(gv, p7, p5, px);\n        return lnCol.rgb * ln + ptCol.rgb * pt;\n    }\n    void nmMain() {\n        float2 W = layer;\n        float4 orig = layerAt(amzLayerNorm());\n        float2 I = stdFC();\n        float T = TT();\n        float2 uv = (I - 0.5 * W) / W.y;\n        float NL = clamp(floor(layers + 0.5), 1.0, 10.0);\n        float3 acc = float3(0.0);\n        float px = 1.5 / W.y;\n        for (int li = 0; li < 10; li++) {\n            float l = float(li);\n            if (l >= NL) break;\n            float z = fract(l / NL + T * fly * 0.05);\n            float sz = mix(grid * 2.5, grid * 0.6, z);\n            float fade = smoothstep(0.0, 0.35, z) * smoothstep(1.0, 0.8, z);\n            if (NL < 1.5) { sz = grid; fade = 1.0; }\n            acc += nnLayer(uv * sz + l * float2(17.31, 9.73), T, px * sz) * fade;\n        }\n        float3 c = max(acc * bright * (2.0 / sqrt(NL)), 0.0);\n        c = min(c, 16.0);\n        float4 G = float4(c, clamp(max(c.r, max(c.g, c.b)), 0.0, 1.0));\n        amzOutput = nmBlend(orig, nmGradMap(G));\n    }\n    void amzRender() {\n        nmMain();\n        if (!(overdrawOn>0.5)) amzOutput *= amzTexture(0, amzScreenNorm()).a;\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+}

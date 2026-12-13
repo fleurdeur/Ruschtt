@@ -1,0 +1,221 @@
+{
+ "id": "true-flicker-pro",
+ "name": "Flicker Pro",
+ "category": "color",
+ "description": "Makes the layer flicker like a bad light or an old projector: random, smooth random, pulse or random pulse brightness, separate red, green and blue flicker, a strobe with adjustable width, bias, phase and seed, with base brightness, contrast, saturation and blend.",
+ "params": [
+  {
+   "id": "autop",
+   "label": "Auto Progress",
+   "type": "switch",
+   "default": true
+  },
+  {
+   "id": "aSpeed",
+   "label": "Speed AutoProg",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "progress",
+   "label": "Progress",
+   "type": "float",
+   "default": 0.0,
+   "min": -10000.0,
+   "max": 10000.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "brightnessAmp",
+   "label": "Flicker Brightness",
+   "type": "float",
+   "default": 0.45,
+   "min": 0.0,
+   "max": 2.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "colorAmp",
+   "label": "Flicker Color",
+   "type": "float",
+   "default": 0.12,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "frequency",
+   "label": "Random Frequency",
+   "type": "float",
+   "default": 8.0,
+   "min": 0.1,
+   "max": 60.0,
+   "step": 0.1
+  },
+  {
+   "id": "smoothRandom",
+   "label": "Smooth Random",
+   "type": "float",
+   "default": 0.45,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "bias",
+   "label": "Bias",
+   "type": "float",
+   "default": 0.0,
+   "min": -1.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "phase",
+   "label": "Phase",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "flickerMode",
+   "label": "Flicker Type",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "Random",
+    "Smooth Random",
+    "Pulse",
+    "Random Pulse"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0,
+    3.0
+   ]
+  },
+  {
+   "id": "frameBased",
+   "label": "Frame Based",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "strobeAmount",
+   "label": "Strobe Amount",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "strobeWidth",
+   "label": "Strobe Width",
+   "type": "float",
+   "default": 0.5,
+   "min": 0.02,
+   "max": 0.98,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "redAmount",
+   "label": "Red Amount",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 3.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "greenAmount",
+   "label": "Green Amount",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 3.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "blueAmount",
+   "label": "Blue Amount",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 3.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "baseBrightness",
+   "label": "Base Brightness",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 3.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "contrast",
+   "label": "Contrast",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 3.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "saturation",
+   "label": "Saturation",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 3.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "seed",
+   "label": "Random Seed",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 9999.0,
+   "step": 1.0
+  },
+  {
+   "id": "blend",
+   "label": "Blend",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 amSize;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float autop;\nuniform float aSpeed;\nuniform float progress;\nuniform float brightnessAmp;\nuniform float colorAmp;\nuniform float frequency;\nuniform float smoothRandom;\nuniform float bias;\nuniform float phase;\nuniform float flickerMode;\nuniform float frameBased;\nuniform float strobeAmount;\nuniform float strobeWidth;\nuniform float redAmount;\nuniform float greenAmount;\nuniform float blueAmount;\nuniform float baseBrightness;\nuniform float contrast;\nuniform float saturation;\nuniform float seed;\nuniform float blend;\n    float2 advRot(float2 q, float a) { float cs = cos(a), sn = sin(a); return float2(cs * q.x - sn * q.y, sn * q.x + cs * q.y); }\n    float2 l2s(float2 v) { return (float4(v, 0.0, 1.0) * amzLayerToScreen()).xy; }\n    float pxs() { return screen.zw.x / max(screen.zw.x, 1.0); }\n    float4 layerAt(float2 uv) { return (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) ? amzTexture(0, l2s(uv)) : float4(0.0); }\n    float4 layerClamp(float2 uv) { return amzTexture(0, l2s(clamp(uv, 0.0, 1.0))); }\n    float th1(float x) { x = clamp(x, -15.0, 15.0); float e = exp(2.0 * x); return (e - 1.0) / (e + 1.0); }\n    float3 th3(float3 x) { x = clamp(x, -15.0, 15.0); float3 e = exp(2.0 * x); return (e - 1.0) / (e + 1.0); }\n    float4 th4(float4 x) { x = clamp(x, -15.0, 15.0); float4 e = exp(2.0 * x); return (e - 1.0) / (e + 1.0); }\n    float2x2 rot2(float a) { float c = cos(a), s = sin(a); return float2x2(c, -s, s, c); }\n    float TT() { return (autop>0.5) ? progress + time * aSpeed : progress; }\n    float hh(float n) { return fract(sin(n * 12.9898 + seed * 78.233) * 43758.5453123); }\n    float hh2(float n, float s) { return fract(sin(n * 17.371 + s * 91.713 + seed * 41.17) * 24634.6345); }\n    float sn(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(hh(i), hh(i + 1.0), f); }\n    void nmMain() {\n        float2 W = layer;\n        float4 orig = layerAt(amzLayerNorm());\n        float4 src = orig;\n        float3 col = src.a > 0.0001 ? src.rgb / src.a : float3(0.0);\n        float t = TT();\n        float tv = t * frequency + phase * 100.0;\n        float stepT = mix(tv, floor(tv), frameBased);\n        float hard = hh(floor(tv)), soft = sn(stepT);\n        float rv = mix(hard, soft, smoothRandom);\n        float pulse = sin(tv * 6.2831853) * 0.5 + 0.5;\n        float f;\n        if (int(flickerMode) == 0) f = mix(hh(floor(stepT)), soft, smoothRandom);\n        else if (int(flickerMode) == 1) f = sn(tv);\n        else if (int(flickerMode) == 2) f = pulse;\n        else f = pulse * rv;\n        float cen = clamp((f - 0.5) * 2.0 + bias, -2.0, 2.0);\n        float bm = 1.0 + cen * brightnessAmp;\n        float sp0 = fract(t * frequency + phase);\n        bm *= mix(1.0, step(sp0, strobeWidth) * 2.0, strobeAmount);\n        col *= baseBrightness * max(bm, 0.0);\n        float3 rn = float3(mix(hh2(floor(tv + 13.1), 1.0), sn(tv + 13.1), smoothRandom),\n                       mix(hh2(floor(tv + 37.7), 2.0), sn(tv + 37.7), smoothRandom),\n                       mix(hh2(floor(tv + 91.3), 3.0), sn(tv + 91.3), smoothRandom));\n        col *= 1.0 + (rn - 0.5) * 2.0 * colorAmp * float3(redAmount, greenAmount, blueAmount);\n        col = (col - 0.5) * contrast + 0.5;\n        col = clamp(mix(float3(dot(col, float3(0.2126, 0.7152, 0.0722))), col, saturation), 0.0, 1.0);\n        float4 R = mix(src, float4(col * src.a, src.a), blend);\n        amzOutput = R;\n    }\n    void amzRender() {\n        nmMain();\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+}

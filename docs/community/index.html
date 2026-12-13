@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en" data-root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Community — Schnitt</title>
+  <meta name="description" content="Publish and browse Schnitt presets and XML projects. Drag a file, add a name, and it is in the review queue — no GitHub issue required.">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="../assets/icon.png">
+  <link rel="stylesheet" href="../assets/site.css">
+</head>
+<body data-page="community" data-root="../">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21H3Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 21v-7h6v7" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+    <symbol id="i-community" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3.5 20c.5-4 2.8-6 5.5-6s5 2 5.5 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M16 5.2a3.1 3.1 0 0 1 0 5.9M17.5 14.4c2 .7 3.1 2.6 3.4 5.1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 21h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m0 0 5 5m-5-5L7 9M4 20h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M14 2v6h6" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </svg>
+
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="../index.html" aria-label="Schnitt home">
+        <img src="../assets/icon.png" alt=""><span>Schnitt</span><small>MOTION</small>
+      </a>
+      <nav class="header-links" aria-label="Sections">
+        <a href="../index.html#editor">Editor</a>
+        <a href="../index.html#effects">Effects</a>
+        <a href="../index.html#imports">Imports</a>
+        <a href="../extensions.html">Extensions</a>
+        <a href="index.html" aria-current="page">Community</a>
+      </nav>
+      <a class="header-cta" href="../download.html"><svg><use href="#i-download"/></svg><span class="desktop">Download</span></a>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-hero shell">
+      <span class="eyebrow">Community shelf · presets + XML</span>
+      <h1>Share the cut.<br>Not a screenshot of it.</h1>
+      <p>One uploader for both presets and XML projects. Drag the file in, name it, and it goes to a short human review. No issue thread, no attachment scavenger hunt, no GitHub account needed.</p>
+    </section>
+
+    <section class="shell community-layout">
+      <aside class="upload-card">
+        <h2>Publish something</h2>
+        <p>XML, .absproj, ZIP or JSON · up to 8 MB. Presets and projects live together on the shelf.</p>
+
+        <form data-upload-form novalidate>
+          <input type="hidden" id="community-kind" value="preset">
+          <div class="dropzone" tabindex="0" role="button" aria-label="Choose a community file">
+            <input id="community-file" type="file" accept=".xml,.absproj,.zip,.json,application/xml,application/zip,application/json">
+            <div>
+              <span class="drop-icon"><svg><use href="#i-upload"/></svg></span>
+              <b>Drop a file, or tap to choose</b>
+              <small>Preset · XML project · ZIP package<br>Max 8 MB</small>
+            </div>
+          </div>
+          <div class="file-pill" data-file-pill>
+            <svg><use href="#i-file"/></svg>
+            <span data-file-name></span>
+            <button type="button" data-clear-file aria-label="Remove file"><svg style="width:14px;height:14px"><use href="#i-x"/></svg></button>
+          </div>
+
+          <div class="segmented" role="group" aria-label="Entry type">
+            <button type="button" data-kind="preset" class="active">Preset</button>
+            <button type="button" data-kind="xml">XML project</button>
+          </div>
+
+          <div class="field">
+            <label for="community-title">Name</label>
+            <input id="community-title" name="title" maxlength="90" placeholder="e.g. Glass Bloom — title card" autocomplete="off">
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="community-author">Credit</label>
+              <input id="community-author" name="author" maxlength="46" placeholder="Your handle" autocomplete="nickname">
+            </div>
+            <div class="field">
+              <label for="community-note">Note</label>
+              <input id="community-note" name="note" maxlength="240" placeholder="Optional" autocomplete="off">
+            </div>
+          </div>
+
+          <button class="button button-primary upload-submit" data-upload-submit type="submit">
+            <svg><use href="#i-upload"/></svg><span class="button-label">Send to the shelf</span>
+          </button>
+          <div class="progress" data-progress>
+            <div class="trackline"><i data-progress-bar></i></div>
+            <small data-progress-text>Opening the delivery hatch…</small>
+          </div>
+          <div class="upload-result" data-upload-result></div>
+        </form>
+      </aside>
+
+      <div class="community-main">
+        <div class="tabs-row">
+          <button class="tab active" data-filter="all" type="button">All</button>
+          <button class="tab" data-filter="preset" type="button">Presets</button>
+          <button class="tab" data-filter="xml" type="button">XML projects</button>
+          <span class="result-count" data-count>loading…</span>
+        </div>
+        <div class="community-grid" data-community-grid>
+          <div class="shelf-empty" style="grid-column:1/-1">Loading the shelf…</div>
+        </div>
+
+        <div class="how-grid">
+          <article class="how"><b>01 · UPLOAD</b><h3>One file, one form</h3><p>Drag a preset or XML project. The uploader reads the type and size, then sends it straight to the shelf queue.</p></article>
+          <article class="how"><b>02 · REVIEW</b><h3>A human checks it</h3><p>Every entry is previewed before publishing. You get a private status link that turns green when it goes live.</p></article>
+          <article class="how"><b>03 · USE IT</b><h3>Open it in Schnitt</h3><p>Approved entries appear here and inside the app's community shelf. No account and no issue thread required.</p></article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell footer-grid">
+      <div class="footer-brand"><img src="../assets/icon.png" alt=""><div><b>Schnitt community</b>Presets and XML projects from people who cut. Reviewed, credited, and kept together.</div></div>
+      <div class="footer-links">
+        <a href="../index.html">Home</a><a href="../download.html">Download</a><a href="../extensions.html">Extensions</a>
+        <a href="https://github.com/fleurdeur/Schnitt" target="_blank" rel="noopener">Source</a>
+        <a href="admin.html" style="color:var(--faint)">Moderation</a>
+      </div>
+    </div>
+    <div class="shell footer-note">© <span data-year>2026</span> Schnitt · Do not upload work you do not have permission to share.</div>
+  </footer>
+
+  <nav class="bottom-nav" aria-label="Primary">
+    <a class="nav-item" href="../index.html"><svg><use href="#i-home"/></svg>Home</a>
+    <button class="nav-download" data-download type="button" aria-label="Download latest APK"><span class="disc"><svg><use href="#i-download"/></svg></span><span>Download</span></button>
+    <a class="nav-item" href="index.html" aria-current="page"><svg><use href="#i-community"/></svg>Community</a>
+  </nav>
+
+  <script src="../assets/site.js" defer></script>
+</body>
+</html>

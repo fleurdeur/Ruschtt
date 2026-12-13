@@ -1,0 +1,19 @@
+name = "schnitt-community"
+main = "src/index.js"
+compatibility_date = "2026-11-15"
+workers_dev = true
+
+[[kv_namespaces]]
+binding = "COMMUNITY_KV"
+id = "62cf363917e64fa49929f72f414297af"
+
+# Optional: lifts media uploads past the KV ~20 MiB blob limit (free 10 GB).
+# Create with: npx wrangler r2 bucket create schnitt-community-media
+# [[r2_buckets]]
+# binding = "MEDIA_R2"
+# bucket_name = "schnitt-community-media"
+
+# Secrets (wrangler secret put): ADMIN_TOKEN, GOOGLE_WEB_CLIENT_ID,
+# RESEND_API_KEY (password-reset emails, free Resend account)
+# Vars: ADMIN_EMAILS (staff emails), MAIL_FROM (reset sender, needs a
+# verified domain in Resend), RESET_WEBHOOK (fallback reset mailer)

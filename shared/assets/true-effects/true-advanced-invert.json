@@ -1,0 +1,121 @@
+{
+ "id": "true-advanced-invert",
+ "name": "Advanced Invert",
+ "category": "color",
+ "description": "Color inversion with 16 modes: full invert, luminance only, hue rotate 180, single channels and channel pairs, desaturated negative, soft gamma invert, shadows / highlights / midtones only, film color negative and solarize, plus amount, threshold, brightness, contrast, saturation and blend.",
+ "params": [
+  {
+   "id": "invertMode",
+   "label": "Invert Mode",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "Full Invert",
+    "Luminance Only",
+    "Hue Rotate 180",
+    "Red Channel",
+    "Green Channel",
+    "Blue Channel",
+    "Red + Green",
+    "Red + Blue",
+    "Green + Blue",
+    "Invert + Desaturate",
+    "Soft Invert (Gamma)",
+    "Shadows Only",
+    "Highlights Only",
+    "Midtones Only",
+    "Color Negative",
+    "Solarize"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0,
+    9.0,
+    10.0,
+    11.0,
+    12.0,
+    13.0,
+    14.0,
+    15.0
+   ]
+  },
+  {
+   "id": "amount",
+   "label": "Invert Amount",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "threshold",
+   "label": "Threshold",
+   "type": "float",
+   "default": 0.5,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "softRange",
+   "label": "Threshold Softness",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 0.5,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "brightness",
+   "label": "Brightness",
+   "type": "float",
+   "default": 0.0,
+   "min": -1.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "contrast",
+   "label": "Contrast",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 2.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "saturation",
+   "label": "Saturation",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 2.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "blend",
+   "label": "Blend",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 amSize;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float invertMode;\nuniform float amount;\nuniform float threshold;\nuniform float softRange;\nuniform float brightness;\nuniform float contrast;\nuniform float saturation;\nuniform float blend;\n    float2 advRot(float2 q, float a) { float cs = cos(a), sn = sin(a); return float2(cs * q.x - sn * q.y, sn * q.x + cs * q.y); }\n    float2 l2s(float2 v) { return (float4(v, 0.0, 1.0) * amzLayerToScreen()).xy; }\n    float pxs() { return screen.zw.x / max(screen.zw.x, 1.0); }\n    float4 layerAt(float2 uv) { return (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) ? amzTexture(0, l2s(uv)) : float4(0.0); }\n    float4 layerClamp(float2 uv) { return amzTexture(0, l2s(clamp(uv, 0.0, 1.0))); }\n    float th1(float x) { x = clamp(x, -15.0, 15.0); float e = exp(2.0 * x); return (e - 1.0) / (e + 1.0); }\n    float3 th3(float3 x) { x = clamp(x, -15.0, 15.0); float3 e = exp(2.0 * x); return (e - 1.0) / (e + 1.0); }\n    float4 th4(float4 x) { x = clamp(x, -15.0, 15.0); float4 e = exp(2.0 * x); return (e - 1.0) / (e + 1.0); }\n    float2x2 rot2(float a) { float c = cos(a), s = sin(a); return float2x2(c, -s, s, c); }\n    float amzSource_gl(float3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }\n    float3 rgb2hsv(float3 c) {\n        float4 K = float4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);\n        float4 p = mix(float4(c.bg, K.wz), float4(c.gb, K.xy), step(c.b, c.g));\n        float4 q = mix(float4(p.xyw, c.r), float4(c.r, p.yzx), step(p.x, c.r));\n        float d = q.x - min(q.w, q.y);\n        return float3(abs(q.z + (q.w - q.y) / (6.0 * d + 1e-10)), d / (q.x + 1e-10), q.x);\n    }\n    float3 hsv2rgb(float3 c) { float4 K = float4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0); float3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www); return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y); }\n    void nmMain() {\n        float2 W = layer;\n        float4 orig = layerAt(amzLayerNorm());\n        float4 src = orig;\n        float3 col = src.a > 0.0001 ? src.rgb / src.a : float3(0.0);\n        float3 ic = col;\n        int m = int(invertMode);\n        float l = amzSource_gl(col);\n        if (m == 0) ic = 1.0 - col;\n        else if (m == 1) { ic = col * ((1.0 - l) / max(l, 0.001)); }\n        else if (m == 2) { float3 h = rgb2hsv(col); h.x = fract(h.x + 0.5); ic = hsv2rgb(h); }\n        else if (m == 3) ic = float3(1.0 - col.r, col.g, col.b);\n        else if (m == 4) ic = float3(col.r, 1.0 - col.g, col.b);\n        else if (m == 5) ic = float3(col.r, col.g, 1.0 - col.b);\n        else if (m == 6) ic = float3(1.0 - col.r, 1.0 - col.g, col.b);\n        else if (m == 7) ic = float3(1.0 - col.r, col.g, 1.0 - col.b);\n        else if (m == 8) ic = float3(col.r, 1.0 - col.g, 1.0 - col.b);\n        else if (m == 9) ic = float3(amzSource_gl(1.0 - col));\n        else if (m == 10) ic = pow(max(1.0 - col, 0.0), float3(0.7));\n        else if (m == 11) ic = mix(col, 1.0 - col, 1.0 - smoothstep(0.0, max(threshold, 0.001), l));\n        else if (m == 12) ic = mix(col, 1.0 - col, smoothstep(threshold, 1.0, l));\n        else if (m == 13) { float lo = threshold * 0.5, hi = threshold + (1.0 - threshold) * 0.5; ic = mix(col, 1.0 - col, smoothstep(lo, threshold, l) * (1.0 - smoothstep(threshold, hi, l))); }\n        else if (m == 14) ic = clamp(float3(1.0) - col * float3(0.95, 0.85, 0.75), 0.0, 1.0);\n        else ic = mix(col, 1.0 - col, smoothstep(threshold - softRange - 0.0001, threshold + softRange, l));\n        float3 r = mix(col, ic, amount);\n        r += brightness;\n        r = (r - 0.5) * contrast + 0.5;\n        r = clamp(mix(float3(amzSource_gl(r)), r, saturation), 0.0, 1.0);\n        float4 R = mix(src, float4(r * src.a, src.a), blend);\n        amzOutput = R;\n    }\n    void amzRender() {\n        nmMain();\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+}

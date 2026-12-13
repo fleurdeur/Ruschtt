@@ -1,0 +1,188 @@
+{
+ "id": "afterz-555",
+ "name": "[Z+] Point Tunnel",
+ "category": "other",
+ "description": "Generates a tunnel of glowing points that moves forward or in reverse.",
+ "params": [
+  {
+   "id": "colorfg",
+   "label": "Color Point",
+   "type": "color",
+   "default": "#FFFFFFFF",
+   "shaderId": "amzp_colorfg"
+  },
+  {
+   "id": "colorbg",
+   "label": "Color BG",
+   "type": "color",
+   "default": "#FF000000",
+   "shaderId": "amzp_colorbg"
+  },
+  {
+   "id": "EVOTYPE",
+   "label": "Evo Mode",
+   "type": "choice",
+   "default": 1,
+   "shaderId": "amzp_EVOTYPE",
+   "options": [
+    "OFF",
+    "FORWARD",
+    "REVERSE"
+   ],
+   "optionValues": [
+    0,
+    1,
+    2
+   ]
+  },
+  {
+   "id": "PROGRESS",
+   "label": "Progress",
+   "type": "float",
+   "default": 5,
+   "shaderId": "amzp_PROGRESS",
+   "min": 5,
+   "max": 1000,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "MANUAL",
+   "label": "Manual Movement",
+   "type": "switch",
+   "default": false,
+   "shaderId": "amzp_MANUAL"
+  },
+  {
+   "id": "EVO",
+   "label": "Movement",
+   "type": "point",
+   "default": [
+    1,
+    1
+   ],
+   "shaderId": "amzp_EVO",
+   "min": -50,
+   "max": 50,
+   "step": 0.01
+  },
+  {
+   "id": "TUNNEL_LAYERS",
+   "label": "Amount",
+   "type": "float",
+   "default": 45,
+   "shaderId": "amzp_TUNNEL_LAYERS",
+   "min": -10,
+   "max": 100,
+   "step": 1
+  },
+  {
+   "id": "RING_POINTS",
+   "label": "Rings Point",
+   "type": "float",
+   "default": 64,
+   "shaderId": "amzp_RING_POINTS",
+   "min": -10,
+   "max": 100,
+   "step": 1
+  },
+  {
+   "id": "POINT_SIZE",
+   "label": "Point Size",
+   "type": "float",
+   "default": 3.35,
+   "shaderId": "amzp_POINT_SIZE",
+   "min": -10,
+   "max": 100,
+   "step": 0.01
+  },
+  {
+   "id": "scale",
+   "label": "Scale",
+   "type": "float",
+   "default": 0.75,
+   "shaderId": "amzp_scale",
+   "min": 0.1,
+   "max": 50,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "position",
+   "label": "Offset",
+   "type": "point",
+   "default": [
+    0,
+    0
+   ],
+   "shaderId": "amzp_position",
+   "min": -10000,
+   "max": 10000,
+   "step": 0.01
+  },
+  {
+   "id": "stretch",
+   "label": "Stretch",
+   "type": "point",
+   "default": [
+    1,
+    1
+   ],
+   "shaderId": "amzp_stretch",
+   "min": 0.01,
+   "max": 10,
+   "step": 0.01
+  },
+  {
+   "id": "alpha",
+   "label": "Alpha",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_alpha",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "hardness",
+   "label": "Brightness",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_hardness",
+   "min": 1,
+   "max": 3,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "angle",
+   "label": "Rotate",
+   "type": "angle",
+   "default": 0,
+   "shaderId": "amzp_angle",
+   "min": -3600,
+   "max": 3600,
+   "step": 0.5
+  },
+  {
+   "id": "blendMode",
+   "label": "Blending Mode",
+   "type": "choice",
+   "default": 0,
+   "shaderId": "amzp_blendMode",
+   "options": [
+    "NORMAL",
+    "MULTIPLY",
+    "SCREEN"
+   ],
+   "optionValues": [
+    0,
+    1,
+    2
+   ]
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 size;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nuniform shader amzt_xcipher;\nfloat4 amzSample_xcipher(float2 uv) { return float4(amzt_xcipher.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);if(tex==1) return amzSample_xcipher(uv);return float4(0.0); }\nlayout(color) uniform half4 amzp_colorfg;\nlayout(color) uniform half4 amzp_colorbg;\nuniform float amzp_EVOTYPE;\nuniform float amzp_PROGRESS;\nuniform float amzp_MANUAL;\nuniform float2 amzp_EVO;\nuniform float amzp_TUNNEL_LAYERS;\nuniform float amzp_RING_POINTS;\nuniform float amzp_POINT_SIZE;\nuniform float amzp_scale;\nuniform float2 amzp_position;\nuniform float2 amzp_stretch;\nuniform float amzp_alpha;\nuniform float amzp_hardness;\nuniform float amzp_angle;\nuniform float amzp_blendMode;\n    float4 newLayer( float4 a, float4 b) { return a * (1. - b.a) + b; }\n    float2x2 rot2m(float a){ float s = sin(a); float c = cos(a); return float2x2(c, -s, s, c); }\n    float2 l2s( float2 v ) { return (float4(v,0.,1.)*amzLayerToScreen()).xy; }\n        float sq(float x)\n        {\n         return x*x;\n        }\n        float2 AngRep(float2 uv, float amzp_angle)\n        {\n            float2 polar = float2(atan(uv.y, uv.x), length(uv));\n            polar.x = mod(polar.x + amzp_angle / 2.0, amzp_angle) - amzp_angle / 2.0;\n            return polar.y * float2(cos(polar.x), sin(polar.x));\n        }\n        float sdCircle(float2 uv, float r)\n        {\n            return length(uv) - r;\n        }\n        float3 MixShape(float sd, float3 fill, float3 target)\n        {\n            float blend = smoothstep(0.0,1.0/screen.zw.y, sd);\n            return mix(fill, target, blend);\n        }\n        float2 TunnelPath(float x)\n        {\n            float2 offs = float2(0, 0);\n            offs.x = (amzp_MANUAL>0.5)? 0.2 * (6.2831853071795865 * x * (1.-amzp_EVO.x)) : 0.2 * sin(6.2831853071795865 * x * 0.5) + 0.4 * sin(6.2831853071795865 * x * 0.2 + 0.3);\n            offs.y = (amzp_MANUAL>0.5)? 0.3 * (6.2831853071795865 * x * (1.-amzp_EVO.y)) : 0.3 * cos(6.2831853071795865 * x * 0.3) + 0.2 * cos(6.2831853071795865 * x * 0.1);\n            offs *= smoothstep(1.0,4.0, x);\n            return offs;\n        }\n        void amzRender() {\n        float4 texColor = amzTexture(0,amzScreenNorm());\n        float4 texColorX = float4(0.0,0.0,0.0,1.0) * texColor.a;\n        float2 image_size = getTexSize((screen.zw/1.0));\n        float2 iResolution = float2(screen.zw.x, screen.zw.y);\n        float2 satriyaid;\n        satriyaid = ((float2(amzScreenNorm().x,1.0-amzScreenNorm().y)*screen.zw)-amzLayerCenter())/layer;\n        satriyaid.y*=layer.y/layer.x;\n        satriyaid /= amzp_scale;\n        satriyaid *= rot2m((0.0+amzp_angle)*0.0174533);\n        satriyaid += float2((-330.0+amzp_position.x), (200.0-amzp_position.y))*float2(-1.,1.)/500.;\n        float2 scaleVec;\n        scaleVec = float2(amzp_scale*amzp_stretch.x,amzp_scale*amzp_stretch.y);\n        satriyaid /= scaleVec;\n     float4 fragColor;\n            float2 res = iResolution.xy / iResolution.y;\n         float2 uv = satriyaid;\n            uv -= res/2.0;\n            float3 color = float3(0);\n            float repAngle = 6.2831853071795865 / amzp_RING_POINTS;\n            float pointSize = amzp_POINT_SIZE/2.0/iResolution.y;\n         float camZ;\n         if(int(amzp_EVOTYPE)==0) { camZ = amzp_PROGRESS; }\n         else if(int(amzp_EVOTYPE)==1) { camZ = amzp_PROGRESS - (time*0.5); }\n         else if(int(amzp_EVOTYPE)==2) { camZ = amzp_PROGRESS + (time*0.5); }\n            float2 camOffs = TunnelPath(camZ);\n            { int i = 1; for (int __amz_guard = 0; __amz_guard < 256; ++__amz_guard) { if (!(i <= int(amzp_TUNNEL_LAYERS))) break;\n                float pz = 1.0 - (float(i) / amzp_TUNNEL_LAYERS);\n                pz -= mod(camZ, 4.0 / amzp_TUNNEL_LAYERS);\n                float2 offs = TunnelPath(camZ + pz) - camOffs;\n                float ringRad = 0.15 * (1.0 / sq(pz * 0.8 + 0.4));\n                if(abs(length(uv + offs) - ringRad) < pointSize * 1.5)\n                {\n                    float2 aruv = AngRep(uv + offs, repAngle);\n                    float pdist = sdCircle(aruv - float2(ringRad, 0), pointSize);\n                    float3 ptColor = (mod(float(i / 2), 2.0) == 0.0) ? float3(1.0) : float3(1.0);\n                    float shade = (1.0-pz);\n                    color = MixShape(pdist, ptColor * shade, color);\n                }\n             i++; } }\n         fragColor = float4(color, 1.0);\n                 const float3 luminanceWeighting = float3(0.2126, 0.7152, 0.0722);\n                    float4 gradmap;\n                    float luminance = dot(fragColor.rgb, luminanceWeighting);\n                    gradmap = mix(amzp_colorbg,amzp_colorfg,luminance)*fragColor.a;\n                 float4 factor = mix(texColorX,gradmap,1.0);\n        float4 resultfinal;\n          if( int(amzp_blendMode)==0 ) {\n            resultfinal = (factor * amzp_hardness) * texColor.a; }\n          else if( int(amzp_blendMode)==1 ) { factor *= amzp_hardness;\n            float4 c = factor + float4(1.)*(1.-factor.a);\n            resultfinal = float4((texColor.rgb/texColor.a)*c.rgb,1.0) * texColor.a; }\n          else if( int(amzp_blendMode)==2 ) { factor *= amzp_hardness;\n            resultfinal = float4( 1.-((1.-(texColor.rgb/texColor.a))*(1.-factor.rgb)),1.0) * texColor.a; }\n     amzOutput = mix(texColor, resultfinal, amzp_alpha);\n        }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n",
+ "stages": []
+}

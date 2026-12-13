@@ -1,0 +1,736 @@
+{
+ "id": "true-cross-glitch-ae",
+ "name": "Cross Glitch AE",
+ "category": "distort",
+ "description": "Digital glitch bursts like BCC Cross Glitch: block damage with compression patterns, shifted and jittered line bands, frame shake with RGB split and brightness / saturation flicker. Runs by itself on a glitch interval or works as a transition to the layer below.",
+ "params": [
+  {
+   "id": "glitchMode",
+   "label": "Glitch Mode",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "Auto",
+    "Transition"
+   ],
+   "optionValues": [
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "id": "completion",
+   "label": "Transition Completion",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.001,
+   "percent": true
+  },
+  {
+   "id": "style",
+   "label": "Transition Style",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "Cut",
+    "Dissolve"
+   ],
+   "optionValues": [
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "id": "glitchI",
+   "label": "Glitch Intensity",
+   "type": "float",
+   "default": 50.0,
+   "min": 0.0,
+   "max": 200.0,
+   "step": 0.01
+  },
+  {
+   "id": "intRand",
+   "label": "Intensity Randomness",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01
+  },
+  {
+   "id": "intSeed",
+   "label": "Intensity Seed",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 9999.0,
+   "step": 1.0
+  },
+  {
+   "id": "trigTh",
+   "label": "Intensity Trigger Threshold",
+   "type": "float",
+   "default": 20.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01
+  },
+  {
+   "id": "interval",
+   "label": "Glitch Interval (Frames)",
+   "type": "float",
+   "default": 10.0,
+   "min": 1.0,
+   "max": 1000.0,
+   "step": 0.01
+  },
+  {
+   "id": "intvRand",
+   "label": "Interval Randomness",
+   "type": "float",
+   "default": 10.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01
+  },
+  {
+   "id": "intvSeed",
+   "label": "Interval Seed",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 9999.0,
+   "step": 1.0
+  },
+  {
+   "id": "startZero",
+   "label": "Start at 0",
+   "type": "switch",
+   "default": true
+  },
+  {
+   "id": "duration",
+   "label": "Glitch Duration",
+   "type": "float",
+   "default": 95.0,
+   "min": 1.0,
+   "max": 100.0,
+   "step": 0.01
+  },
+  {
+   "id": "durRand",
+   "label": "Duration Randomness",
+   "type": "float",
+   "default": 15.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01
+  },
+  {
+   "id": "durMode",
+   "label": "Duration Mode",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "Average",
+    "Minimum",
+    "Maximum"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0
+   ]
+  },
+  {
+   "id": "edge",
+   "label": "Edge Handling",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "Reflect",
+    "Repeat",
+    "Clamp",
+    "Transparent"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0,
+    3.0
+   ]
+  },
+  {
+   "id": "fps",
+   "label": "Frame Rate",
+   "type": "float",
+   "default": 30.0,
+   "min": 1.0,
+   "max": 240.0,
+   "step": 0.01
+  },
+  {
+   "id": "enBlock",
+   "label": "Enable Block Damage",
+   "type": "switch",
+   "default": true
+  },
+  {
+   "id": "bdI",
+   "label": "Block Damage Intensity",
+   "type": "float",
+   "default": 70.0,
+   "min": 0.0,
+   "max": 200.0,
+   "step": 0.01
+  },
+  {
+   "id": "bdPeak",
+   "label": "Peak Position",
+   "type": "float",
+   "default": 50.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01
+  },
+  {
+   "id": "bdMin",
+   "label": "Minimum Intensity",
+   "type": "float",
+   "default": 50.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01
+  },
+  {
+   "id": "bdRand",
+   "label": "Intensity Randomness",
+   "type": "float",
+   "default": 15.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01
+  },
+  {
+   "id": "bdRun",
+   "label": "Block Run Length",
+   "type": "float",
+   "default": 80.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01
+  },
+  {
+   "id": "bdSize",
+   "label": "Block Size",
+   "type": "float",
+   "default": 64.0,
+   "min": 4.0,
+   "max": 1024.0,
+   "step": 1.0
+  },
+  {
+   "id": "bdSat",
+   "label": "Block Saturation",
+   "type": "float",
+   "default": 125.0,
+   "min": 0.0,
+   "max": 400.0,
+   "step": 0.01
+  },
+  {
+   "id": "bdBlend",
+   "label": "Block Blend Mode",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "None",
+    "Add",
+    "Screen",
+    "Multiply",
+    "Difference"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0
+   ]
+  },
+  {
+   "id": "patAmt",
+   "label": "Pattern Amount",
+   "type": "float",
+   "default": 40.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01
+  },
+  {
+   "id": "patCx",
+   "label": "Pattern Complexity",
+   "type": "float",
+   "default": 30.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01
+  },
+  {
+   "id": "patOp",
+   "label": "Pattern Opacity",
+   "type": "float",
+   "default": 25.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01
+  },
+  {
+   "id": "patVarOp",
+   "label": "Vary Pattern Opacity",
+   "type": "float",
+   "default": 20.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01
+  },
+  {
+   "id": "patVarCol",
+   "label": "Vary Pattern Color",
+   "type": "float",
+   "default": 65.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01
+  },
+  {
+   "id": "freeze",
+   "label": "Freeze Source",
+   "type": "switch",
+   "default": true
+  },
+  {
+   "id": "bdSeed",
+   "label": "Block Seed",
+   "type": "float",
+   "default": 8.0,
+   "min": 0.0,
+   "max": 9999.0,
+   "step": 1.0
+  },
+  {
+   "id": "bdIntvSeed",
+   "label": "Block Interval Seed",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 9999.0,
+   "step": 1.0
+  },
+  {
+   "id": "enShift",
+   "label": "Enable Shift",
+   "type": "switch",
+   "default": true
+  },
+  {
+   "id": "shI",
+   "label": "Shift Group Intensity",
+   "type": "float",
+   "default": 50.0,
+   "min": 0.0,
+   "max": 200.0,
+   "step": 0.01
+  },
+  {
+   "id": "shPeak",
+   "label": "Peak Position",
+   "type": "float",
+   "default": 50.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01
+  },
+  {
+   "id": "shMin",
+   "label": "Minimum Intensity",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01
+  },
+  {
+   "id": "shRand",
+   "label": "Intensity Randomness",
+   "type": "float",
+   "default": 80.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01
+  },
+  {
+   "id": "lineDup",
+   "label": "Line Duplication",
+   "type": "float",
+   "default": 20.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01
+  },
+  {
+   "id": "shAmt",
+   "label": "Shift Amount",
+   "type": "float",
+   "default": 800.0,
+   "min": 0.0,
+   "max": 4000.0,
+   "step": 0.01
+  },
+  {
+   "id": "density",
+   "label": "Density",
+   "type": "float",
+   "default": 75.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01
+  },
+  {
+   "id": "runLen",
+   "label": "Run Length",
+   "type": "float",
+   "default": 50.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01
+  },
+  {
+   "id": "skew",
+   "label": "Skew",
+   "type": "float",
+   "default": 25.0,
+   "min": -100.0,
+   "max": 100.0,
+   "step": 0.01
+  },
+  {
+   "id": "jitter",
+   "label": "Jitter",
+   "type": "float",
+   "default": 20.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01
+  },
+  {
+   "id": "lineDrop",
+   "label": "Line Drop",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01
+  },
+  {
+   "id": "dropDen",
+   "label": "Line Drop Density",
+   "type": "float",
+   "default": 100.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01
+  },
+  {
+   "id": "shSeed",
+   "label": "Intensity Seed",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 9999.0,
+   "step": 1.0
+  },
+  {
+   "id": "shIntvSeed",
+   "label": "Shift Interval Seed",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 9999.0,
+   "step": 1.0
+  },
+  {
+   "id": "enShake",
+   "label": "Enable Shake",
+   "type": "switch",
+   "default": true
+  },
+  {
+   "id": "skI",
+   "label": "Shake Group Intensity",
+   "type": "float",
+   "default": 50.0,
+   "min": 0.0,
+   "max": 200.0,
+   "step": 0.01
+  },
+  {
+   "id": "skPeak",
+   "label": "Peak Position",
+   "type": "float",
+   "default": 50.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01
+  },
+  {
+   "id": "skMin",
+   "label": "Minimum Intensity",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01
+  },
+  {
+   "id": "skRand",
+   "label": "Intensity Randomness",
+   "type": "float",
+   "default": 60.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01
+  },
+  {
+   "id": "skAmt",
+   "label": "Shake Amount",
+   "type": "float",
+   "default": 800.0,
+   "min": 0.0,
+   "max": 4000.0,
+   "step": 0.01
+  },
+  {
+   "id": "skX",
+   "label": "Shake X",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01
+  },
+  {
+   "id": "skY",
+   "label": "Shake Y",
+   "type": "float",
+   "default": 50.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01
+  },
+  {
+   "id": "rgbSplit",
+   "label": "RGB Split",
+   "type": "float",
+   "default": 45.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01
+  },
+  {
+   "id": "skSkew",
+   "label": "Skew",
+   "type": "float",
+   "default": 0.0,
+   "min": -100.0,
+   "max": 100.0,
+   "step": 0.01
+  },
+  {
+   "id": "skRot",
+   "label": "Rotate",
+   "type": "float",
+   "default": 0.0,
+   "min": -180.0,
+   "max": 180.0,
+   "step": 0.01
+  },
+  {
+   "id": "skSeed",
+   "label": "Shake Intensity Seed",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 9999.0,
+   "step": 1.0
+  },
+  {
+   "id": "skIntvSeed",
+   "label": "Shake Interval Seed",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 9999.0,
+   "step": 1.0
+  },
+  {
+   "id": "enFlicker",
+   "label": "Enable Flicker",
+   "type": "switch",
+   "default": true
+  },
+  {
+   "id": "flI",
+   "label": "Flicker Group Intensity",
+   "type": "float",
+   "default": 100.0,
+   "min": 0.0,
+   "max": 200.0,
+   "step": 0.01
+  },
+  {
+   "id": "flPeak",
+   "label": "Peak Position",
+   "type": "float",
+   "default": 50.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01
+  },
+  {
+   "id": "flMin",
+   "label": "Minimum Intensity",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01
+  },
+  {
+   "id": "flRand",
+   "label": "Intensity Randomness",
+   "type": "float",
+   "default": 26.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01
+  },
+  {
+   "id": "bright",
+   "label": "Brightness",
+   "type": "float",
+   "default": 100.0,
+   "min": 0.0,
+   "max": 200.0,
+   "step": 0.01
+  },
+  {
+   "id": "brightRand",
+   "label": "Brightness Randomness",
+   "type": "float",
+   "default": 12.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01
+  },
+  {
+   "id": "brightOff",
+   "label": "Brightness Offset",
+   "type": "float",
+   "default": 100.0,
+   "min": -100.0,
+   "max": 100.0,
+   "step": 0.01
+  },
+  {
+   "id": "sat",
+   "label": "Saturation",
+   "type": "float",
+   "default": 43.0,
+   "min": 0.0,
+   "max": 200.0,
+   "step": 0.01
+  },
+  {
+   "id": "satRand",
+   "label": "Saturation Randomness",
+   "type": "float",
+   "default": 10.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01
+  },
+  {
+   "id": "satOff",
+   "label": "Saturation Offset",
+   "type": "float",
+   "default": -30.0,
+   "min": -100.0,
+   "max": 100.0,
+   "step": 0.01
+  },
+  {
+   "id": "flSeed",
+   "label": "Intensity Seed",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 9999.0,
+   "step": 1.0
+  },
+  {
+   "id": "flIntvSeed",
+   "label": "Flicker Interval Seed",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 9999.0,
+   "step": 1.0
+  },
+  {
+   "id": "advScale",
+   "label": "Scale",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.05,
+   "max": 20.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "advAngle",
+   "label": "Angle",
+   "type": "angle",
+   "default": 0.0,
+   "min": -3600.0,
+   "max": 3600.0,
+   "step": 0.5
+  },
+  {
+   "id": "autop",
+   "label": "Auto Progress",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "autoSpeed",
+   "label": "Speed AutoProg",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "overdrawOn",
+   "label": "Overdraw",
+   "type": "switch",
+   "default": false
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 amSize;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nuniform shader backdrop;\nfloat4 amzSample_comp(float2 uv) { return float4(backdrop.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);if(tex==1) return amzSample_comp(uv);return float4(0.0); }\nuniform float glitchMode;\nuniform float completion;\nuniform float style;\nuniform float glitchI;\nuniform float intRand;\nuniform float intSeed;\nuniform float trigTh;\nuniform float interval;\nuniform float intvRand;\nuniform float intvSeed;\nuniform float startZero;\nuniform float duration;\nuniform float durRand;\nuniform float durMode;\nuniform float edge;\nuniform float fps;\nuniform float enBlock;\nuniform float bdI;\nuniform float bdPeak;\nuniform float bdMin;\nuniform float bdRand;\nuniform float bdRun;\nuniform float bdSize;\nuniform float bdSat;\nuniform float bdBlend;\nuniform float patAmt;\nuniform float patCx;\nuniform float patOp;\nuniform float patVarOp;\nuniform float patVarCol;\nuniform float freeze;\nuniform float bdSeed;\nuniform float bdIntvSeed;\nuniform float enShift;\nuniform float shI;\nuniform float shPeak;\nuniform float shMin;\nuniform float shRand;\nuniform float lineDup;\nuniform float shAmt;\nuniform float density;\nuniform float runLen;\nuniform float skew;\nuniform float jitter;\nuniform float lineDrop;\nuniform float dropDen;\nuniform float shSeed;\nuniform float shIntvSeed;\nuniform float enShake;\nuniform float skI;\nuniform float skPeak;\nuniform float skMin;\nuniform float skRand;\nuniform float skAmt;\nuniform float skX;\nuniform float skY;\nuniform float rgbSplit;\nuniform float skSkew;\nuniform float skRot;\nuniform float skSeed;\nuniform float skIntvSeed;\nuniform float enFlicker;\nuniform float flI;\nuniform float flPeak;\nuniform float flMin;\nuniform float flRand;\nuniform float bright;\nuniform float brightRand;\nuniform float brightOff;\nuniform float sat;\nuniform float satRand;\nuniform float satOff;\nuniform float flSeed;\nuniform float flIntvSeed;\nuniform float advScale;\nuniform float advAngle;\nuniform float autop;\nuniform float autoSpeed;\nuniform float overdrawOn;\n    float2 advRot(float2 q, float a) { float cs = cos(a), sn = sin(a); return float2(cs * q.x - sn * q.y, sn * q.x + cs * q.y); }\n    float prog(float p) { return (autop>0.5) ? p + time * (autoSpeed * 0.5) : p; }\n    float2 l2s(float2 v) { return (float4(v, 0.0, 1.0) * amzLayerToScreen()).xy; }\n    float hh(float a, float b, float c) {\n        return fract(sin(mod(a, 1291.0) * 12.9898 + mod(b, 1171.0) * 78.233 + mod(c, 997.0) * 37.719 + 0.731) * 43758.5453);\n    }\n    float FR;\n    float BURST_K;\n    float burst(float sd, out float k) {\n        k = 0.0;\n        if (int(glitchMode) == 1) return clamp(prog(completion), 0.0, 1.0);\n        float I = max(interval, 1.0);\n        float off = (startZero>0.5) ? 0.0 : hh(sd, 3.1, 0.0) * I;\n        float k0 = floor((FR - off) / I);\n        float ph = -1.0;\n        for (int j = -1; j <= 1; j++) {\n            float kk = k0 + float(j);\n            if ((startZero>0.5) && kk < 0.0) continue;\n            float s = off + kk * I;\n            if (!((startZero>0.5) && kk == 0.0)) s += (hh(kk, sd, 1.7) - 0.5) * I * clamp(intvRand, 0.0, 100.0) / 100.0;\n            float r = hh(kk, sd, 2.9), dr = clamp(durRand, 0.0, 100.0) / 100.0, df;\n            if (int(durMode) == 1) df = 1.0 + r * dr;\n            else if (int(durMode) == 2) df = 1.0 - r * dr;\n            else df = 1.0 + (r - 0.5) * 2.0 * dr;\n            float L = max(I * clamp(duration, 1.0, 100.0) / 100.0 * df, 1.0);\n            if (FR >= s && FR < s + L) { ph = (FR - s + 0.5) / L; k = kk; }\n        }\n        return ph;\n    }\n    float group(bool en, float gI, float pk, float mn, float rnd, float seed, float iseed) {\n        if (!en) return 0.0;\n        float k;\n        float ph = burst(intvSeed * 1.37 + iseed * 7.13, k);\n        if (ph < 0.0) return 0.0;\n        float p = clamp(pk / 100.0, 0.01, 0.99);\n        float tri = ph < p ? ph / p : (1.0 - ph) / (1.0 - p);\n        tri = clamp(tri, 0.0, 1.0);\n        tri = tri * tri * (3.0 - 2.0 * tri);\n        float env = mix(clamp(mn / 100.0, 0.0, 1.0), 1.0, tri);\n        if (int(glitchMode) == 1) env *= smoothstep(0.0, 0.08, ph) * smoothstep(1.0, 0.92, ph);\n        float ev = 1.0;\n        if (intRand > 0.0) {\n            ev = 1.0 - clamp(intRand, 0.0, 100.0) / 100.0 * hh(k, intSeed, 5.3);\n            if (ev * 100.0 < trigTh) return 0.0;\n        }\n        float gr = 1.0 - clamp(rnd, 0.0, 100.0) / 100.0 * hh(k + FR * 0.37, seed, 8.1);\n        BURST_K = k;\n        return max(glitchI, 0.0) / 50.0 * max(gI, 0.0) / 100.0 * env * ev * gr;\n    }\n    float2 edgeUV(float2 uv, out float inside) {\n        inside = 1.0;\n        if ((overdrawOn>0.5)) {\n            if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) inside = 0.0;\n            return clamp(uv, 0.0, 1.0);\n        }\n        if (int(edge) == 1) return fract(uv);\n        if (int(edge) == 2) return clamp(uv, 0.0, 1.0);\n        if (int(edge) == 3) {\n            if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) inside = 0.0;\n            return clamp(uv, 0.0, 1.0);\n        }\n        return 1.0 - abs(1.0 - mod(uv, 2.0));\n    }\n    float4 sampleClip(float2 px, float wB) {\n        float ins;\n        float2 uv = edgeUV(px / layer, ins);\n        float2 s = l2s(uv);\n        float4 a = amzTexture(0, s);\n        if (wB > 0.0) a = mix(a, amzTexture(1, s), wB);\n        return a * ins;\n    }\n    float3 unp(float4 c) { return c.a > 0.0001 ? c.rgb / c.a : float3(0.0); }\n    float luma(float3 c) { return dot(c, float3(0.299, 0.587, 0.114)); }\n    void nmFxMain() {\n        float2 W = layer;\n        float2 p = amzLayerNorm() * W;\n        float px = screen.zw.x / max(screen.zw.x, 1.0);\n        float sc = max(advScale, 0.01) * px;\n        float ang = radians(advAngle);\n        FR = floor(time * max(fps, 1.0) + 0.001);\n        BURST_K = 0.0;\n        float kB = 0.0;\n        float BD = group((enBlock>0.5), bdI, bdPeak, bdMin, bdRand, bdSeed, bdIntvSeed); kB = BURST_K;\n        float SH = group((enShift>0.5), shI, shPeak, shMin, shRand, shSeed, shIntvSeed);\n        float SK = group((enShake>0.5), skI, skPeak, skMin, skRand, skSeed, skIntvSeed);\n        float FL = group((enFlicker>0.5), flI, flPeak, flMin, flRand, flSeed, flIntvSeed);\n        float wB = 0.0;\n        bool trans = int(glitchMode) == 1;\n        float t = clamp(prog(completion), 0.0, 1.0);\n        if (trans) wB = int(style) == 1 ? smoothstep(0.3, 0.7, t) : (t >= 0.5 ? 1.0 : 0.0);\n        float2 q = p;\n        float Fq = FR;\n        float2 shk = float2(0.0);\n        if (SK > 0.0) {\n            float2 r = float2(hh(Fq, skSeed, 11.0), hh(Fq, skSeed, 12.0)) * 2.0 - 1.0;\n            shk = float2(skX, skY) / 100.0 * skAmt * sc * SK * SK * r;\n            q -= shk;\n            float rot = radians(skRot) * SK * (hh(Fq, skSeed, 13.0) * 2.0 - 1.0);\n            if (rot != 0.0) q = advRot(q - W * 0.5, rot) + W * 0.5;\n            q.x += skSkew / 100.0 * SK * (q.y - W.y * 0.5) * (hh(Fq, skSeed, 14.0) * 2.0 - 1.0);\n        }\n        float2 g = advRot(p - W * 0.5, ang);\n        bool dropLine = false;\n        float bandOther = 0.0;\n        if (SH > 0.0) {\n            float bh = max(2.0, 4.0 + clamp(runLen, 0.0, 100.0) * 1.4) * sc;\n            float ph0 = hh(Fq, shSeed, 21.0) * bh;\n            float bid = floor((g.y + ph0) / bh);\n            float yin = fract((g.y + ph0) / bh);\n            float pAct = clamp(density, 0.0, 100.0) / 100.0 * clamp(SH * 2.5, 0.0, 1.0);\n            float d = 0.0;\n            if (hh(bid, Fq, 22.0 + shSeed) < pAct) {\n                float r = hh(bid, Fq, 23.0 + shSeed) * 2.0 - 1.0;\n                d = r * abs(r) * shAmt * sc * SH * 0.6;\n                d += sign(r) * skew / 100.0 * (yin - 0.5) * bh * 2.0 * clamp(SH * 2.0, 0.0, 1.0);\n                bandOther = step(0.5, hh(bid, Fq, 24.0));\n                float ln = floor(g.y / (6.0 * sc));\n                if (hh(ln, Fq, 25.0) < clamp(lineDup, 0.0, 100.0) / 100.0 * 0.35 * clamp(SH * 2.0, 0.0, 1.0)) {\n                    float x0 = (hh(ln, Fq, 26.0) - 0.5) * W.x;\n                    float2 gq = advRot(q - W * 0.5, ang);\n                    gq.x = x0 + (gq.x - x0) * 0.12;\n                    q = advRot(gq, -ang) + W * 0.5;\n                }\n                if (hh(floor(g.y / (1.5 * sc)), Fq, 27.0) < clamp(lineDrop, 0.0, 100.0) / 100.0 * clamp(dropDen, 0.0, 100.0) / 100.0) dropLine = true;\n            }\n            float sbh = bh * 0.22;\n            float sid = floor((g.y + ph0 * 0.5) / sbh);\n            if (hh(sid, Fq, 28.0 + shSeed) < pAct * 0.25) d += (hh(sid, Fq, 29.0) * 2.0 - 1.0) * shAmt * 0.08 * sc * SH;\n            float jl = floor(g.y / max(sc, 0.5));\n            d += (hh(jl, Fq, 30.0) - 0.5) * 2.0 * clamp(jitter, 0.0, 100.0) / 100.0 * 14.0 * sc * clamp(SH * 3.0, 0.0, 1.0);\n            q -= advRot(float2(d, 0.0), -ang);\n        }\n        float dmg = 0.0;\n        float2 bq = q;\n        float2 cell = float2(0.0), lc = float2(0.0);\n        float kseed = (freeze>0.5) ? kB * 3.0 + 17.0 : Fq;\n        if (BD > 0.0) {\n            float bs = max(bdSize, 4.0) * sc;\n            float2 gb = advRot(p - W * 0.5, ang) + W * 0.5;\n            float row = floor(gb.y / bs);\n            float L = 1.0 + floor(clamp(bdRun, 0.0, 100.0) / 100.0 * 6.0 * hh(row, kseed, 31.0 + bdSeed) + 0.5);\n            float rid = floor((floor(gb.x / bs) + floor(hh(row, kseed, 32.0) * L)) / L);\n            float amt = 0.05 + 0.25 * clamp(BD, 0.0, 2.0);\n            if (hh(rid * 7.0 + row, kseed, 33.0 + bdSeed) < amt * 0.5) {\n                dmg = 1.0;\n                cell = float2(floor(gb.x / bs), row);\n                lc = fract(gb / bs);\n                float2 jump = floor((float2(hh(rid, row, 34.0 + kseed), hh(rid, row, 35.0 + kseed)) - 0.5) * 8.0);\n                float2 src = (cell + jump + (floor(lc * 8.0) + 0.5) / 8.0) * bs;\n                bq = advRot(src - W * 0.5, -ang) + W * 0.5;\n            }\n        }\n        float wHere = wB;\n        if (trans) {\n            if (bandOther > 0.5) wHere = 1.0 - wHere;\n            if (dmg > 0.5 && hh(cell.x, cell.y, 36.0) > 0.5) wHere = 1.0 - wHere;\n        }\n        float2 sp = dmg > 0.5 ? bq : q;\n        float2 so = shk * clamp(rgbSplit, 0.0, 100.0) / 100.0 + float2(clamp(rgbSplit, 0.0, 100.0) / 100.0 * 10.0 * sc * clamp(SK * SK * 3.0, 0.0, 1.0), 0.0);\n        float4 c0 = sampleClip(sp, wHere);\n        float4 c2 = SK > 0.0 ? sampleClip(sp + so, wHere) : c0;\n        float a = max(c0.a, c2.a);\n        float3 u0 = unp(c0), u2 = unp(c2);\n        float3 u = float3(u0.r, u0.g, u2.b);\n        if (dmg > 0.5) {\n            float3 orig = unp(sampleClip(q, wHere));\n            float3 b = u;\n            b = mix(float3(luma(b)), b, max(bdSat, 0.0) / 100.0);\n            b = floor(b * 12.0 + 0.5) / 12.0;\n            if (hh(cell.x, cell.y, 37.0 + kseed) < clamp(patAmt, 0.0, 100.0) / 100.0) {\n                float cx = 1.0 + floor(hh(cell.x, cell.y, 38.0) * (1.0 + clamp(patCx, 0.0, 100.0) / 100.0 * 7.0));\n                float cy = 1.0 + floor(hh(cell.y, cell.x, 39.0) * (1.0 + clamp(patCx, 0.0, 100.0) / 100.0 * 7.0));\n                float pat = cos(3.14159 * cx * lc.x) * cos(3.14159 * cy * lc.y);\n                float3 hue = clamp(abs(fract(hh(cell.x, cell.y, 40.0) + float3(1.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);\n                float3 pc = mix(float3(1.0), hue, clamp(patVarCol, 0.0, 100.0) / 100.0);\n                float op = clamp(patOp, 0.0, 100.0) / 100.0 * (1.0 + (hh(cell.x, cell.y, 41.0) - 0.5) * 2.0 * clamp(patVarOp, 0.0, 100.0) / 100.0);\n                b += pc * pat * clamp(op, 0.0, 1.0) * 0.6;\n            }\n            b = clamp(b, 0.0, 1.0);\n            if (int(bdBlend) == 1) b = orig + b;\n            else if (int(bdBlend) == 2) b = 1.0 - (1.0 - orig) * (1.0 - b);\n            else if (int(bdBlend) == 3) b = orig * b;\n            else if (int(bdBlend) == 4) b = abs(orig - b);\n            u = b;\n        }\n        if (dropLine) u = float3(0.0);\n        if (FL > 0.0) {\n            float rb = hh(Fq, flSeed, 51.0) * 2.0 - 1.0;\n            float ob = clamp(brightOff, -100.0, 100.0) / 100.0;\n            float vb = clamp(ob + (1.0 - abs(ob)) * rb + (hh(Fq, flSeed, 52.0) * 2.0 - 1.0) * clamp(brightRand, 0.0, 100.0) / 100.0, -1.0, 1.0);\n            vb *= max(bright, 0.0) / 100.0 * pow(clamp(FL, 0.0, 4.0), 3.0);\n            u = vb >= 0.0 ? u * (1.0 + vb * 0.75) + vb * 0.08 : u * (1.0 + vb * 0.7);\n            float rs = hh(Fq, flSeed, 53.0) * 2.0 - 1.0;\n            float os = clamp(satOff, -100.0, 100.0) / 100.0;\n            float vs = clamp(os + (1.0 - abs(os)) * rs + (hh(Fq, flSeed, 54.0) * 2.0 - 1.0) * clamp(satRand, 0.0, 100.0) / 100.0, -1.0, 1.0);\n            vs *= max(sat, 0.0) / 100.0 * pow(clamp(FL, 0.0, 4.0), 1.5);\n            u = mix(float3(luma(u)), u, max(1.0 + vs * 1.5, 0.0));\n        }\n        u = clamp(u, 0.0, 1.0);\n        amzOutput = float4(u * a, a);\n    }\n    void amzRender() {\n        nmFxMain();\n        if (!(overdrawOn>0.5)) amzOutput *= amzTexture(0, amzScreenNorm()).a;\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+}

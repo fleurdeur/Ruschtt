@@ -1,0 +1,144 @@
+{
+ "id": "afterz-600",
+ "name": "[Z+] Broken Portrait",
+ "category": "stylize",
+ "description": "Shatters the layer into a broken glass mosaic with realistic cracks.",
+ "params": [
+  {
+   "id": "shardScale",
+   "label": "Shard Size",
+   "type": "float",
+   "default": 0.18,
+   "shaderId": "amzp_shardScale",
+   "min": 0.02,
+   "max": 0.6,
+   "step": 0.01
+  },
+  {
+   "id": "crackWidth",
+   "label": "Crack Width",
+   "type": "float",
+   "default": 0.012,
+   "shaderId": "amzp_crackWidth",
+   "min": 0.001,
+   "max": 0.05,
+   "step": 0.001
+  },
+  {
+   "id": "displacement",
+   "label": "Fragment Shift",
+   "type": "float",
+   "default": 0.018,
+   "shaderId": "amzp_displacement",
+   "min": 0,
+   "max": 0.08,
+   "step": 0.001
+  },
+  {
+   "id": "refraction",
+   "label": "Refraction",
+   "type": "float",
+   "default": 0.3,
+   "shaderId": "amzp_refraction",
+   "min": 0,
+   "max": 1,
+   "step": 0.01
+  },
+  {
+   "id": "crackBrightness",
+   "label": "Crack Glow",
+   "type": "float",
+   "default": 0.9,
+   "shaderId": "amzp_crackBrightness",
+   "min": 0,
+   "max": 2,
+   "step": 0.01
+  },
+  {
+   "id": "edgeDarken",
+   "label": "Edge Shadow",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_edgeDarken",
+   "min": 0,
+   "max": 1,
+   "step": 0.01
+  },
+  {
+   "id": "chromaticAberration",
+   "label": "Chromatic Split",
+   "type": "float",
+   "default": 0.4,
+   "shaderId": "amzp_chromaticAberration",
+   "min": 0,
+   "max": 1,
+   "step": 0.01
+  },
+  {
+   "id": "shatterCenterX",
+   "label": "Impact X",
+   "type": "float",
+   "default": 0.5,
+   "shaderId": "amzp_shatterCenterX",
+   "min": 0,
+   "max": 1,
+   "step": 0.01
+  },
+  {
+   "id": "shatterCenterY",
+   "label": "Impact Y",
+   "type": "float",
+   "default": 0.5,
+   "shaderId": "amzp_shatterCenterY",
+   "min": 0,
+   "max": 1,
+   "step": 0.01
+  },
+  {
+   "id": "radialFalloff",
+   "label": "Radial Falloff",
+   "type": "float",
+   "default": 0.7,
+   "shaderId": "amzp_radialFalloff",
+   "min": 0,
+   "max": 1,
+   "step": 0.01
+  },
+  {
+   "id": "portraitContrast",
+   "label": "Portrait Contrast",
+   "type": "float",
+   "default": 1.1,
+   "shaderId": "amzp_portraitContrast",
+   "min": 0.5,
+   "max": 2,
+   "step": 0.01
+  },
+  {
+   "id": "portraitSaturation",
+   "label": "Portrait Warmth",
+   "type": "float",
+   "default": 1.05,
+   "shaderId": "amzp_portraitSaturation",
+   "min": 0,
+   "max": 2,
+   "step": 0.01
+  },
+  {
+   "id": "showCracksOnly",
+   "label": "Cracks Only",
+   "type": "switch",
+   "default": false,
+   "shaderId": "amzp_showCracksOnly"
+  },
+  {
+   "id": "contentOnly",
+   "label": "Mask to Layer",
+   "type": "switch",
+   "default": true,
+   "shaderId": "amzp_contentOnly"
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 size;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float amzp_shardScale;\nuniform float amzp_crackWidth;\nuniform float amzp_displacement;\nuniform float amzp_refraction;\nuniform float amzp_crackBrightness;\nuniform float amzp_edgeDarken;\nuniform float amzp_chromaticAberration;\nuniform float amzp_shatterCenterX;\nuniform float amzp_shatterCenterY;\nuniform float amzp_radialFalloff;\nuniform float amzp_portraitContrast;\nuniform float amzp_portraitSaturation;\nuniform float amzp_showCracksOnly;\nuniform float amzp_contentOnly;\n        float hash1(float n) {\n            return fract(sin(n) * 43758.5453123);\n        }\n        float hash2f(float2 p) {\n            p = fract(p * float2(127.1, 311.7));\n            p += dot(p, p + 45.32);\n            return fract(p.x * p.y);\n        }\n        float2 hash2v(float2 p) {\n            return float2(\n                fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453),\n                fract(sin(dot(p, float2(269.5, 183.3))) * 22348.2931)\n            );\n        }\n        float voronoi(float2 p, out float2 cellId, out float secondDist) {\n            float2 i = floor(p);\n            float2 f = fract(p);\n            float minDist = 8.0;\n            secondDist = 8.0;\n            cellId = float2(0.0);\n            for (int y = -2; y <= 2; y++) {\n                for (int x = -2; x <= 2; x++) {\n                    float2 neighbor = float2(float(x), float(y));\n                    float2 point = hash2v(i + neighbor) * 0.8 + 0.1;\n                    float2 diff = neighbor + point - f;\n                    float d = length(diff);\n                    if (d < minDist) {\n                        secondDist = minDist;\n                        minDist = d;\n                        cellId = i + neighbor;\n                    } else if (d < secondDist) {\n                        secondDist = d;\n                    }\n                }\n            }\n            return minDist;\n        }\n        float crackPattern(float2 p, out float2 cell) {\n            float secondD;\n            float d = voronoi(p, cell, secondD);\n            float border = secondD - d;\n            return border;\n        }\n        float2 getShardDisplacement(float2 cellId, float2 impactCenter, float2 uv) {\n            float2 cellCenter = (cellId + hash2v(cellId) * 0.8 + 0.1) / (1.0 / amzp_shardScale);\n            float2 fromImpact = cellCenter - impactCenter;\n            float distFromImpact = length(fromImpact);\n            float falloff = 1.0 - clamp(distFromImpact * amzp_radialFalloff * 2.0, 0.0, 1.0);\n            falloff = falloff * falloff;\n            float2 randShift = (hash2v(cellId + float2(3.7, 8.1)) - 0.5) * 2.0;\n            float2 radialShift = normalize(fromImpact + float2(0.0001)) * 0.3;\n            float2 totalShift = (randShift * 0.7 + radialShift * 0.3) * amzp_displacement * falloff;\n            return totalShift;\n        }\n        float4 applyPortraitGrade(float4 color) {\n            float luma = dot(color.rgb, float3(0.299, 0.587, 0.114));\n            color.rgb = mix(float3(luma), color.rgb, amzp_portraitSaturation);\n            color.rgb = (color.rgb - 0.5) * amzp_portraitContrast + 0.5;\n            color.rgb = clamp(color.rgb, 0.0, 1.0);\n            return color;\n        }\n        void amzRender() {\n            float2 uv = amzLayerNorm();\n            float2 impactCenter = float2(amzp_shatterCenterX, amzp_shatterCenterY);\n            float distToImpact = length(uv - impactCenter);\n            float radialWeight = 1.0 - clamp(distToImpact * amzp_radialFalloff * 1.5, 0.0, 1.0);\n            radialWeight = radialWeight * radialWeight;\n            float2 scaledUV = uv / amzp_shardScale;\n            float2 cellId;\n            float borderDist = crackPattern(scaledUV, cellId);\n            float crackThreshold = amzp_crackWidth / amzp_shardScale;\n            float crackMask = 1.0 - smoothstep(0.0, crackThreshold, borderDist);\n            crackMask *= radialWeight;\n            float2 shardShift = getShardDisplacement(cellId, impactCenter, uv);\n            float2 refractionOffset = float2(0.0);\n            if (borderDist < crackThreshold * 3.0) {\n                float2 gradX = float2(0.001, 0.0);\n                float2 gradY = float2(0.0, 0.001);\n                float2 scaledUVx = (uv + gradX) / amzp_shardScale;\n                float2 scaledUVy = (uv + gradY) / amzp_shardScale;\n                float2 dummyCell;\n                float bx = crackPattern(scaledUVx, dummyCell);\n                float by = crackPattern(scaledUVy, dummyCell);\n                float2 grad = float2(bx - borderDist, by - borderDist) / 0.001;\n                refractionOffset = normalize(grad + float2(0.0001)) * amzp_refraction * 0.008 * radialWeight;\n            }\n            float2 sampleUV = uv + shardShift + refractionOffset;\n            sampleUV = (float4(sampleUV, 0.0, 1.0) * amzLayerToScreen()).xy;\n            float4 baseColor = amzTexture(0, sampleUV);\n            baseColor = applyPortraitGrade(baseColor);\n            float ca = amzp_chromaticAberration * 0.006 * radialWeight;\n            float2 rOffset = (float4(uv + shardShift + float2(ca, 0.0), 0.0, 1.0) * amzLayerToScreen()).xy;\n            float2 bOffset = (float4(uv + shardShift - float2(ca, 0.0), 0.0, 1.0) * amzLayerToScreen()).xy;\n            float rChannel = amzTexture(0, rOffset).r;\n            float bChannel = amzTexture(0, bOffset).b;\n            baseColor.r = mix(baseColor.r, rChannel, amzp_chromaticAberration);\n            baseColor.b = mix(baseColor.b, bChannel, amzp_chromaticAberration);\n            float edgeShadow = 1.0 - (crackMask * amzp_edgeDarken * (0.3 + radialWeight * 0.7));\n            baseColor.rgb *= edgeShadow;\n            float3 crackColor = float3(amzp_crackBrightness);\n            float specularHighlight = pow(max(0.0, 1.0 - borderDist * 60.0 * amzp_shardScale), 3.0) * radialWeight;\n            crackColor += float3(specularHighlight * 0.8);\n            float4 finalColor = mix(baseColor, float4(crackColor, baseColor.a), crackMask * 0.85);\n            finalColor.a = baseColor.a;\n            if ((amzp_showCracksOnly>0.5)) {\n                finalColor = float4(float3(crackMask), baseColor.a);\n            }\n            float4 originalColor = amzTexture(0, amzScreenNorm());\n            if ((amzp_contentOnly>0.5)) {\n                amzOutput = mix(originalColor, finalColor, originalColor.a);\n            } else {\n                amzOutput = finalColor;\n            }\n        }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n",
+ "stages": []
+}

@@ -1,0 +1,278 @@
+{
+ "id": "true-allforone-pattern",
+ "name": "AllForOne Pattern",
+ "category": "stylize",
+ "description": "Four tiled patterns in one effect: Hypnotic Rings, Kawung batik, Tartan plaid and Square Ripple. Pick a Style, change the colors, size and speed. Ported from Shadertoy.",
+ "params": [
+  {
+   "id": "autop",
+   "label": "Auto Progress",
+   "type": "switch",
+   "default": true
+  },
+  {
+   "id": "aSpeed",
+   "label": "Speed AutoProg",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "progress",
+   "label": "Progress",
+   "type": "float",
+   "default": 0.0,
+   "min": -10000.0,
+   "max": 10000.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "scale",
+   "label": "Scale",
+   "type": "float",
+   "default": 0.5,
+   "min": 0.1,
+   "max": 50.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "angle",
+   "label": "Rotate",
+   "type": "angle",
+   "default": 0.0,
+   "min": -3600.0,
+   "max": 3600.0,
+   "step": 0.5
+  },
+  {
+   "id": "position",
+   "label": "Offset",
+   "type": "point",
+   "default": [
+    0.0,
+    0.0
+   ],
+   "min": -10000.0,
+   "max": 10000.0,
+   "step": 0.01,
+   "componentMin": [
+    -10000.0,
+    -10000.0
+   ],
+   "componentMax": [
+    10000.0,
+    10000.0
+   ]
+  },
+  {
+   "id": "stretch",
+   "label": "Stretch",
+   "type": "point",
+   "default": [
+    1.0,
+    1.0
+   ],
+   "min": 0.01,
+   "max": 10.0,
+   "step": 0.01,
+   "componentMin": [
+    0.01,
+    0.01
+   ],
+   "componentMax": [
+    10.0,
+    10.0
+   ]
+  },
+  {
+   "id": "alpha",
+   "label": "Alpha",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "hardness",
+   "label": "Hard/Brightness",
+   "type": "float",
+   "default": 1.0,
+   "min": 1.0,
+   "max": 3.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "blendMode",
+   "label": "Blend Mode",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "NORMAL",
+    "LAYER",
+    "MULTIPLY",
+    "SCREEN",
+    "ADD"
+   ],
+   "optionValues": [
+    0.0,
+    3.0,
+    1.0,
+    2.0,
+    4.0
+   ]
+  },
+  {
+   "id": "alphaComp",
+   "label": "Alpha Comp",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "style",
+   "label": "Style",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "Hypnotic Rings",
+    "Kawung",
+    "Tartan",
+    "Square Ripple"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0,
+    3.0
+   ]
+  },
+  {
+   "id": "tile",
+   "label": "Tile Size",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.05,
+   "max": 20.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "speedM",
+   "label": "Speed",
+   "type": "float",
+   "default": 1.0,
+   "min": -10.0,
+   "max": 10.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "lineS",
+   "label": "Shape Size",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.05,
+   "max": 5.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "varA",
+   "label": "Variation",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 5.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "opac",
+   "label": "Pattern Opacity",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 4.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "styleCols",
+   "label": "Style Colors",
+   "type": "switch",
+   "default": true
+  },
+  {
+   "id": "colA",
+   "label": "Color 1",
+   "type": "color",
+   "default": "#FFFFFFFF"
+  },
+  {
+   "id": "colB",
+   "label": "Color 2",
+   "type": "color",
+   "default": "#FFFF0000"
+  },
+  {
+   "id": "showBg",
+   "label": "Show Background",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "bgCol",
+   "label": "Background Color",
+   "type": "color",
+   "default": "#FF000000"
+  },
+  {
+   "id": "gradMap",
+   "label": "Gradient Map",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "gmTri",
+   "label": "Tritone",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "gmFg",
+   "label": "FG Color",
+   "type": "color",
+   "default": "#FFFFFFFF"
+  },
+  {
+   "id": "gmMid",
+   "label": "Mid Color",
+   "type": "color",
+   "default": "#FF808080"
+  },
+  {
+   "id": "gmBg",
+   "label": "BG Color",
+   "type": "color",
+   "default": "#00000000"
+  },
+  {
+   "id": "overdrawOn",
+   "label": "Overdraw",
+   "type": "switch",
+   "default": false
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 amSize;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float autop;\nuniform float aSpeed;\nuniform float progress;\nuniform float scale;\nuniform float angle;\nuniform float2 position;\nuniform float2 stretch;\nuniform float alpha;\nuniform float hardness;\nuniform float blendMode;\nuniform float alphaComp;\nuniform float style;\nuniform float tile;\nuniform float speedM;\nuniform float lineS;\nuniform float varA;\nuniform float opac;\nuniform float styleCols;\nlayout(color) uniform half4 colA;\nlayout(color) uniform half4 colB;\nuniform float showBg;\nlayout(color) uniform half4 bgCol;\nuniform float gradMap;\nuniform float gmTri;\nlayout(color) uniform half4 gmFg;\nlayout(color) uniform half4 gmMid;\nlayout(color) uniform half4 gmBg;\nuniform float overdrawOn;\n    float2x2 rot2(float a) { float c = cos(a), s = sin(a); return float2x2(c, -s, s, c); }\n    const float NMCUT = 0.04;\n    float2 l2s(float2 v) { return (float4(v, 0.0, 1.0) * amzLayerToScreen()).xy; }\n    float pxs() { return screen.zw.x / max(screen.zw.x, 1.0); }\n    float4 layerAt(float2 uv) { return (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) ? amzTexture(0, l2s(uv)) : float4(0.0); }\n    float TT() { return (autop>0.5) ? progress + time * aSpeed : progress; }\n    float2 nmRot(float2 q, float a) { float c = cos(a), s = sin(a); return float2(c * q.x - s * q.y, s * q.x + c * q.y); }\n    float nmZ() { return max(scale * 2.0, 0.002); }\n    float2 nmStd(float2 p, float pxsc) {\n        p -= position * pxsc;\n        p = nmRot(p, -radians(angle));\n        return p / (nmZ() * max(stretch, float2(0.01)));\n    }\n    float2 stdFC() {\n        float2 W = layer;\n        float2 q = amzLayerNorm() * W - 0.5 * W;\n        q.y = -q.y;\n        q = nmStd(q, pxs());\n        q.y = -q.y;\n        return q + 0.5 * W;\n    }\n    float4 nmGradMap(float4 fx) {\n        if (!(gradMap>0.5)) return fx;\n        float3 un = fx.a > 0.0001 ? fx.rgb / fx.a : float3(0.0);\n        float v = clamp(fx.a * (0.25 + 0.75 * dot(un, float3(0.299, 0.587, 0.114))), 0.0, 1.0);\n        float4 pB = float4(gmBg.rgb * gmBg.a, gmBg.a), pM = float4(gmMid.rgb * gmMid.a, gmMid.a), pF = float4(gmFg.rgb * gmFg.a, gmFg.a);\n        float4 c = (gmTri>0.5) ? (v < 0.5 ? mix(pB, pM, v * 2.0) : mix(pM, pF, v * 2.0 - 1.0)) : mix(pB, pF, v);\n        return c;\n    }\n    float4 nmBlend(float4 tex, float4 fx) {\n        float4 fr = clamp(fx * hardness, 0.0, 64.0) * clamp(alpha, 0.0, 1.0);\n        float4 f = clamp(fx * hardness, 0.0, 1.0) * clamp(alpha, 0.0, 1.0);\n        float4 b = tex * clamp(alphaComp, 0.0, 1.0);\n        float4 o;\n        if (int(blendMode) == 0) {\n            float na = clamp((f.a - NMCUT) / (1.0 - NMCUT), 0.0, 1.0);\n            o = float4(f.rgb * (na / max(f.a, 0.0001)), na);\n        }\n        else if (int(blendMode) == 1) o = float4(b.rgb * (f.rgb + (1.0 - f.a)), b.a);\n        else if (int(blendMode) == 2) o = float4(b.rgb + f.rgb - b.rgb * f.rgb, b.a + f.a - b.a * f.a);\n        else if (int(blendMode) == 4) o = float4(b.rgb + fr.rgb, max(b.a, max(f.a, max(f.r, max(f.g, f.b)))));\n        else o = f + b * (1.0 - f.a);\n        o = clamp(o, 0.0, 1.0);\n        return float4(min(o.rgb, float3(o.a)), o.a);\n    }\n    float4 stRings(float2 I, float2 W, float T, float3 cA, float3 cB) {\n        float2 b = (I - W * 0.5) / W.y;\n        float R = max(0.5 * tile, 0.01);\n        float2 c = mod(b + 0.5 * R, R) - 0.5 * R;\n        float l = length(c);\n        float t = 0.075 * T;\n        float aa = 1.0 / (W.y * nmZ());\n        float period = max(0.08 * lineS, 0.002);\n        float th = (0.35 * varA - l) * 0.1;\n        float inb = smoothstep(-aa, aa, th - mod(l - t, period)) * step(l, R) * smoothstep(0.0, aa, th);\n        float red = smoothstep(-aa, aa, th - mod(l - t, period * 2.0));\n        float3 rc = red > 0.5 ? cB : cA;\n        return float4(rc * inb, inb);\n    }\n    float Sk(float2 U) { U = sqrt(abs(fract(U) - 0.5)); U += U.yx; return U.x * U.x; }\n    float kaw(float2 u, float2 R, float T) {\n        float2 U = (u - R / 2.0) / max(R.x, R.y);\n        float2 V = U / max(0.1 * tile, 0.001);\n        float d = R.x > R.y ? U.x : U.y;\n        return min(Sk(V), Sk(V - 0.5)) - (0.648 * lineS - 0.48 * varA * d) * abs(cos(0.628 * T - d));\n    }\n    float4 stKawung(float2 I, float2 W, float T, float3 cA) {\n        float s = kaw(I, W, T);\n        float e = 1.0 / nmZ();\n        float fw = (abs(kaw(I + float2(e, 0.0), W, T) - s) + abs(kaw(I + float2(0.0, e), W, T) - s));\n        float v = 1.0 - clamp(0.5 + s / max(fw, 1e-5), 0.0, 1.0);\n        return float4(cA * v, v);\n    }\n    float box(float2 st, float2 amzLocal_size, float sm) {\n        amzLocal_size = float2(0.5) - amzLocal_size * 0.5;\n        float2 aa = float2(sm * 0.5);\n        float2 uv = smoothstep(amzLocal_size, amzLocal_size + aa, st) * smoothstep(amzLocal_size, amzLocal_size + aa, float2(1.0) - st);\n        return uv.x * uv.y;\n    }\n    float4 stTartan(float2 I, float2 W, float T, float3 cG, float3 cP) {\n        float2x2 spin = rot2(-3.14159265 + sin(T / 20.0) * varA);\n        float tsc = (1.0 + sin(T / 10.0) / 30.0 * varA) / max(tile, 0.01);\n        float2 st = I / W;\n        st.x *= W.x / W.y;\n        float2 stD = st;\n        st = st - 0.5;\n        st = st * spin;\n        st = fract((st + 0.5) * tsc);\n        float2 sG = fract(st * 2.0 + float2(0.5));\n        float gV = box(sG - float2(0.092, 0.0), float2(1.0 / 6.0, 2.0), 0.0) + box(sG + float2(0.092, 0.0), float2(1.0 / 6.0, 2.0), 0.0);\n        float gH = box(sG - float2(0.0, 0.092), float2(2.0, 1.0 / 6.0), 0.0) + box(sG + float2(0.0, 0.092), float2(2.0, 1.0 / 6.0), 0.0);\n        float2 sP = fract(st);\n        float pV = box(sP - float2(0.25, 0.0), float2(0.1, 2.0), 0.0) + box(sP - float2(0.3125, 0.0), float2(1.0 / 128.0, 2.0), 0.0)\n                 + box(sP - float2(0.329, 0.0), float2(1.0 / 128.0, 2.0), 0.0) + box(sP - float2(0.1875, 0.0), float2(1.0 / 128.0, 2.0), 0.0)\n                 + box(sP - float2(0.171, 0.0), float2(1.0 / 128.0, 2.0), 0.0) + box(sP + float2(0.2975, 0.0), float2(1.0 / 16.0, 2.0), 0.0)\n                 + box(sP + float2(0.2025, 0.0), float2(1.0 / 16.0, 2.0), 0.0) + box(sP + float2(0.25, 0.0), float2(1.0 / 64.0, 2.0), 0.0);\n        float pH = box(sP + float2(0.0, 0.25), float2(2.0, 0.1), 0.0) + box(sP + float2(0.0, 0.3125), float2(2.0, 1.0 / 128.0), 0.0)\n                 + box(sP + float2(0.0, 0.329), float2(2.0, 1.0 / 128.0), 0.0) + box(sP + float2(0.0, 0.1875), float2(2.0, 1.0 / 128.0), 0.0)\n                 + box(sP + float2(0.0, 0.171), float2(2.0, 1.0 / 128.0), 0.0) + box(sP - float2(0.0, 0.2975), float2(2.0, 1.0 / 16.0), 0.0)\n                 + box(sP - float2(0.0, 0.2025), float2(2.0, 1.0 / 16.0), 0.0) + box(sP - float2(0.0, 0.25), float2(2.0, 1.0 / 64.0), 0.0);\n        float3 cV = cG * gV + cP * pV;\n        float3 cH = cG * gH + cP * pH;\n        float covV = clamp(gV + pV, 0.0, 1.0), covH = clamp(gH + pH, 0.0, 1.0);\n        stD = stD - 0.5;\n        stD = stD * rot2(-3.14159265 / 4.0) * spin;\n        stD = fract((stD + 0.5) * (96.0 / max(lineS, 0.05)));\n        float dg = box(stD, float2(2.0, 0.75), 0.5);\n        return float4(min(mix(cV, cH, dg), float3(1.0)), mix(covV, covH, dg));\n    }\n    float4 stSquare(float2 I, float2 W, float T, float3 cA, float3 cB) {\n        float grid = 10.0 / max(tile, 0.05);\n        float aspect = W.y / W.x;\n        float2 uv = I / W.x;\n        uv -= float2(0.5, 0.5 * aspect);\n        float a = radians(45.0);\n        uv = float2x2(cos(a), -sin(a), sin(a), cos(a)) * uv;\n        uv += float2(0.5, 0.5 * aspect);\n        uv.y += 0.5 * (1.0 - aspect);\n        float2 amzLocal_pos = grid * uv;\n        float2 rep = fract(amzLocal_pos);\n        float dist = 2.0 * min(min(rep.x, 1.0 - rep.x), min(rep.y, 1.0 - rep.y));\n        float sq = length((floor(amzLocal_pos) + float2(0.5)) - float2(grid * 0.5));\n        float edge = (T - sq * 0.5 * lineS) * 0.5;\n        edge = 2.0 * fract(edge * 0.5);\n        float value = fract(dist * 2.0);\n        value = mix(value, 1.0 - value, step(1.0, edge));\n        edge = pow(abs(1.0 - edge), 2.0);\n        float sf = 0.05 * max(varA, 0.01);\n        value = smoothstep(edge - sf, edge, 0.95 * value);\n        value += sq * 0.1 * 10.0 / max(grid, 0.1);\n        float3 c = mix(cA, cB, clamp(value, 0.0, 1.0));\n        float al = clamp(0.25 * clamp(value, 0.0, 1.0), 0.0, 1.0);\n        return float4(c * al, al);\n    }\n    void nmMain() {\n        float2 W = layer;\n        float4 orig = layerAt(amzLayerNorm());\n        float2 I = stdFC();\n        float T = TT() * speedM;\n        float3 cA, cB, cBg;\n        if ((styleCols>0.5)) {\n            if (int(style) == 0) { cA = float3(1.0); cB = float3(1.0, 0.0, 0.0); cBg = float3(0.0); }\n            else if (int(style) == 1) { cA = float3(0.0); cB = float3(0.0); cBg = float3(1.0); }\n            else if (int(style) == 2) { cA = float3(0.016, 0.345, 0.220); cB = float3(0.173, 0.173, 0.506); cBg = float3(0.0); }\n            else { cA = float3(1.0); cB = float3(0.5, 0.75, 1.0); cBg = float3(0.0); }\n        } else {\n            cA = colA.rgb; cB = colB.rgb; cBg = bgCol.rgb;\n        }\n        float4 P;\n        if (int(style) == 0) P = stRings(I, W, T, cA, cB);\n        else if (int(style) == 1) P = stKawung(I, W, T, cA);\n        else if (int(style) == 2) P = stTartan(I, W, T, cA, cB);\n        else P = stSquare(I, W, T, cA, cB);\n        P *= clamp(opac, 0.0, 4.0);\n        float4 G = P;\n        if ((showBg>0.5)) G = float4(P.rgb + cBg * (1.0 - P.a), 1.0);\n        amzOutput = nmBlend(orig, nmGradMap(G));\n    }\n    void amzRender() {\n        nmMain();\n        if (!(overdrawOn>0.5)) amzOutput *= amzTexture(0, amzScreenNorm()).a;\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+}

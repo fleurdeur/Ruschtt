@@ -1,0 +1,7 @@
+5.33.0
+- New opt-in AI models: Split into layers (MobileSAM + Add/Erase brush), Remove Background Standard, DPDFNet Reduce Noise, 31-language Captions.
+- 53 animation and transition presets with categories; categorized transition picker.
+- Rebuilt Beat Markers and Beat Link with waveform, BPM, bands, sensitivity, multi-property linking.
+- Bass Boost, Light Sweep Speed/Position, all effects usable, cyclic easing Alternate/Pause.
+- Engine speed-ups; media no longer vanishes after update; project media protected; missing files re-linked.
+- Cyclic easing, models download on first use and can be deleted.

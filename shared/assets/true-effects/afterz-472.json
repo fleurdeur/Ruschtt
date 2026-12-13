@@ -1,0 +1,198 @@
+{
+ "id": "afterz-472",
+ "name": "[Z+] StarGlow Particles",
+ "category": "stylize",
+ "description": "Generates glowing star particles with parallax, using shapes or the layer itself.",
+ "params": [
+  {
+   "id": "xnxx",
+   "label": "Type Layers",
+   "type": "choice",
+   "default": 0,
+   "shaderId": "amzp_xnxx",
+   "options": [
+    "SHAPE",
+    "MEDIA"
+   ],
+   "optionValues": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "parallax",
+   "label": "Parallax",
+   "type": "point",
+   "default": [
+    3,
+    3
+   ],
+   "shaderId": "amzp_parallax",
+   "min": -10000,
+   "max": 10000,
+   "step": 0.01
+  },
+  {
+   "id": "evo",
+   "label": "Evolution",
+   "type": "float",
+   "default": 1.5,
+   "shaderId": "amzp_evo",
+   "min": 1,
+   "max": 100,
+   "step": 0.005,
+   "percent": true
+  },
+  {
+   "id": "blink",
+   "label": "Blink",
+   "type": "float",
+   "default": 0.8,
+   "shaderId": "amzp_blink",
+   "min": 0,
+   "max": 100,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "seed",
+   "label": "Seed",
+   "type": "float",
+   "default": 0,
+   "shaderId": "amzp_seed",
+   "min": 0,
+   "max": 10,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "sizeparticle",
+   "label": "Size",
+   "type": "float",
+   "default": 0.015,
+   "shaderId": "amzp_sizeparticle",
+   "min": 0,
+   "max": 1,
+   "step": 0.001,
+   "percent": true
+  },
+  {
+   "id": "off",
+   "label": "Offset",
+   "type": "point",
+   "default": [
+    0.5,
+    0.5
+   ],
+   "shaderId": "amzp_off",
+   "min": -10000,
+   "max": 10000,
+   "step": 0.01
+  },
+  {
+   "id": "AMOUNT",
+   "label": "Amount",
+   "type": "float",
+   "default": 15,
+   "shaderId": "amzp_AMOUNT",
+   "min": 1,
+   "max": 50,
+   "step": 1
+  },
+  {
+   "id": "scale",
+   "label": "Scale",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_scale",
+   "min": 0.1,
+   "max": 50,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "position",
+   "label": "Position",
+   "type": "point",
+   "default": [
+    0,
+    0
+   ],
+   "shaderId": "amzp_position",
+   "min": -10000,
+   "max": 10000,
+   "step": 0.01
+  },
+  {
+   "id": "stretch",
+   "label": "Stretch",
+   "type": "point",
+   "default": [
+    1,
+    1
+   ],
+   "shaderId": "amzp_stretch",
+   "min": 0.01,
+   "max": 10,
+   "step": 0.01
+  },
+  {
+   "id": "bright",
+   "label": "Brightness",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_bright",
+   "min": 1,
+   "max": 3,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "alpha",
+   "label": "Alpha",
+   "type": "float",
+   "default": 1,
+   "shaderId": "amzp_alpha",
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "angle",
+   "label": "Rotate",
+   "type": "angle",
+   "default": 0,
+   "shaderId": "amzp_angle",
+   "min": -3600,
+   "max": 3600,
+   "step": 0.5
+  },
+  {
+   "id": "blendMode",
+   "label": "Blending Mode",
+   "type": "choice",
+   "default": 0,
+   "shaderId": "amzp_blendMode",
+   "options": [
+    "NORMAL",
+    "MULTIPLY",
+    "SCREEN"
+   ],
+   "optionValues": [
+    0,
+    1,
+    2
+   ]
+  },
+  {
+   "id": "overdrawOn",
+   "label": "Overdraw",
+   "type": "switch",
+   "default": true,
+   "shaderId": "amzp_overdrawOn"
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 size;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nuniform shader amzt_xcipher;\nfloat4 amzSample_xcipher(float2 uv) { return float4(amzt_xcipher.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);if(tex==1) return amzSample_xcipher(uv);return float4(0.0); }\nuniform float amzp_xnxx;\nuniform float2 amzp_parallax;\nuniform float amzp_evo;\nuniform float amzp_blink;\nuniform float amzp_seed;\nuniform float amzp_sizeparticle;\nuniform float2 amzp_off;\nuniform float amzp_AMOUNT;\nuniform float amzp_scale;\nuniform float2 amzp_position;\nuniform float2 amzp_stretch;\nuniform float amzp_bright;\nuniform float amzp_alpha;\nuniform float amzp_angle;\nuniform float amzp_blendMode;\nuniform float amzp_overdrawOn;\n    float4 newLayer( float4 a, float4 b) {\n    return a * (1. - b.a) + b;\n    }\n    float2x2 rot2m(float a){\n float s = sin(a);\n float c = cos(a);\n return float2x2(c, -s, s, c);\n    }\n    float2 l2s( float2 v ) {\n        return (float4(v,0.,1.)*amzLayerToScreen()).xy;\n    }\n        float2 aspect;\n        float2 uv;\n        float2 pan;\n        float rand(float2 co){\n            return fract(sin(dot(co.xy ,float2(32.9898,78.233))) * 43758.5453);\n        }\n        float rand1(float i) {\n            return rand(float2(i, i));\n        }\n        float4 star(int n) {\n            float fn = float(n);\n            float2 p = float2(\n                sin((rand1((0.14+amzp_seed)+float(n))* amzp_parallax.x)*amzp_evo)*2.0 + cos((rand1((0.14+amzp_seed)+float(n))* amzp_parallax.x)*amzp_evo)*2.0,\n                sin((rand1(0.12+amzp_seed)+float(n)) * amzp_parallax.y)*amzp_evo)*2.0 + cos((rand1((0.12+amzp_seed)+float(n))* amzp_parallax.x)*amzp_evo)*2.0;\n            float pf = rand1(fn*0.63)*0.5+0.5;\n            p += pan*pf;\n            p = mod(p, 4.0);\n            p -= float2(0.5);\n            float3 rgb = float3(\n                rand1(0.654*fn),\n                rand1(0.953*fn),\n                rand1(0.123*fn));\n            float amzp_blink = rand1(amzp_blink*fn)+0.8;\n            float dist = length(uv-p);\n            float i;\n            i = amzp_sizeparticle * pow(length(uv-p), -1.2) * pf;\n            if (rand1(0.589*fn*amzp_sizeparticle) > amzp_blink) {\n                i *= 0.5;\n            }\n            return float4(rgb*i, 1);\n        }\n        void amzRender() {\n        float4 texColor = amzTexture(0,amzScreenNorm());\n        float ovA = (amzp_overdrawOn>0.5) ? 1.0 : texColor.a;\n        float4 texColorX = float4(0.0,0.0,0.0,1.0) * ovA;\n        float2 satriyaid;\n        satriyaid = ((float2(amzScreenNorm().x,1.0-amzScreenNorm().y)*screen.zw)-amzLayerCenter())/layer;\n        satriyaid.y*=layer.y/layer.x;\n        satriyaid *= rot2m((0.0+amzp_angle)*0.0174533);\n        if ( int(amzp_xnxx)==0 ) {\n        satriyaid /= (amzp_scale+0.75);\n        satriyaid += float2((-800.0+amzp_position.x), (500.0+amzp_position.y))*float2(-1.,1.)/500.;\n        } else if ( int(amzp_xnxx)==1 ) {\n        satriyaid /= (amzp_scale-0.68);\n        satriyaid += float2((-700.0+amzp_position.x), (300.0+amzp_position.y))*float2(-1.,1.)/500.;\n        }\n        float2 scaleVec;\n        scaleVec = float2(amzp_scale*amzp_stretch.x,amzp_scale*amzp_stretch.y);\n        satriyaid /= scaleVec;\n     float4 fragColor;\n            aspect = float2(screen.zw.x, screen.zw.y) / min(screen.zw.x, screen.zw.y);\n            uv = satriyaid;\n            fragColor = float4(0);\n            pan = float2(amzp_off.x, amzp_off.y);\n            { int i = 0; for (int __amz_guard = 0; __amz_guard < 256; ++__amz_guard) { if (!(i < int(amzp_AMOUNT))) break;\n                fragColor += star(i);\n             ++i; } }\n     float4 factor = mix(texColorX,fragColor,1.0);\n        float4 resultfinal;\n        if( int(amzp_blendMode)==0 ) {\n            resultfinal = (factor * amzp_bright) * ovA;\n        } else if( int(amzp_blendMode)==1 ) {\n            factor *= amzp_bright;\n            float4 c = factor + float4(1.)*(1.-factor.a);\n            resultfinal = float4((texColor.rgb/max(texColor.a,0.0001))*c.rgb,1.0) * ovA;\n        } else if( int(amzp_blendMode)==2 ) {\n            factor *= amzp_bright;\n            resultfinal = float4( 1.-((1.-(texColor.rgb/max(texColor.a,0.0001)))*(1.-factor.rgb)),1.0) * ovA;\n        }\n     amzOutput = mix(texColor, resultfinal, amzp_alpha);\n        }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n",
+ "stages": []
+}

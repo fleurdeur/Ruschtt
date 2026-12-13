@@ -1,0 +1,107 @@
+{
+ "id": "true-star-trails",
+ "name": "Star Trails",
+ "category": "stylize",
+ "description": "Generates circular star trails like a long exposure night sky.",
+ "params": [
+  {
+   "id": "color",
+   "label": "Color",
+   "type": "color",
+   "default": "#FFFFFFFF"
+  },
+  {
+   "id": "position",
+   "label": "Offset",
+   "type": "point",
+   "default": [
+    0.0,
+    0.0
+   ],
+   "min": -10000.0,
+   "max": 10000.0,
+   "step": 0.01,
+   "componentMin": [
+    -10000.0,
+    -10000.0
+   ],
+   "componentMax": [
+    10000.0,
+    10000.0
+   ]
+  },
+  {
+   "id": "progressa",
+   "label": "Rotate",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1000.0,
+   "step": 0.05,
+   "percent": true
+  },
+  {
+   "id": "progressb",
+   "label": "Length",
+   "type": "float",
+   "default": 5.0,
+   "min": 0.0,
+   "max": 1000.0,
+   "step": 0.05,
+   "percent": true
+  },
+  {
+   "id": "scale",
+   "label": "Scale",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.1,
+   "max": 5.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "bright",
+   "label": "Brightness",
+   "type": "float",
+   "default": 1.0,
+   "min": 1.0,
+   "max": 3.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "alpha",
+   "label": "Alpha",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "blendMode",
+   "label": "Blending Mode",
+   "type": "choice",
+   "default": 2.0,
+   "options": [
+    "NORMAL",
+    "MULTIPLY",
+    "SCREEN"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0
+   ]
+  },
+  {
+   "id": "overdrawOn",
+   "label": "Overdraw",
+   "type": "switch",
+   "default": true
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 amSize;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nlayout(color) uniform half4 color;\nuniform float2 position;\nuniform float progressa;\nuniform float progressb;\nuniform float scale;\nuniform float bright;\nuniform float alpha;\nuniform float blendMode;\nuniform float overdrawOn;\n    float2x2 rot2m(float a){\n float s = sin(a);\n float c = cos(a);\n return float2x2(c, -s, s, c);\n    }\n    float rand(float t)\n    {\n        return fract(sin(dot(float2(t,t) ,float2(12.9898,78.233))) * 43758.5453);\n    }\n    void amzRender()\n    {\n        float4 texColor = amzTexture(0,amzScreenNorm());\n        float ovA = (overdrawOn>0.5) ? 1.0 : texColor.a;\n        float4 texColorX = float4(0.0,0.0,0.0,1.0) * ovA;\n     float4 result;\n     float amzLocal_time= progressa;\n        float2 satriyaid = ((float2(amzScreenNorm().x,1.0-amzScreenNorm().y)*screen.zw)-amzLayerCenter())/layer;\n        satriyaid.y*=layer.y/layer.x;\n        satriyaid /= scale;\n        satriyaid += float2(-395.0+position.x,190.0+position.y)*float2(-1.,1.)/500.;\n     float2 uv = satriyaid;\n      float2 uv1=uv-float2(0.8, 0.4);\n        float r = length(uv1)*111.0;\n        float t = ceil(r);\n        float a = fract(atan(uv1.y, uv1.x)/3.1415926 +amzLocal_time*rand(t)*.1 +t*0.1);\n        float ang = rand(t);\n        float c = smoothstep(ang,ang-1.5,a*progressb) ;\n        float3 col = float3(color.rgb)*3.;\n        float rr = length(uv-float2(0.6,1.4))-0.8;\n     float3 coll=float3(0.0);\n        coll=mix(coll,col*rand(t),c*step(0.1,r/111.));\n        result = float4(coll,1.0);\n     float4 factor = mix(texColorX,result,alpha);\n        float4 resultfinal;\n        if( int(blendMode)==0 ) {\n            resultfinal = (factor * bright) * ovA;\n        } else if( int(blendMode)==1 ) {\n            factor *= bright;\n            float4 c = factor + float4(1.)*(1.-factor.a);\n            resultfinal = float4((texColor.rgb/max(texColor.a,0.0001))*c.rgb,1.0) * ovA;\n        } else if( int(blendMode)==2 ) {\n            factor *= bright;\n            resultfinal = float4( 1.-((1.-(texColor.rgb/max(texColor.a,0.0001)))*(1.-factor.rgb)),1.0) * ovA;\n        }\n     amzOutput = resultfinal;\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+}

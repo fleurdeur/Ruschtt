@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ============================================================================
+   SATURAÇÃO/VIBRAÇÃO — o Saturation / Vibrance do Alight Motion, conta por conta (0.650.0)
+  ============================================================================
+
+  Pedido do snow (19/10/2026): "proximo efeito 100% igual o do alight motion", da série "100% iguais ao AM" (o
+  próximo da fila contada nas cenas do AM, `docs/ROADMAP-IMPORTAR-PROJETO-AM.md`). Mesmos parâmetros, mesmos ids,
+  mesmas faixas, passos e padrões do `com.alightcreative.effects.satvib`; um projeto do AM importado cai direto aqui.
+  A conta foi LIDA do efeito do AM 5.0.281 (`assets/effects/vibrance-saturation.xml` do APK descompactado) e escrita
+  de novo aqui; o arquivo do AM não entra no repositório. A conferência é `python tools/amsatvib/comparar.py`: o
+  efeito do AM rodado na GPU do PC ao lado deste.
+
+  O "Vibração" (`vibrance.xml`) e o "Vibrance (AE)" que já existiam são outros efeitos; ESTE é o do AM, no YUV.
+
+  O QUE O EFEITO DO AM FAZ (e este repete):
+
+  - A cor PRÉ-MULTIPLICADA vai para YUV pelas matrizes do AM (BT.601), e só o croma (U, V) muda; o Y, o brilho,
+    fica.
+  - **Vibração** (1 a 2, padrão 1): o croma é multiplicado por ela, mas misturado de volta ao original pela
+    saturação que a cor já tinha, `s = min(1; 2,5 · |croma|)`: uma cor apagada (|croma| perto de 0) ganha quase o
+    aumento inteiro, uma que já está a 0,4 de croma ou mais não muda. É o "aumento mais suave, só nas cores
+    médias" da dica do AM.
+  - **Saturação** (−100% a +100%, padrão 0): depois, o croma × (Saturação + 1). −100% = cinza (o Y).
+  - O |croma| é medido na cor pré-multiplicada, como no AM: na borda de alfa parcial ele sai menor e a Vibração
+    pega mais forte do que no miolo opaco da mesma cor. É do AM, mantido — por isso a conta é feita aqui na
+    pré-multiplicada e só no fim volta para a cor reta do Nova.
+  - A camada do AM chega pré-multiplicada EM 8 BITS: arredondada aqui do mesmo jeito (o premul do Android, pelo mais
+    perto) e montada bit a bit como a textura de 8 bits a devolve (`oitoBits`, o do Equilíbrio de cor e do Deslocar
+    matiz); no opaco, a própria cor da textura.
+  - As PRECISÕES são as do AM, uma por uma: o shader dele não pede `precision` e o AM compila com `mediump` (lido
+    do bytecode, `ssl/BI`). A cor lida, a saturação de partida e o croma aumentado ficam em mediump; as matrizes, a
+    cor da conta e o YUV, highp, como ele escreve. No PC isso não muda nada (a GPU de mesa ignora mediump); numa GPU
+    de celular que faz o mediump em 16 bits, os dois arredondam nos mesmos lugares.
+  - O AM não corta a cor no shader: quem corta em 0 e 1 é o buffer de 8 bits dele. Aqui, o mesmo corte antes de
+    voltar para a cor reta. No alfa parcial o AM guarda o canal acima do alfa (uma cor saturada que passa de 1 vezes o
+    alfa cabe no buffer) e a cor reta do Nova não guarda: por cima de branco dá igual; por cima de preto, o do AM
+    sai mais forte. É a mesma diferença do Colorizar e do Deslocar matiz.
+  - `<spinner>` como no AM: o leitor do AM (`readSpinnerParam`) não lê `snap` no spinner; as marcas (`ticks`) ele lê.
+    A dica (`<tip>`) vem no fim do cartão, como lá.
+  - Não mede pixel nem distância: a prévia pode rodar em qualquer resolução. Sem degrau: pode entrar no meio de uma
+    junta de efeitos de cor (`FusaoDeCor`, só a prévia).
+-->
+<effect
+    id="nova.effect.am-vibrance-saturation"
+    name="Saturação/vibração"
+    name-en="Saturation / Vibrance"
+    desc="Ajusta a saturação ou pureza das cores na camada (o Saturation / Vibrance do Alight Motion)."
+    desc-en="Adjusts the saturation or purity of colors in the layer (Alight Motion's Saturation / Vibrance)."
+    category="color"
+    tags="saturação,saturacao,vibração,vibracao,cor,pureza,saturation,vibrance,alight motion">
+
+    <params>
+        <texture id="inputImg" src="content" />
+
+        <spinner id="saturation" label="Saturação" default="0.0" min="-1.0" max="1.0" step="0.005" ticks="0.0"
+            type="relative-percent" />
+        <spinner id="vib" label="Vibração" default="1.0" min="1.0" max="2.0" step="0.01" />
+
+        <tip text="A vibração é um aumento de saturação mais suave que afeta apenas as cores médias sem causar saturação em excesso. É melhor com imagens de vídeo ou fotográficas."
+            text-en="Vibrance is a milder saturation boost that affects only midrange colors without causing over-saturation. It is best used with video or photographic images." />
+    </params>
+
+    <!-- Na vitrine, com os padrões (0% e 1) a camada sai como entrou: a amostra mostra a Vibração no máximo. -->
+    <preview>
+        <set param="vib" value="2.0" />
+    </preview>
+
+    <shader><![CDATA[
+// k ÷ 255 com o arredondamento certo: o float EXATO que a textura de 8 bits devolve ao AM (ver `am-color-balance.xml`).
+float oitoBits(float k) {
+    uint n = uint(k);
+    if (n == 0u) return 0.0;
+    if (n == 255u) return 1.0;
+    int j = 0;                                                    // o bit mais alto de n
+    for (int i = 1; i < 8; i++) if (n >= (1u << uint(i))) j = i;
+    int e = 31 - j;
+    uint q = ((n << uint(e)) + 127u) / 255u;                      // entre 2^23 e 2^24
+    return uintBitsToFloat((uint(150 - e) << 23) + (q - 0x800000u));
+}
+
+void main() {
+    vec4 camada = texture(inputImg, acScreenNorm);
+    float alfa = camada.a;
+    // A camada do AM chega pré-multiplicada EM 8 BITS: arredondada aqui do mesmo jeito (o premul do Android). No
+    // opaco a cor já é o float da textura, bit a bit. A cor lida passa pelo mediump, como o `texColor` do AM.
+    mediump vec3 cor = camada.rgb;
+    if (alfa < 1.0) {
+        vec3 k = floor(camada.rgb * alfa * 255.0 + 0.5);
+        cor = vec3(oitoBits(k.r), oitoBits(k.g), oitoBits(k.b));
+    }
+
+    // A conta do AM, na mesma forma (vetor × matriz, as matrizes dele) e nas mesmas precisões.
+    highp mat3 rgbParaYuv = mat3(
+         0.299,     0.587,    0.114,
+        -0.14713,  -0.28886,  0.436,
+         0.615,    -0.51499, -0.10001
+    );
+    highp mat3 yuvParaRgb = mat3(
+        1.0,  0.0,      1.13983,
+        1.0, -0.39465, -0.58060,
+        1.0,  2.03211,  0.0
+    );
+    mediump float vibracao = vib;
+    mediump float saturacao = saturation;
+    highp vec3 rgb = cor;
+    highp vec3 yuv = rgb * rgbParaYuv;
+
+    // A Vibração: o croma aumentado, misturado de volta pela saturação que a cor já tinha.
+    mediump float saturacaoDePartida = min(1.0, length(yuv.yz) * 2.5);
+    mediump vec2 cromaAumentado = yuv.yz * vibracao;
+    yuv.yz = mix(cromaAumentado, yuv.yz, saturacaoDePartida);
+
+    // A Saturação, depois.
+    yuv.yz = yuv.yz * (saturacao + 1.0);
+    rgb = yuv * yuvParaRgb;
+
+    vec3 saida = clamp(rgb, 0.0, 1.0);                           // o buffer de 8 bits do AM corta em 0 e 1
+    fragColor = alfa > 0.0 ? vec4(min(saida / alfa, vec3(1.0)), alfa) : vec4(0.0);
+}
+    ]]></shader>
+</effect>
+

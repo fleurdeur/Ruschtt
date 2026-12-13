@@ -1,0 +1,7 @@
+Schnitt 5.18.0
+• Export framing matches the timeline on every screen ratio.
+• Paste Style now includes effects and animations.
+• Re-exporting unchanged work opens the finished file.
+• English effect search works in every language.
+• Linked project imports no longer freeze the dialog.
+• Compatible builds are API 24 clean for Android 7.

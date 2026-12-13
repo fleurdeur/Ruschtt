@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Cortina radial: a varredura de ponteiro de relógio.
+
+  Mesma ideia da cortina linear — mexe só no alfa — mas o corte gira em torno de
+  um ponto. É a transição de contagem regressiva, de carregamento e de "gráfico
+  de pizza aparecendo".
+-->
+<effect
+    id="nova.effect.radialwipe"
+    name="Cortina radial"
+    name-en="Radial Wipe"
+    desc="Revela a camada girando em torno de um ponto, como um ponteiro."
+    desc-en="Reveals like a clock hand sweeping around."
+    category="matte"
+    tags="transicao,radial,relogio,ponteiro,pizza,varredura,alfa">
+
+    <params>
+        <texture id="inputImg" src="content" />
+
+        <!-- Segue a convenção do After Effects: 0 = camada inteira visível,
+             100 = camada toda escondida. Anime 0 → 100 para a camada SAIR, ou
+             100 → 0 para ela ENTRAR. Chamar isto de "revelado" seria ambíguo:
+             metade das pessoas leria ao contrário. -->
+        <slider id="completion" label="Transição (%)"
+                default="0.0" min="0.0" max="100.0" step="0.5" snap="0.0,50.0,100.0" />
+
+        <point id="center" label="Centro" defaultX="0.5" defaultY="0.5" />
+
+        <slider id="startAngle" label="Começar em"
+                default="0.0" min="-180.0" max="180.0" step="1.0" type="angle" snap="0.0" />
+
+        <selector id="direction" label="Sentido"
+                  options="Horário|Anti-horário|Para os dois lados" default="0" />
+
+        <slider id="feather" label="Suavidade da borda"
+                default="0.01" min="0.0" max="0.5" step="0.005" snap="0.0" />
+    </params>
+
+    <!--
+      Só para a MINIATURA do catálogo.
+
+      O padrão deste efeito é neutro de propósito: aplicá-lo não pode mudar a
+      imagem antes de a pessoa mexer em alguma coisa. Mas uma miniatura neutra
+      sai idêntica à imagem de amostra e diz "este efeito não faz nada".
+    -->
+    <preview>
+        <set param="completion" value="38.0" />
+        <set param="feather" value="0.03" />
+    </preview>
+
+    <shader><![CDATA[
+
+const float TAU = 6.28318530718;
+
+void main() {
+    vec4 color = texture(inputImg, acScreenNorm);
+
+    vec2 offset = (acScreenNorm - center) * vec2(acAspect, 1.0);
+    // O -90° põe o zero no topo, como num relógio. Sem isso a varredura
+    // começaria na direita, que não é onde ninguém espera.
+    float angle = atan(offset.y, offset.x) - radians(startAngle) + TAU * 0.25;
+
+    float position = fract(angle / TAU);
+    if (direction == 1) {
+        position = 1.0 - position;
+    } else if (direction == 2) {
+        // Abre para os dois lados ao mesmo tempo: a mesma fração de cada lado.
+        position = abs(position * 2.0 - 1.0);
+    }
+
+    float cut = completion * 0.01;
+    float soft = max(feather, 0.0005);
+    float mask = smoothstep(cut - soft, cut + soft, position);
+
+    fragColor = vec4(color.rgb, color.a * mask);
+}
+
+    ]]></shader>
+</effect>
+

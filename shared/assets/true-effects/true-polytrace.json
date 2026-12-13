@@ -1,0 +1,70 @@
+{
+ "id": "true-polytrace",
+ "name": "Polytrace",
+ "category": "distort",
+ "description": "Turns the layer into a low-poly triangle mosaic.",
+ "params": [
+  {
+   "id": "safeMode",
+   "label": "Preview Mode",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "cellSize",
+   "label": "Cell Size (px)",
+   "type": "float",
+   "default": 12.0,
+   "min": 4.0,
+   "max": 128.0,
+   "step": 0.1
+  },
+  {
+   "id": "neighborRange",
+   "label": "Neighbor Range",
+   "type": "float",
+   "default": 1.0,
+   "min": 1.0,
+   "max": 2.0,
+   "step": 1.0
+  },
+  {
+   "id": "gradPull",
+   "label": "Gradient Pull",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 2.0,
+   "step": 0.01
+  },
+  {
+   "id": "jitter",
+   "label": "Point Jitter",
+   "type": "float",
+   "default": 0.1,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.005
+  },
+  {
+   "id": "seed",
+   "label": "Seed",
+   "type": "float",
+   "default": 0.0,
+   "min": -10.0,
+   "max": 10.0,
+   "step": 0.01
+  },
+  {
+   "id": "alpha",
+   "label": "Alpha",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 amSize;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float safeMode;\nuniform float cellSize;\nuniform float neighborRange;\nuniform float gradPull;\nuniform float jitter;\nuniform float seed;\nuniform float alpha;\n    const int MaxNeighbor = 2;\n    const int MaxPoints = 12;\n    float hash21(float2 p){ return fract(sin(dot(p, float2(127.1,311.7)) + seed*53.0) * 43758.5453); }\n    float2 hash22(float2 p){ return float2(hash21(p), hash21(p*1.37+19.7)); }\n    float4 fetchColorPx(float2 posPx){\n      float2 uv = clamp(posPx / max(screen.zw, float2(1.0)), 0.0, 1.0);\n      return amzTexture(0, uv);\n    }\n    float computeValue(float2 posPx){\n      float4 c = fetchColorPx(posPx);\n      float lum = dot(c.rgb, float3(0.2126, 0.7152, 0.0722));\n      float e = dot(c, float4(-1.0, 2.0, -1.0, 0.0));\n      float m = clamp(0.5 + 0.5 * e, 0.0, 1.0);\n      return mix(lum, lum * (0.8 + 0.4*m), 0.6);\n    }\n    float2 computeGradientPx(float2 posPx, float eps){\n      float he = max(eps*0.5, 0.5);\n      float2 dx = float2(he, 0.0);\n      float2 dy = float2(0.0, he);\n      float gx = computeValue(posPx + dx) - computeValue(posPx - dx);\n      float gy = computeValue(posPx + dy) - computeValue(posPx - dy);\n      return float2(gx, gy) / max(eps, 1.0);\n    }\n    float2 generatePoint(int2 cell, float tileSize){\n      float2 cellF = float2(cell);\n      float2 rnd = hash22(cellF);\n      float2 base = cellF + float2(1.0, 0.0) * (mod(float(cell.y), 2.0) - 0.5) * 0.5\n                        + (rnd - 0.5) * jitter;\n      float2 p = base * tileSize;\n      if(gradPull > 0.0){\n        float2 g = computeGradientPx(p, tileSize);\n        float amzSource_gl = length(g);\n        float2 ng = (amzSource_gl < 1e-4) ? (rnd - 0.5) * 0.1 : normalize(g);\n        float lenPx = min(0.005 / max(amzSource_gl, 1e-4), 1.0) * tileSize * gradPull;\n        p -= ng * lenPx;\n      }\n      return p;\n    }\n    bool pointInTri(float2 p, float2 a, float2 b, float2 c){\n      float2 v0=b-a, v1=c-a, v2=p-a;\n      float d00=dot(v0,v0), d01=dot(v0,v1), d02=dot(v0,v2);\n      float d11=dot(v1,v1), d12=dot(v1,v2);\n      float inv=1.0/max(d00*d11 - d01*d01, 1e-6);\n      float u=(d11*d02 - d01*d12)*inv;\n      float v=(d00*d12 - d01*d02)*inv;\n      return (u>=0.0)&&(v>=0.0)&&((u+v)<1.0);\n    }\n    float2 isectLines(float2 p1, float2 d1, float2 p2, float2 d2){\n      float det = d1.x*d2.y - d1.y*d2.x;\n      float2 df = p2 - p1;\n      float t = (df.x*d2.y - df.y*d2.x) / max(abs(det), 1e-6);\n      return p1 + d1 * t;\n    }\n    float2 gp0;\n    float2 gp1;\n    float2 gp2;\n    float2 gp3;\n    float2 gp4;\n    float2 gp5;\n    float2 gp6;\n    float2 gp7;\n    float2 gp8;\n    float2 gp9;\n    float2 gp10;\n    float2 gp11;\n    float gd0;\n    float gd1;\n    float gd2;\n    float gd3;\n    float gd4;\n    float gd5;\n    float gd6;\n    float gd7;\n    float gd8;\n    float gd9;\n    float gd10;\n    float gd11;\n    bool circumEmpty(int i1,int i2,int i3){\n      float2 c = isectLines(((i1==0?gp0:(i1==1?gp1:(i1==2?gp2:(i1==3?gp3:(i1==4?gp4:(i1==5?gp5:(i1==6?gp6:(i1==7?gp7:(i1==8?gp8:(i1==9?gp9:(i1==10?gp10:gp11)))))))))))+(i2==0?gp0:(i2==1?gp1:(i2==2?gp2:(i2==3?gp3:(i2==4?gp4:(i2==5?gp5:(i2==6?gp6:(i2==7?gp7:(i2==8?gp8:(i2==9?gp9:(i2==10?gp10:gp11))))))))))))*0.5, ((i2==0?gp0:(i2==1?gp1:(i2==2?gp2:(i2==3?gp3:(i2==4?gp4:(i2==5?gp5:(i2==6?gp6:(i2==7?gp7:(i2==8?gp8:(i2==9?gp9:(i2==10?gp10:gp11)))))))))))-(i1==0?gp0:(i1==1?gp1:(i1==2?gp2:(i1==3?gp3:(i1==4?gp4:(i1==5?gp5:(i1==6?gp6:(i1==7?gp7:(i1==8?gp8:(i1==9?gp9:(i1==10?gp10:gp11)))))))))))).yx*float2(1.0,-1.0),\n                          ((i1==0?gp0:(i1==1?gp1:(i1==2?gp2:(i1==3?gp3:(i1==4?gp4:(i1==5?gp5:(i1==6?gp6:(i1==7?gp7:(i1==8?gp8:(i1==9?gp9:(i1==10?gp10:gp11)))))))))))+(i3==0?gp0:(i3==1?gp1:(i3==2?gp2:(i3==3?gp3:(i3==4?gp4:(i3==5?gp5:(i3==6?gp6:(i3==7?gp7:(i3==8?gp8:(i3==9?gp9:(i3==10?gp10:gp11))))))))))))*0.5, ((i3==0?gp0:(i3==1?gp1:(i3==2?gp2:(i3==3?gp3:(i3==4?gp4:(i3==5?gp5:(i3==6?gp6:(i3==7?gp7:(i3==8?gp8:(i3==9?gp9:(i3==10?gp10:gp11)))))))))))-(i1==0?gp0:(i1==1?gp1:(i1==2?gp2:(i1==3?gp3:(i1==4?gp4:(i1==5?gp5:(i1==6?gp6:(i1==7?gp7:(i1==8?gp8:(i1==9?gp9:(i1==10?gp10:gp11)))))))))))).yx*float2(1.0,-1.0));\n      float r = length((i1==0?gp0:(i1==1?gp1:(i1==2?gp2:(i1==3?gp3:(i1==4?gp4:(i1==5?gp5:(i1==6?gp6:(i1==7?gp7:(i1==8?gp8:(i1==9?gp9:(i1==10?gp10:gp11)))))))))))-c);\n      for (int __amk = 0; __amk < 64; ++__amk) {\n    int i = int((0) + (1) * int(__amk));\n    if (!(i<MaxPoints)) break;\n\n        if(i==i1||i==i2||i==i3) continue;\n        if(length((i==0?gp0:(i==1?gp1:(i==2?gp2:(i==3?gp3:(i==4?gp4:(i==5?gp5:(i==6?gp6:(i==7?gp7:(i==8?gp8:(i==9?gp9:(i==10?gp10:gp11)))))))))))-c) < r) return false;\n      \n}\n      return true;\n    }\n    void amzRender(){\n      float2 fragPx = amzScreenNorm() * screen.zw;\n      float tileSize = max(cellSize, 1.0);\n      float2 gpos = floor(fragPx / tileSize + 0.5);\n      float2 centroid;\n      if((safeMode>0.5)){\n        int2 c0 = int2(int(gpos.x), int(gpos.y));\n        float2 pt0 = generatePoint(c0, tileSize);\n        float2 pt1 = generatePoint(c0 + int2(1,0), tileSize);\n        float2 pt2 = generatePoint(c0 + int2(0,1), tileSize);\n        centroid = (pt0 + pt1 + pt2) / 3.0;\n      } else {\n        for (int __amk = 0; __amk < 64; ++__amk) {\n    int i = int((0) + (1) * int(__amk));\n    if (!(i<MaxPoints)) break;\n if(i==0){gd0=1e9;gp0=float2(0.0);}if(i==1){gd1=1e9;gp1=float2(0.0);}if(i==2){gd2=1e9;gp2=float2(0.0);}if(i==3){gd3=1e9;gp3=float2(0.0);}if(i==4){gd4=1e9;gp4=float2(0.0);}if(i==5){gd5=1e9;gp5=float2(0.0);}if(i==6){gd6=1e9;gp6=float2(0.0);}if(i==7){gd7=1e9;gp7=float2(0.0);}if(i==8){gd8=1e9;gp8=float2(0.0);}if(i==9){gd9=1e9;gp9=float2(0.0);}if(i==10){gd10=1e9;gp10=float2(0.0);}if(i==11){gd11=1e9;gp11=float2(0.0);}\n}\n        int r = int(clamp(float(neighborRange), 1.0, float(MaxNeighbor)));\n        for (int __amk = 0; __amk < 64; ++__amk) {\n    int dy = int((-MaxNeighbor) + (1) * int(__amk));\n    if (!(dy<=MaxNeighbor)) break;\n\n          for (int __amk = 0; __amk < 64; ++__amk) {\n    int dx = int((-MaxNeighbor) + (1) * int(__amk));\n    if (!(dx<=MaxNeighbor)) break;\n\n            if(amzIntAbs(dx)>r || amzIntAbs(dy)>r) continue;\n            int2 cell = int2(int(gpos.x) + dx, int(gpos.y) + dy);\n            float2 pt = generatePoint(cell, tileSize);\n            float d = length(fragPx - pt);\n            for (int __amk = 0; __amk < 64; ++__amk) {\n    int k = int((0) + (1) * int(__amk));\n    if (!(k<MaxPoints)) break;\n\n              if(d < (k==0?gd0:(k==1?gd1:(k==2?gd2:(k==3?gd3:(k==4?gd4:(k==5?gd5:(k==6?gd6:(k==7?gd7:(k==8?gd8:(k==9?gd9:(k==10?gd10:gd11)))))))))))){\nfloat td=(k==0?gd0:k==1?gd1:k==2?gd2:k==3?gd3:k==4?gd4:k==5?gd5:k==6?gd6:k==7?gd7:k==8?gd8:k==9?gd9:k==10?gd10:gd11); if(k==0)gd0=d; if(k==1)gd1=d; if(k==2)gd2=d; if(k==3)gd3=d; if(k==4)gd4=d; if(k==5)gd5=d; if(k==6)gd6=d; if(k==7)gd7=d; if(k==8)gd8=d; if(k==9)gd9=d; if(k==10)gd10=d; if(k==11)gd11=d; d=td;\nfloat2 tp=(k==0?gp0:k==1?gp1:k==2?gp2:k==3?gp3:k==4?gp4:k==5?gp5:k==6?gp6:k==7?gp7:k==8?gp8:k==9?gp9:k==10?gp10:gp11); if(k==0)gp0=pt; if(k==1)gp1=pt; if(k==2)gp2=pt; if(k==3)gp3=pt; if(k==4)gp4=pt; if(k==5)gp5=pt; if(k==6)gp6=pt; if(k==7)gp7=pt; if(k==8)gp8=pt; if(k==9)gp9=pt; if(k==10)gp10=pt; if(k==11)gp11=pt; pt=tp;\n              }\n            \n}\n          \n}\n        \n}\n        bool found=false; int i1=0,i2=1,i3=2; int N=8;\n        for (int __amk = 0; __amk < 64; ++__amk) {\n    int a = int((0) + (1) * int(__amk));\n    if (!(a<MaxPoints)) break;\n\n          if(a>=N) break;\n          for (int __amk = 0; __amk < 64; ++__amk) {\n    int b = int((0) + (1) * int(__amk));\n    if (!(b<MaxPoints)) break;\n\n            if(b>=N) break;\n            if(b==a) continue;\n            for (int __amk = 0; __amk < 64; ++__amk) {\n    int c = int((0) + (1) * int(__amk));\n    if (!(c<MaxPoints)) break;\n\n              if(c>=N) break;\n              if(c==a || c==b) continue;\n              if(pointInTri(fragPx, (a==0?gp0:(a==1?gp1:(a==2?gp2:(a==3?gp3:(a==4?gp4:(a==5?gp5:(a==6?gp6:(a==7?gp7:(a==8?gp8:(a==9?gp9:(a==10?gp10:gp11))))))))))), (b==0?gp0:(b==1?gp1:(b==2?gp2:(b==3?gp3:(b==4?gp4:(b==5?gp5:(b==6?gp6:(b==7?gp7:(b==8?gp8:(b==9?gp9:(b==10?gp10:gp11))))))))))), (c==0?gp0:(c==1?gp1:(c==2?gp2:(c==3?gp3:(c==4?gp4:(c==5?gp5:(c==6?gp6:(c==7?gp7:(c==8?gp8:(c==9?gp9:(c==10?gp10:gp11)))))))))))) && circumEmpty(a,b,c)){\n                i1=a; i2=b; i3=c; found=true; break;\n              }\n            \n}\n            if(found) break;\n          \n}\n          if(found) break;\n        \n}\n        if(found){\n          centroid = ((i1==0?gp0:(i1==1?gp1:(i1==2?gp2:(i1==3?gp3:(i1==4?gp4:(i1==5?gp5:(i1==6?gp6:(i1==7?gp7:(i1==8?gp8:(i1==9?gp9:(i1==10?gp10:gp11))))))))))) + (i2==0?gp0:(i2==1?gp1:(i2==2?gp2:(i2==3?gp3:(i2==4?gp4:(i2==5?gp5:(i2==6?gp6:(i2==7?gp7:(i2==8?gp8:(i2==9?gp9:(i2==10?gp10:gp11))))))))))) + (i3==0?gp0:(i3==1?gp1:(i3==2?gp2:(i3==3?gp3:(i3==4?gp4:(i3==5?gp5:(i3==6?gp6:(i3==7?gp7:(i3==8?gp8:(i3==9?gp9:(i3==10?gp10:gp11)))))))))))) / 3.0;\n        } else {\n          centroid = (gp0 + gp1 + gp2) / 3.0;\n        }\n      }\n      float4 col = fetchColorPx(centroid);\n      float aSrc = amzTexture(0, amzScreenNorm()).a;\n      amzOutput = float4(col.rgb, 1.0) * aSrc * alpha;\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }"
+}

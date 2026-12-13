@@ -1,0 +1,59 @@
+{
+  "id": "halation",
+  "name": "Halation",
+  "aliases": [
+    "Light scatter"
+  ],
+  "category": "color",
+  "description": "Film halation: a warm glow that blooms from bright highlights, like light scattering inside film stock.",
+  "params": [
+    {
+      "id": "threshold",
+      "label": "Threshold",
+      "type": "float",
+      "default": 0.65,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "percent": true
+    },
+    {
+      "id": "radius",
+      "label": "Radius",
+      "type": "float",
+      "default": 0.5,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "percent": true
+    },
+    {
+      "id": "strength",
+      "label": "Strength",
+      "type": "float",
+      "default": 1,
+      "min": 0,
+      "max": 2,
+      "step": 0.01,
+      "percent": true
+    },
+    {
+      "id": "tint",
+      "label": "Tint",
+      "type": "color",
+      "default": "#ffff7a33"
+    },
+    {
+      "id": "opacity",
+      "label": "Opacity",
+      "type": "float",
+      "default": 1,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "percent": true
+    }
+  ],
+  "sksl": "uniform shader image;\nuniform float2 size;\nuniform float time;\nuniform float threshold;\nuniform float radius;\nuniform float strength;\nlayout(color) uniform half4 tint;\nuniform float opacity;\nuniform float amDivisor;\nfloat lum(float3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }\nfloat3 highlight(float3 c) { float w = smoothstep(threshold, 1.0, lum(c)); return c * w; }\nhalf4 main(float2 coord) {\n    half4 c = image.eval(coord);\n    if (c.a <= 0.0 || strength <= 0.001 || opacity <= 0.001) return c;\n    float3 base = float3(c.rgb) / float(c.a);\n    float rad = radius * 36.0;\n    float div = max(amDivisor, 1.0);\n    float tapStep = max(1.0, floor(div + 0.5));\n    float3 acc = highlight(base) * 0.25;\n    float wsum = 0.25;\n    for (int ring = 1; ring <= 2; ring++) {\n        float rr = rad * float(ring) / div;\n        float w = ring == 1 ? 0.5 : 0.25;\n        for (float i = 0.0; i < 8.0; i += tapStep) {\n            float a = i * 0.7853981634;\n            float2 off = float2(cos(a), sin(a)) * rr;\n            half4 s = image.eval(coord + off);\n            float3 sc = s.a > 0.0 ? float3(s.rgb) / float(s.a) : float3(0.0);\n            acc += highlight(sc) * w;\n            wsum += w;\n        }\n    }\n    float3 glow = (acc / wsum) * float3(tint.rgb) * strength;\n    float3 mixed = clamp(base + glow, 0.0, 1.0);\n    float3 outRgb = mix(base, mixed, opacity);\n    return half4(half3(outRgb) * c.a, c.a);\n}",
+  "since": "5.29.2"
+}

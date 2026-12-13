@@ -1,0 +1,203 @@
+{
+ "id": "true-blend-mode-pro",
+ "name": "Blend Mode Pro",
+ "category": "color",
+ "description": "Blends the layer with everything below it, as an effect. Alternative to the built-in Blending Mode with every Darken, Lighten and Contrast mode plus Difference, Exclusion, Subtract, Divide, Hue, Saturation, Color, Luminosity and Dissolve, with Strength, Swap, Invert, Luma / Color only, Saturation, Linear Blend, Channels and Blend If. Keep the layer blending on Normal.",
+ "params": [
+  {
+   "id": "bmMode",
+   "label": "Blend Mode",
+   "type": "choice",
+   "default": 7.0,
+   "options": [
+    "Dissolve",
+    "Darken",
+    "Multiply",
+    "Color Burn",
+    "Linear Burn",
+    "Darker Color",
+    "Lighten",
+    "Screen",
+    "Color Dodge",
+    "Linear Dodge (Add)",
+    "Lighter Color",
+    "Overlay",
+    "Soft Light",
+    "Hard Light",
+    "Vivid Light",
+    "Linear Light",
+    "Pin Light",
+    "Hard Mix",
+    "Difference",
+    "Exclusion",
+    "Subtract",
+    "Divide",
+    "Hue",
+    "Saturation",
+    "Color",
+    "Luminosity"
+   ],
+   "optionValues": [
+    25.0,
+    0.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0,
+    9.0,
+    10.0,
+    11.0,
+    12.0,
+    13.0,
+    14.0,
+    15.0,
+    16.0,
+    17.0,
+    18.0,
+    19.0,
+    20.0,
+    21.0,
+    22.0,
+    23.0,
+    24.0
+   ]
+  },
+  {
+   "id": "opacity",
+   "label": "Opacity",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "strength",
+   "label": "Strength",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 2.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "swapLayers",
+   "label": "Swap Layers",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "invertLayer",
+   "label": "Invert Layer",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "keepMode",
+   "label": "Apply To",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "All",
+    "Luma",
+    "Color"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0
+   ]
+  },
+  {
+   "id": "saturation",
+   "label": "Saturation",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 2.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "linearBlend",
+   "label": "Linear Blend",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "useR",
+   "label": "Red",
+   "type": "switch",
+   "default": true
+  },
+  {
+   "id": "useG",
+   "label": "Green",
+   "type": "switch",
+   "default": true
+  },
+  {
+   "id": "useB",
+   "label": "Blue",
+   "type": "switch",
+   "default": true
+  },
+  {
+   "id": "topLow",
+   "label": "This Layer Black",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "topHigh",
+   "label": "This Layer White",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "botLow",
+   "label": "Underlying Black",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "botHigh",
+   "label": "Underlying White",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "ifSoft",
+   "label": "Softness",
+   "type": "float",
+   "default": 0.1,
+   "min": 0.0,
+   "max": 0.5,
+   "step": 0.01,
+   "percent": true
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 amSize;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nuniform shader backdrop;\nfloat4 amzSample_comp(float2 uv) { return float4(backdrop.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);if(tex==1) return amzSample_comp(uv);return float4(0.0); }\nuniform float bmMode;\nuniform float opacity;\nuniform float strength;\nuniform float swapLayers;\nuniform float invertLayer;\nuniform float keepMode;\nuniform float saturation;\nuniform float linearBlend;\nuniform float useR;\nuniform float useG;\nuniform float useB;\nuniform float topLow;\nuniform float topHigh;\nuniform float botLow;\nuniform float botHigh;\nuniform float ifSoft;\n        float lumC(float3 c) { return dot(c, float3(0.3, 0.59, 0.11)); }\n        float burnF(float b, float t) {\n            if (b >= 1.0) return 1.0;\n            if (t <= 0.0) return 0.0;\n            return 1.0 - min(1.0, (1.0 - b) / t);\n        }\n        float dodgeF(float b, float t) {\n            if (b <= 0.0) return 0.0;\n            if (t >= 1.0) return 1.0;\n            return min(1.0, b / (1.0 - t));\n        }\n        float hardF(float b, float t) {\n            return t <= 0.5 ? 2.0 * b * t : 1.0 - 2.0 * (1.0 - b) * (1.0 - t);\n        }\n        float softF(float b, float t) {\n            if (t <= 0.5) return b - (1.0 - 2.0 * t) * b * (1.0 - b);\n            float d = b <= 0.25 ? ((16.0 * b - 12.0) * b + 4.0) * b : sqrt(b);\n            return b + (2.0 * t - 1.0) * (d - b);\n        }\n        float vividF(float b, float t) {\n            return t < 0.5 ? burnF(b, 2.0 * t) : dodgeF(b, 2.0 * t - 1.0);\n        }\n        float pinF(float b, float t) {\n            return t < 0.5 ? min(b, 2.0 * t) : max(b, 2.0 * t - 1.0);\n        }\n        float3 burn3(float3 b, float3 t) { return float3(burnF(b.r, t.r), burnF(b.g, t.g), burnF(b.b, t.b)); }\n        float3 dodge3(float3 b, float3 t) { return float3(dodgeF(b.r, t.r), dodgeF(b.g, t.g), dodgeF(b.b, t.b)); }\n        float3 hard3(float3 b, float3 t) { return float3(hardF(b.r, t.r), hardF(b.g, t.g), hardF(b.b, t.b)); }\n        float3 soft3(float3 b, float3 t) { return float3(softF(b.r, t.r), softF(b.g, t.g), softF(b.b, t.b)); }\n        float3 vivid3(float3 b, float3 t) { return float3(vividF(b.r, t.r), vividF(b.g, t.g), vividF(b.b, t.b)); }\n        float3 pin3(float3 b, float3 t) { return float3(pinF(b.r, t.r), pinF(b.g, t.g), pinF(b.b, t.b)); }\n        float3 blendDark(float3 b, float3 t) {\n            if (int(bmMode) == 0) return min(b, t);\n            if (int(bmMode) == 1) return b * t;\n            if (int(bmMode) == 2) return burn3(b, t);\n            if (int(bmMode) == 3) return max(b + t - 1.0, 0.0);\n            return lumC(t) < lumC(b) ? t : b;\n        }\n        float3 blendLight(float3 b, float3 t) {\n            if (int(bmMode) == 5) return max(b, t);\n            if (int(bmMode) == 6) return b + t - b * t;\n            if (int(bmMode) == 7) return dodge3(b, t);\n            if (int(bmMode) == 8) return min(b + t, 1.0);\n            return lumC(t) > lumC(b) ? t : b;\n        }\n        float3 blendContrast(float3 b, float3 t) {\n            if (int(bmMode) == 10) return hard3(t, b);\n            if (int(bmMode) == 11) return soft3(b, t);\n            if (int(bmMode) == 12) return hard3(b, t);\n            if (int(bmMode) == 13) return vivid3(b, t);\n            if (int(bmMode) == 14) return clamp(b + 2.0 * t - 1.0, 0.0, 1.0);\n            if (int(bmMode) == 15) return pin3(b, t);\n            return step(1.0, b + t);\n        }\n        float satC(float3 c) { return max(max(c.r, c.g), c.b) - min(min(c.r, c.g), c.b); }\n        float3 setSat(float3 c, float s) {\n            float mn = min(min(c.r, c.g), c.b);\n            float d = max(max(c.r, c.g), c.b) - mn;\n            if (d <= 0.00001) return float3(0.0);\n            return (c - mn) * s / d;\n        }\n        float divF(float b, float t) {\n            if (b <= 0.0) return 0.0;\n            if (t <= 0.0) return 1.0;\n            return min(1.0, b / t);\n        }\n        float hash12(float2 p) {\n            float3 q = fract(float3(p.xyx) * 0.1031);\n            q += dot(q, q.yzx + 33.33);\n            return fract((q.x + q.y) * q.z);\n        }\n        float3 clipColor(float3 c) {\n            float l = lumC(c);\n            float n = min(min(c.r, c.g), c.b);\n            float x = max(max(c.r, c.g), c.b);\n            if (n < 0.0) c = l + (c - l) * l / max(l - n, 0.0001);\n            if (x > 1.0) c = l + (c - l) * (1.0 - l) / max(x - l, 0.0001);\n            return c;\n        }\n        float3 setLum(float3 c, float l) {\n            return clipColor(c + (l - lumC(c)));\n        }\n        float3 blendOther(float3 b, float3 t) {\n            if (int(bmMode) == 17) return abs(b - t);\n            if (int(bmMode) == 18) return b + t - 2.0 * b * t;\n            if (int(bmMode) == 19) return max(b - t, 0.0);\n            if (int(bmMode) == 20) return float3(divF(b.r, t.r), divF(b.g, t.g), divF(b.b, t.b));\n            if (int(bmMode) == 21) return setLum(setSat(t, satC(b)), lumC(b));\n            if (int(bmMode) == 22) return setLum(setSat(b, satC(t)), lumC(b));\n            if (int(bmMode) == 23) return setLum(t, lumC(b));\n            if (int(bmMode) == 24) return setLum(b, lumC(t));\n            return t;\n        }\n        float inRange(float v, float lo, float hi, float s) {\n            float sf = max(s, 0.0001);\n            return smoothstep(lo - sf, lo, v) * (1.0 - smoothstep(hi, hi + sf, v));\n        }\n        void amzRender() {\n            float4 src = amzTexture(0, amzScreenNorm());\n            float4 dst = amzTexture(1, amzScreenNorm());\n            float a = src.a;\n            if (a <= 0.0001) {\n                amzOutput = float4(0.0);\n                return;\n            }\n            float3 amzLocal_layer = clamp(src.rgb / a, 0.0, 1.0);\n            float3 back = dst.a > 0.0001 ? clamp(dst.rgb / dst.a, 0.0, 1.0) : float3(0.0);\n            float3 t = (invertLayer>0.5) ? 1.0 - amzLocal_layer : amzLocal_layer;\n            float3 b = back;\n            if ((swapLayers>0.5)) {\n                float3 k = t;\n                t = b;\n                b = k;\n            }\n            if ((linearBlend>0.5)) {\n                t = pow(t, float3(2.2));\n                b = pow(b, float3(2.2));\n            }\n            float3 r;\n            if (int(bmMode) < 5) r = blendDark(b, t);\n            else if (int(bmMode) < 10) r = blendLight(b, t);\n            else if (int(bmMode) < 17) r = blendContrast(b, t);\n            else r = blendOther(b, t);\n            r = clamp(r, 0.0, 1.0);\n            if ((linearBlend>0.5)) r = pow(r, float3(1.0 / 2.2));\n            r = clamp(back + (r - back) * strength, 0.0, 1.0);\n            if (int(keepMode) == 1) r = setLum(back, lumC(r));\n            else if (int(keepMode) == 2) r = setLum(r, lumC(back));\n            r = clamp(mix(float3(lumC(r)), r, saturation), 0.0, 1.0);\n            r = mix(back, r, float3((useR>0.5) ? 1.0 : 0.0, (useG>0.5) ? 1.0 : 0.0, (useB>0.5) ? 1.0 : 0.0));\n            float w = inRange(lumC(amzLocal_layer), topLow, topHigh, ifSoft) * inRange(lumC(back), botLow, botHigh, ifSoft);\n            r = mix(back, r, w);\n            r = mix(amzLocal_layer, r, clamp(dst.a, 0.0, 1.0));\n            float o = a * clamp(opacity, 0.0, 1.0);\n            if (int(bmMode) == 25) o = hash12(floor(float4(amzCoord.x/1.0,(screen.w-amzCoord.y)/1.0,0.0,1.0).xy)) < o ? 1.0 : 0.0;\n            amzOutput = float4(r * o, o);\n        }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+}

@@ -1,0 +1,189 @@
+{
+ "id": "true-sharpen-ae",
+ "name": "Sharpen AE",
+ "category": "blur",
+ "description": "Multi scale sharpening like Sapphire S_Sharpen: the picture is split into tiny, small, medium and large detail levels from the Small Detail Size, each level is boosted by its own scale, strong edges are protected by the Edge Threshold so they do not ring, with separate luma, chroma and red / green / blue amounts, a mask from the layer's own luma or alpha with blur and invert, opacity and a detail view.",
+ "params": [
+  {
+   "id": "sharpAmp",
+   "label": "Sharpen Amp",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 20.0,
+   "step": 0.01
+  },
+  {
+   "id": "edgeThresh",
+   "label": "Edge Threshold",
+   "type": "float",
+   "default": 0.15,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.005
+  },
+  {
+   "id": "detailSize",
+   "label": "Small Detail Size",
+   "type": "float",
+   "default": 2.4,
+   "min": 0.1,
+   "max": 50.0,
+   "step": 0.05
+  },
+  {
+   "id": "scaleTiny",
+   "label": "Scale Tiny Details",
+   "type": "float",
+   "default": 3.0,
+   "min": 0.0,
+   "max": 10.0,
+   "step": 0.01
+  },
+  {
+   "id": "scaleSmall",
+   "label": "Scale Small Details",
+   "type": "float",
+   "default": 1.5,
+   "min": 0.0,
+   "max": 10.0,
+   "step": 0.01
+  },
+  {
+   "id": "scaleMedium",
+   "label": "Scale Medium Details",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 10.0,
+   "step": 0.01
+  },
+  {
+   "id": "scaleLarge",
+   "label": "Scale Large Details",
+   "type": "float",
+   "default": 2.0,
+   "min": 0.0,
+   "max": 10.0,
+   "step": 0.01
+  },
+  {
+   "id": "sharpLuma",
+   "label": "Sharpen Luma",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 10.0,
+   "step": 0.01
+  },
+  {
+   "id": "sharpChroma",
+   "label": "Sharpen Chroma",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 10.0,
+   "step": 0.01
+  },
+  {
+   "id": "sharpRed",
+   "label": "Sharpen Red",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 10.0,
+   "step": 0.01
+  },
+  {
+   "id": "sharpGreen",
+   "label": "Sharpen Green",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 10.0,
+   "step": 0.01
+  },
+  {
+   "id": "sharpBlue",
+   "label": "Sharpen Blue",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 10.0,
+   "step": 0.01
+  },
+  {
+   "id": "opacity",
+   "label": "Opacity",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "maskUse",
+   "label": "Mask Use",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "None",
+    "Luma",
+    "Alpha"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0
+   ]
+  },
+  {
+   "id": "blurMask",
+   "label": "Blur Mask",
+   "type": "float",
+   "default": 12.0,
+   "min": 0.0,
+   "max": 200.0,
+   "step": 0.1
+  },
+  {
+   "id": "invertMask",
+   "label": "Invert Mask",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "haloLimit",
+   "label": "Halo Limit",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "showDetail",
+   "label": "Show Small Detail Size",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "quality",
+   "label": "Quality",
+   "type": "float",
+   "default": 1.0,
+   "min": 1.0,
+   "max": 5.0,
+   "step": 1.0
+  },
+  {
+   "id": "overdrawOn",
+   "label": "Overdraw",
+   "type": "switch",
+   "default": false
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 amSize;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nuniform float sharpAmp;\nuniform float edgeThresh;\nuniform float detailSize;\nuniform float scaleTiny;\nuniform float scaleSmall;\nuniform float scaleMedium;\nuniform float scaleLarge;\nuniform float sharpLuma;\nuniform float sharpChroma;\nuniform float sharpRed;\nuniform float sharpGreen;\nuniform float sharpBlue;\nuniform float opacity;\nuniform float maskUse;\nuniform float blurMask;\nuniform float invertMask;\nuniform float haloLimit;\nuniform float showDetail;\nuniform float quality;\nuniform float overdrawOn;\n    float2 l2s(float2 v) { return (float4(v, 0.0, 1.0) * amzLayerToScreen()).xy; }\n    float4 at(float2 uv) { return amzTexture(0, l2s(clamp(uv, 0.0, 1.0))); }\n    float3 unp(float4 c) { return c.a > 0.0001 ? c.rgb / c.a : float3(0.0); }\n    float lum(float3 c) { return dot(c, float3(0.299, 0.587, 0.114)); }\n    void nmFxMain() {\n        float2 W = max(layer, float2(1.0));\n        float2 uv = amzLayerNorm();\n        float4 src = at(uv);\n        if (src.a <= 0.0001) { amzOutput = src; return; }\n        float pxs = screen.zw.x / max(screen.zw.x, 1.0);\n        float3 c = unp(src);\n        float s0 = max(detailSize, 0.1) * pxs;\n        float s1 = s0 * 2.0, s2 = s0 * 4.0, s3 = s0 * 8.0;\n        float R = s3 * 2.6;\n        float N = quality < 1.5 ? 32.0 : (quality < 2.5 ? 48.0 : (quality < 3.5 ? 64.0 : (quality < 4.5 ? 96.0 : 128.0)));\n        float cw = 1e-4;\n        float3 g0 = c * cw, g1 = c * cw, g2 = c * cw, g3 = c * cw;\n        float w0 = cw, w1 = cw, w2 = cw, w3 = cw;\n        float3 mn = c, mx = c;\n        float ma = src.a, mL = lum(c);\n        float mw = 1.0;\n        float br = max(blurMask, 0.0) * pxs;\n        for (int i = 0; i < 128; i++) {\n            float fi = float(i);\n            if (fi >= N) break;\n            float t = (fi + 0.5) / N;\n            float r = R * t * t;\n            float a = fi * 2.399963;\n            float2 o = float2(cos(a), sin(a)) * r;\n            float4 sm = at(uv + o / W);\n            float3 sc = sm.a > 0.0001 ? sm.rgb / sm.a : c;\n            float aw = t * t * t + 1e-4;\n            float k0 = exp(-0.5 * r * r / (s0 * s0)) * aw;\n            float k1 = exp(-0.5 * r * r / (s1 * s1)) * aw;\n            float k2 = exp(-0.5 * r * r / (s2 * s2)) * aw;\n            float k3 = exp(-0.5 * r * r / (s3 * s3)) * aw;\n            g0 += sc * k0; w0 += k0;\n            g1 += sc * k1; w1 += k1;\n            g2 += sc * k2; w2 += k2;\n            g3 += sc * k3; w3 += k3;\n            if (r < s0 * 1.5) { mn = min(mn, sc); mx = max(mx, sc); }\n        }\n        g0 /= w0; g1 /= w1; g2 /= w2; g3 /= w3;\n        if (int(maskUse) > 0 && br > 0.0) {\n            for (int j = 0; j < 12; j++) {\n                float fj = float(j);\n                float rr = (fj < 6.0 ? 0.5 : 1.0) * br;\n                float aa = fj * 1.0472 + (fj < 6.0 ? 0.0 : 0.5236);\n                float4 sm = at(uv + float2(cos(aa), sin(aa)) * rr / W);\n                ma += sm.a; mL += lum(unp(sm)) * sm.a;\n                mw += 1.0;\n            }\n            ma /= mw; mL /= mw;\n        }\n        float3 bT = c - g0, bS = g0 - g1, bM = g1 - g2, bL = g2 - g3;\n        float3 d = (bT * scaleTiny + bS * scaleSmall + bM * scaleMedium + bL * scaleLarge) * 0.25;\n        if ((showDetail>0.5)) {\n            amzOutput = float4(clamp(float3(0.5) + bT * 4.0, 0.0, 1.0) * src.a, src.a);\n            return;\n        }\n        float e = abs(lum(c - g1)) * 2.0;\n        float ek = edgeThresh > 0.0 ? clamp(edgeThresh / max(e, 1e-4), 0.0, 1.0) : 1.0;\n        float dl = lum(d);\n        float3 dc = d - float3(dl);\n        d = float3(dl) * sharpLuma + dc * sharpChroma;\n        d *= float3(sharpRed, sharpGreen, sharpBlue);\n        float3 res = c + d * max(sharpAmp, 0.0) * ek;\n        res = mix(res, clamp(res, mn, mx), clamp(haloLimit, 0.0, 1.0));\n        res = clamp(res, 0.0, 1.0);\n        float m = 1.0;\n        if (int(maskUse) == 1) m = clamp(mL, 0.0, 1.0);\n        else if (int(maskUse) == 2) m = clamp(ma, 0.0, 1.0);\n        if (int(maskUse) > 0 && (invertMask>0.5)) m = 1.0 - m;\n        m *= clamp(opacity, 0.0, 1.0);\n        amzOutput = float4(mix(c, res, m) * src.a, src.a);\n    }\n    void amzRender() {\n        nmFxMain();\n        if (!(overdrawOn>0.5)) amzOutput *= amzTexture(0, amzScreenNorm()).a;\n    }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+}

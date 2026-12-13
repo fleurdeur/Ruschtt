@@ -1,0 +1,213 @@
+{
+ "id": "true-4-color-gradient",
+ "name": "4 Color Gradient+",
+ "category": "color",
+ "description": "Overlays the opaque parts of the layer with a gradient made between four individually positioned colors.",
+ "params": [
+  {
+   "id": "color1",
+   "label": "Color 1",
+   "type": "color",
+   "default": "#FFFF0000"
+  },
+  {
+   "id": "offset1",
+   "label": "Position 1",
+   "type": "point",
+   "default": [
+    0.0,
+    -500.0
+   ],
+   "min": -10000.0,
+   "max": 10000.0,
+   "step": 0.01,
+   "componentMin": [
+    -10000.0,
+    -10000.0
+   ],
+   "componentMax": [
+    10000.0,
+    10000.0
+   ]
+  },
+  {
+   "id": "color2",
+   "label": "Color 2",
+   "type": "color",
+   "default": "#FF00FF00"
+  },
+  {
+   "id": "offset2",
+   "label": "Position 2",
+   "type": "point",
+   "default": [
+    500.0,
+    -500.0
+   ],
+   "min": -10000.0,
+   "max": 10000.0,
+   "step": 0.01,
+   "componentMin": [
+    -10000.0,
+    -10000.0
+   ],
+   "componentMax": [
+    10000.0,
+    10000.0
+   ]
+  },
+  {
+   "id": "color3",
+   "label": "Color 3",
+   "type": "color",
+   "default": "#FF0000FF"
+  },
+  {
+   "id": "offset3",
+   "label": "Position 3",
+   "type": "point",
+   "default": [
+    500.0,
+    0.0
+   ],
+   "min": -10000.0,
+   "max": 10000.0,
+   "step": 0.01,
+   "componentMin": [
+    -10000.0,
+    -10000.0
+   ],
+   "componentMax": [
+    10000.0,
+    10000.0
+   ]
+  },
+  {
+   "id": "color4",
+   "label": "Color 4",
+   "type": "color",
+   "default": "#FFFF00FF"
+  },
+  {
+   "id": "offset4",
+   "label": "Position 4",
+   "type": "point",
+   "default": [
+    0.0,
+    0.0
+   ],
+   "min": -10000.0,
+   "max": 10000.0,
+   "step": 0.01,
+   "componentMin": [
+    -10000.0,
+    -10000.0
+   ],
+   "componentMax": [
+    10000.0,
+    10000.0
+   ]
+  },
+  {
+   "id": "blend",
+   "label": "Blend",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.25,
+   "max": 2.0,
+   "step": 0.001,
+   "percent": true
+  },
+  {
+   "id": "alpha",
+   "label": "Alpha",
+   "type": "float",
+   "default": 0.75,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.001,
+   "percent": true
+  },
+  {
+   "id": "bright",
+   "label": "Brightness",
+   "type": "float",
+   "default": 1.0,
+   "min": 1.0,
+   "max": 3.0,
+   "step": 0.01,
+   "percent": true
+  },
+  {
+   "id": "blendMode",
+   "label": "Blending Mode",
+   "type": "choice",
+   "default": 0.0,
+   "options": [
+    "NORMAL",
+    "MULTIPLY",
+    "SCREEN",
+    "OVERLAY",
+    "COLOR",
+    "LIGHTEN",
+    "LIGHTEN COLOR",
+    "COLOR DODGE",
+    "COLOR BURN",
+    "LINEAR DODGE",
+    "LINEAR BURN",
+    "LINEAR LIGHT",
+    "DARKEN",
+    "DARKEN COLOR",
+    "SOFT LIGHT",
+    "SOFT OVERLAY",
+    "HARD LIGHT",
+    "VIVID LIGHT",
+    "PIN LIGHT",
+    "HUE",
+    "DIFFERENT",
+    "LUMINANCE",
+    "SATURATION",
+    "DIVIDE",
+    "SUBSTRACT"
+   ],
+   "optionValues": [
+    0.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    13.0,
+    6.0,
+    7.0,
+    8.0,
+    9.0,
+    10.0,
+    11.0,
+    12.0,
+    14.0,
+    15.0,
+    16.0,
+    21.0,
+    22.0,
+    17.0,
+    18.0,
+    19.0,
+    20.0,
+    23.0,
+    24.0
+   ]
+  },
+  {
+   "id": "alphab",
+   "label": "Alpha Blend",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01,
+   "percent": true
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 amSize;\nuniform float2 layer;\nuniform float3x3 fromLayer;\nuniform float3x3 toLayer;\nuniform float4 screen;\nuniform float time;\nfloat2 amzCoord;\nfloat4 amzOutput;\nfloat2 amzScreenNorm() { float2 p=amzCoord-screen.xy; return float2(p.x/screen.z,1.0-p.y/screen.w); }\nfloat2 amzLayerNorm() { float3 p=toLayer*float3(amzCoord,1.0); float2 n=p.xy/p.z/layer; return float2(n.x,1.0-n.y); }\nfloat2 amzLayerCenter() { float3 p=fromLayer*float3(layer*.5,1.0); return p.xy/p.z-screen.xy; }\nfloat4x4 amzRowMatrix(float3x3 m) { return float4x4(m[0].x,m[1].x,0.0,m[2].x, m[0].y,m[1].y,0.0,m[2].y, 0.0,0.0,1.0,0.0, m[0].z,m[1].z,0.0,m[2].z); }\nfloat4x4 amzLayerToScreen() {\n    float3x3 toNorm=float3x3(1.0/screen.z,0.0,0.0, 0.0,-1.0/screen.w,0.0,-screen.x/screen.z,1.0+screen.y/screen.w,1.0);\n    float3x3 toPixels=float3x3(layer.x,0.0,0.0, 0.0,-layer.y,0.0, 0.0,layer.y,1.0);\n    return amzRowMatrix(toNorm*fromLayer*toPixels);\n}\nfloat4x4 amzScreenToLayer() {\n    float3x3 toPixels=float3x3(screen.z,0.0,0.0, 0.0,-screen.w,0.0, screen.x,screen.y+screen.w,1.0);\n    float3x3 toNorm=float3x3(1.0/layer.x,0.0,0.0, 0.0,-1.0/layer.y,0.0,0.0,1.0,1.0);\n    return amzRowMatrix(toNorm*toLayer*toPixels);\n}\nfloat2 getTexSize(float2 v) { return v; }\nint amzIntMax(int a,int b) { return int(max(float(a),float(b))); }\nint amzIntMin(int a,int b) { return int(min(float(a),float(b))); }\nint amzIntAbs(int a) { return int(abs(float(a))); }\nint amzIntClamp(int a,int b,int c) { return int(clamp(float(a),float(b),float(c))); }\nconst int amzPass=0;\nuniform float amzIteration;\nfloat4 amzSample_inputImg(float2 uv) { return float4(image.eval((float2(uv.x,1.0-uv.y)*screen.zw+screen.xy)/1.0)); }\nfloat4 amzTexture(int tex,float2 uv) { if(tex==0) return amzSample_inputImg(uv);return float4(0.0); }\nlayout(color) uniform half4 color1;\nuniform float2 offset1;\nlayout(color) uniform half4 color2;\nuniform float2 offset2;\nlayout(color) uniform half4 color3;\nuniform float2 offset3;\nlayout(color) uniform half4 color4;\nuniform float2 offset4;\nuniform float blend;\nuniform float alpha;\nuniform float bright;\nuniform float blendMode;\nuniform float alphab;\n        float gradientNoise(in float2 uv)\n        {\n            const float3 magic = float3(0.06711056, 0.00583715, 52.9829189);\n            return fract(magic.z * fract(dot(uv, magic.xy)));\n        }\n               const float3 luminanceWeighting = float3(0.2126, 0.7152, 0.0722);\n        float3 hsv2rgb(float3 c)\n        {\n            float4 K = float4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);\n            float3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);\n            return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);\n        }\n        float3 rgb2hsv(float3 c)\n        {\n            float4 K = float4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);\n            float4 p = mix(float4(c.bg, K.wz), float4(c.gb, K.xy), step(c.b, c.g));\n            float4 q = mix(float4(p.xyw, c.r), float4(c.r, p.yzx), step(p.x, c.r));\n            float d = q.x - min(q.w, q.y);\n            float e = 1.0e-10;\n            return float3(abs(q.z + (q.w - q.y) / (6.0 * d + e)), d / (q.x + e), q.x);\n        }\n             float3x3 rgb2yuv = float3x3(\n                 0.299, 0.587, 0.114,\n                -0.14713, -0.28886, 0.436,\n                 0.615, -0.51499, -0.10001\n            );\n             float3x3 yuv2rgb = float3x3(\n                1.0, 0.0, 1.13983,\n                1.0, -0.39465, -0.58060,\n                1.0, 2.03211, 0.0\n            );\n        void amzRender() {\n            float4 texColor = amzTexture(0,amzScreenNorm());\n            float2 st = amzLayerNorm();\n            float2 amzLocal_pos = (offset1*float2(1,-1)) / 500.;\n            float t1 = length(st - amzLocal_pos);\n            amzLocal_pos = (offset2*float2(1,-1)) / 500.;\n            float t2 = length(st - amzLocal_pos);\n            amzLocal_pos = (offset3*float2(1,-1)) / 500.;\n            float t3 = length(st - amzLocal_pos);\n            amzLocal_pos = (offset4*float2(1,-1)) / 500.;\n            float t4 = length(st - amzLocal_pos);\n            float4 color = float4(0.0, 0.0, 0.0, 0.0);\n            float sw_t1 = smoothstep(0.0, 1.0, clamp((1.0 - t1), 0.0, 1.0));\n            float sw_t2 = smoothstep(0.0, 1.0, clamp((1.0 - t2), 0.0, 1.0));\n            float sw_t3 = smoothstep(0.0, 1.0, clamp((1.0 - t3), 0.0, 1.0));\n            float sw_t4 = smoothstep(0.0, 1.0, clamp((1.0 - t4), 0.0, 1.0));\n            color += color1 * pow(sw_t1, 1.0/blend);\n            color += color2 * pow(sw_t2, 1.0/blend);\n            color += color3 * pow(sw_t3, 1.0/blend);\n            color += color4 * pow(sw_t4, 1.0/blend);\n            color /= (sw_t1 + sw_t2 + sw_t3 + sw_t4);\n            color.a = 1.0;\n            color += (1.0/255.0) * gradientNoise(st) - (0.5/255.0);\n            float4 result;\n            if( int(blendMode)==1 ) {\n                result = float4((texColor.rgb/texColor.a)*color.rgb,1.0) * texColor.a;\n            } else if( int(blendMode)==2 ) {\n                result = float4( 1.-((1.-(texColor.rgb/texColor.a))*(1.-color.rgb)),1.0) * texColor.a;\n            } else {\n                result = float4(color.rgb,1.0)*texColor.a;\n            }\n            float4 fragColor = mix(texColor,result,alpha);\n        float4 texColorX = float4(0.0,0.0,0.0,1.0) * texColor.a;\n     float4 factor = mix(texColorX,fragColor,1.0);\n        float4 resultfinal;\n        if( int(blendMode)==0 ) {\n            resultfinal = (factor * bright) * texColor.a;\n        } else if( int(blendMode)==1 ) {\n            factor *= bright;\n            float4 c = factor + float4(1.)*(1.-factor.a);\n            resultfinal = float4((texColor.rgb/texColor.a)*c.rgb,1.0) * texColor.a;\n        } else if( int(blendMode)==2 ) {\n            factor *= bright;\n            resultfinal = float4( 1.-((1.-(texColor.rgb/texColor.a))*(1.-factor.rgb)),1.0) * texColor.a;\n        } else if(int(blendMode)==3 ) {\n            factor *= bright;\n            float3 t = smoothstep(0.5,0.5,texColor.rgb);\n            float3 result =\n                    t * (1. - (1.-2.*(texColor.rgb-0.5)) * (1.-factor.rgb)) +\n                    (1.-t) * ((2.*texColor.rgb) * factor.rgb);\n            resultfinal = float4(result, texColor.a) * texColor.a;\n        } else if(int(blendMode)==4 ) {\n            float3 colorBlend = float3( (texColor.rgb * rgb2yuv).r, (factor.rgb * rgb2yuv).gb) * yuv2rgb;\n            resultfinal = float4(colorBlend,texColor.a) * texColor.a;\n        } else if(int(blendMode)==5 ) {\n            factor *=bright;\n            resultfinal = max(factor,texColor) * texColor.a;\n        } else if(int(blendMode)==6 ) {\n            factor *=bright;\n            resultfinal = texColor / (1.0-factor) * texColor.a;\n        } else if(int(blendMode)==7 ) {\n            factor *=bright;\n            resultfinal = (1. - (1.-texColor) / factor) * texColor.a;\n        } else if(int(blendMode)==8 ) {\n            factor *=bright;\n            resultfinal = (texColor + factor) * texColor.a;\n        } else if(int(blendMode)==9 ) {\n            factor *=bright;\n            resultfinal = (texColor + factor - 1.0) * texColor.a;\n        } else if(int(blendMode)==10 ) {\n            float3 t = smoothstep(0.5,0.5,factor.rgb);\n            float3 linearLight =\n                    t * (texColor.rgb + 2.*(factor.rgb-0.5)) +\n                    (1.-t) * (texColor.rgb + 2.*factor.rgb - 1.);\n            resultfinal = float4(linearLight,texColor.a) * texColor.a;\n        } else if(int(blendMode)==11 ) {\n            factor *=bright;\n            resultfinal = min(factor,texColor) * texColor.a;\n        } else if(int(blendMode)==12 ) {\n            factor *=bright;\n            float3 darkenColor = length(luminanceWeighting * factor.rgb) > length(luminanceWeighting * texColor.rgb) ? texColor.rgb : factor.rgb;\n            resultfinal = float4(darkenColor,texColor.a) * texColor.a;\n        } else if(int(blendMode)==13 ) {\n            factor *=bright;\n            float3 lightenColor = length(luminanceWeighting * factor.rgb) > length(luminanceWeighting * texColor.rgb) ? factor.rgb : texColor.rgb;\n            resultfinal = float4(lightenColor,texColor.a) * texColor.a;\n        } else if(int(blendMode)==14 ) {\n            factor *=bright;\n            float3 t = smoothstep(0.5,0.5,factor.rgb);\n            float3 softLight =\n                    t * (1. - (1.-texColor.rgb) * (1.-(factor.rgb-0.5))) +\n                    (1.-t) * (texColor.rgb * (factor.rgb+0.5));\n            resultfinal = float4(softLight,texColor.a) * texColor.a;\n        } else if(int(blendMode)==15 ) {\n            factor *=bright;\n            float3 t = smoothstep(0.5,0.5,texColor.rgb);\n            float3 softOver =\n                    t * (1. - (1.-texColor.rgb) * (1.-(factor.rgb-0.5))) +\n                    (1.-t) * (texColor.rgb * (factor.rgb+0.5));\n            resultfinal = float4(softOver,texColor.a) * texColor.a;\n        } else if(int(blendMode)==16 ) {\n            factor *=bright;\n            float3 t = smoothstep(0.5,0.5,factor.rgb);\n            float3 hardLight =\n                    t * (1. - (1.-texColor.rgb) * (1.-2.*(factor.rgb-0.5))) +\n                    (1.-t) * (texColor.rgb * (2.*factor.rgb));\n            resultfinal = float4(hardLight,texColor.a) * texColor.a;\n        } else if(int(blendMode)==17 ) {\n            factor *=bright;\n            float3 hueB = hsv2rgb(float3(rgb2hsv(factor.rgb).r, rgb2hsv(texColor.rgb).gb));\n            resultfinal = float4(hueB,texColor.a) * texColor.a;\n        } else if(int(blendMode)==18 ) {\n            factor *=bright;\n            resultfinal = float4(abs(texColor.rgb*texColor.a - factor.rgb),texColor.a);\n        } else if(int(blendMode)==19 ) {\n            factor *=bright;\n            float3 lumin = float3( (factor.rgb * rgb2yuv).r, (texColor.rgb * rgb2yuv).gb) * yuv2rgb;\n            resultfinal = float4(lumin,texColor.a) * texColor.a;\n        } else if(int(blendMode)==20 ) {\n            factor *=bright;\n            float3 bot_hsv = rgb2hsv(texColor.rgb);\n            float3 satBlend = hsv2rgb(float3(bot_hsv.r, rgb2hsv(factor.rgb).g, bot_hsv.b));\n            resultfinal = float4(satBlend,texColor.a) * texColor.a;\n        } else if(int(blendMode)==21 ) {\n            factor *=bright;\n            float3 t = smoothstep(0.5,0.5,factor.rgb);\n            float3 vividLight =\n                    t * (1. - (1.-texColor.rgb) * (2.*(factor.rgb-0.5))) +\n                    (1.-t) * (texColor.rgb * (1.-2.*factor.rgb));\n            resultfinal = float4(vividLight,texColor.a) * texColor.a;\n        } else if(int(blendMode)==22 ) {\n            factor *=bright;\n            float3 t = smoothstep(0.5,0.5,factor.rgb);\n            float3 pinLight =\n                    t * (max(texColor.rgb,2.*(factor.rgb-0.5))) +\n                    (1.-t) * (min(texColor.rgb,2.*factor.rgb));\n            resultfinal = float4(pinLight,texColor.a) * texColor.a;\n        } else if(int(blendMode)==23 ) {\n            factor *=bright;\n            resultfinal = (texColor / factor) * texColor.a;\n        } else if(int(blendMode)==24 ) {\n            factor *=bright;\n            resultfinal = (texColor - factor) * texColor.a;\n        }\n     amzOutput = mix(fragColor, resultfinal, alphab) * texColor.a;\n        }\n\nhalf4 main(float2 coord) { amzCoord=coord*1.0; amzOutput=float4(0.0); amzRender(); return half4(amzOutput); }\n"
+}
