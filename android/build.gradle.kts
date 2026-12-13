@@ -244,7 +244,7 @@ val buildRuschttCore = if (ruschttCoreOff) {
         inputs.file(crate)
         inputs.dir(rootProject.file("rust/ruschtt-core/src"))
         outputs.dir(ruschttCoreJniLibs)
-        workingDir(rootProject.rootDir)
+        workingDir(rootProject.file("rust/ruschtt-core"))
         val out = ruschttCoreJniLibs.get().asFile.absolutePath
         commandLine(
             listOf("cargo", "ndk") +

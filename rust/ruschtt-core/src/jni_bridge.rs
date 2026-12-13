@@ -3,7 +3,7 @@
 //! `android/src/main/kotlin/app/absentmotion/engine/RuschttRust.kt`.
 
 use jni::objects::{JClass, JFloatArray, JString};
-use jni::sys::{jfloat, jfloatarray, jstring};
+use jni::sys::{jfloat, jfloatArray, jstring};
 use jni::JNIEnv;
 
 use crate::{easing, speed_curve, CORE_VERSION};
@@ -14,7 +14,7 @@ pub extern "system" fn Java_app_absentmotion_engine_RuschttRust_nativeEase(
     _class: JClass,
     easing: JString,
     us: JFloatArray,
-) -> jfloatarray {
+) -> jfloatArray {
     let easing: String = match env.get_string(&easing) {
         Ok(s) => s.into(),
         Err(_) => return std::ptr::null_mut(),
@@ -74,9 +74,9 @@ pub extern "system" fn Java_app_absentmotion_engine_RuschttRust_nativeCurveSpeed
 
 #[no_mangle]
 pub extern "system" fn Java_app_absentmotion_engine_RuschttRust_nativeSpeedTicks(
-    mut env: JNIEnv,
+    env: JNIEnv,
     _class: JClass,
-) -> jfloatarray {
+) -> jfloatArray {
     let ticks = speed_curve::speed_ticks();
     match env.new_float_array(ticks.len() as i32) {
         Ok(arr) => {
@@ -92,7 +92,7 @@ pub extern "system" fn Java_app_absentmotion_engine_RuschttRust_nativeSpeedTicks
 
 #[no_mangle]
 pub extern "system" fn Java_app_absentmotion_engine_RuschttRust_nativeVersion(
-    mut env: JNIEnv,
+    env: JNIEnv,
     _class: JClass,
 ) -> jstring {
     match env.new_string(CORE_VERSION) {
