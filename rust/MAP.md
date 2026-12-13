@@ -11,11 +11,20 @@ tree under `rust/`.
 
 | Unit | Original | Rust | State |
 |---|---|---|---|
-| easing | `shared/cpp/easing.cpp` (`am::Ease`, `ParseEasing`, `SimplexNoise2`) via `NativeEngine.ease` | `rust/ruschtt-core/src/easing.rs`, JNI `RuschttRust.nativeEase` preferred by `NativeEngine.ease`, C++ fallback | claimed this session; gate = `cargo test` + Android build |
-| speed_curve (pure math) | `SpeedCurve.kt` scalar fns | `rust/ruschtt-core/src/speed_curve.rs` | claimed this session (host tests; not yet called from UI paths) |
-| cubic-bezier Kotlin copy | `Keyframes.kt:160-~200` | same easing.rs `cubic_bezier` | done in Rust; Kotlin copy still used by `Easing.at` until wired |
-| C++ engine (scene/drawing/effects/text/motion/interpolation/particles/…) | `shared/cpp/*.cpp` (~25k lines) + Skia | — | open, later waves |
-| Kotlin editor model/UI/platform | `shared/kotlin`, `android/src` (~950 files) | stays Kotlin by ADR-001 | keep (not ported) |
+| easing | `shared/cpp/easing.cpp` via `NativeEngine.ease` | `easing.rs`, JNI-preferred with C++ fallback | **done** — parity vs C++ worst diff 2e-9 (examples/dump_easing.rs) |
+| cubic-bezier Kotlin copy | `Keyframes.kt` private cubicBezier | same easing.rs | **done** — Kotlin copy deleted; `Easing.at` delegates to native (Rust-first) |
+| speed_curve (pure math) | `SpeedCurve.kt` scalars | `speed_curve.rs` | **done** — `curveHeight`/`curveSpeed` wired Rust-first in Kotlin |
+| audio_dsp | `shared/cpp/audio_dsp.{h,cpp}` + `audio_fx_jni.cpp` rack | `audio_dsp.rs` (all 17 kinds + Chain rack), JNI via `RuschttRust.audio*`, `NativeFx` prefers Rust | **done** — parity worst diff 5e-7 all kinds (examples/dump_audio.rs) |
+| textanim | `shared/cpp/textanim.{h,cpp}` | `textanim.rs` (full port) | **done** — parity 187/187 lines (examples/dump_textanim.rs); `blipTimes` wired Rust-first; remaining fns used inside C++ text.cpp pending FFI wiring |
+| cutout | `shared/cpp/cutout.{h,cpp}` | `cutout.rs` (full port) | **done** — byte-identical refine output (examples/dump_cutout.rs); caller is C++-internal (ai_jni), FFI wiring pending |
+| particles | `shared/cpp/particles.{h,cpp}` | `particles.rs` (full port; PreviewDivisor explicit) | **done** — parity all scenarios (examples/dump_particles.rs); caller is C++-internal, FFI wiring pending |
+| frames | `shared/cpp/frames.h` | `frames.rs` | **done** — unit tests |
+| ffamp_clock | `shared/cpp/ffamp_clock.h` | `ffamp_clock.rs` | **done** — unit tests |
+| C++ Skia engine | `styles/effects/engine/text/shapes/scene/motion/drawing/depth/camera/interpolation/warp/pieces3d/model/preview/gl_yuv/encoder_copy/trails` + JNI glue | — | **blocked** — Skia/GPU-coupled types; needs a skia-safe binding layer (rewrite, not a line port) |
+| ML/inference JNI | `ai_jni/depth/inpaint/faces/tracker/absent_bg/deepfilter/dpdfnet/whisper_jni/ffamp_jni/lame_jni/denoise_jni` | — | **blocked** — ncnn/ONNX/LiteRT/whisper/FFamp model runtimes (third-party deps per ADR-001) |
+| tool_wasm + tool_core | `shared/cpp/tool_wasm.c` (2,131-line WASM interpreter), `tool_core.c` (QuickJS host) | — | **blocked** — interpreter rewrite (evaluate wasmtime separately); not line-portable |
+| xml | `shared/cpp/xml.cpp` (expat tree builder) | — | open — needs expat-equivalent parser/error parity |
+| Kotlin editor model/UI/platform | `shared/kotlin`, `android/src` (~950 files) | stays Kotlin by ADR-001 | keep (not ported). Pure-but-entangled leftovers (BoneDynamics, FlexLayout, Datamosh, TransformRecord) depend on Layer/Scene/EditorState; `Numbers.finiteFloat` needs a JVM parity harness (Java parseFloat grammar) |
 | server/upscale (Python), server/collab-relay + worker (JS) | `server/`, `worker/` | — | open, later waves |
 | tools (Python/shell checks) | `tools/` | — | open |
 

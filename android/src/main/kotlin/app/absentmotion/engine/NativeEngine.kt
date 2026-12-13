@@ -127,7 +127,8 @@ class NativeEngine(internal val backend: Backend) : AutoCloseable {
         // the C++ amengine implementation remains the fallback/reference.
         fun ease(easing: String, us: FloatArray): FloatArray = RuschttRust.ease(easing, us) ?: nativeEase(easing, us)
 
-        fun blipTimes(text: String, speed: Float, pause: Float, every: Int): FloatArray = nativeBlipTimes(text.toByteArray(), speed, pause, every)
+        fun blipTimes(text: String, speed: Float, pause: Float, every: Int): FloatArray =
+            RuschttRust.blipTimes(text, speed, pause, every) ?: nativeBlipTimes(text.toByteArray(), speed, pause, every)
 
         fun ease(easing: String, u: Float): Float = if (easing.isEmpty()) u else ease(easing, floatArrayOf(u))[0]
 

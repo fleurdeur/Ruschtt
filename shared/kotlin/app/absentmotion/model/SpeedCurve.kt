@@ -1,6 +1,7 @@
 package app.absentmotion.model
 
 import app.absentmotion.engine.NativeEngine
+import app.absentmotion.engine.RuschttRust
 import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.math.pow
@@ -29,9 +30,15 @@ fun tickSpeed(tick: Int): Float = SpeedTicks[(tick - 1).coerceIn(SpeedTicks.indi
 
 fun steppedSpeed(value: Float): Float = ((value * 20).roundToInt() / 20f).coerceIn(SLOWEST_SPEED, FASTEST_SPEED)
 
-fun curveHeight(speed: Float): Float = ln(speed.coerceIn(CURVE_SLOWEST, CURVE_FASTEST) / CURVE_SLOWEST) / ln(CURVE_FASTEST / CURVE_SLOWEST)
+// Rust core first (rust/ruschtt-core speed_curve port; NaN when unavailable),
+// Kotlin formula remains as the fallback/reference.
+fun curveHeight(speed: Float): Float =
+    RuschttRust.curveHeight(speed).takeIf { it.isFinite() }
+        ?: ln(speed.coerceIn(CURVE_SLOWEST, CURVE_FASTEST) / CURVE_SLOWEST) / ln(CURVE_FASTEST / CURVE_SLOWEST)
 
-fun curveSpeed(height: Float): Float = CURVE_SLOWEST * (CURVE_FASTEST / CURVE_SLOWEST).pow(height.coerceIn(0f, 1f))
+fun curveSpeed(height: Float): Float =
+    RuschttRust.curveSpeed(height).takeIf { it.isFinite() }
+        ?: CURVE_SLOWEST * (CURVE_FASTEST / CURVE_SLOWEST).pow(height.coerceIn(0f, 1f))
 
 fun snappedToOne(speed: Float, reach: Float): Float = if (abs(ln(speed)) <= reach) 1f else speed
 

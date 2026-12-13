@@ -1,5 +1,6 @@
 package app.absentmotion.audio
 
+import app.absentmotion.engine.RuschttRust
 import java.io.Closeable
 import kotlin.math.abs
 import kotlin.math.exp
@@ -21,10 +22,18 @@ internal object NativeFx {
 
     @Volatile private var loaded = runCatching { System.loadLibrary("amengine") }.isSuccess
 
-    val available: Boolean get() = loaded || runCatching { nativeLatency(0L) }.isSuccess.also { loaded = it }
+    private val cppAvailable: Boolean get() = loaded || runCatching { nativeLatency(0L) }.isSuccess.also { loaded = it }
+
+    // The Rust core (rust/ruschtt-core audio_dsp port) is preferred; the C++
+    // amengine rack remains the fallback/reference.
+    val available: Boolean get() = RuschttRust.available || cppAvailable
 
     fun chain(spec: FxSpec, rate: Int): ClipFx? {
-        if (!available) return null
+        if (RuschttRust.available) {
+            val rustHandle = RuschttRust.audioCreate(spec.kinds, rate, MAX_BLOCK)
+            if (rustHandle != 0L) return NativeChain(spec.kinds.copyOf(), rustHandle, rust = true)
+        }
+        if (!cppAvailable) return null
         val handle = nativeCreate(spec.kinds, rate, MAX_BLOCK)
         return if (handle == 0L) null else NativeChain(spec.kinds.copyOf(), handle)
     }
@@ -37,14 +46,22 @@ internal object NativeFx {
     @JvmStatic external fun nativeDestroy(handle: Long)
 }
 
-private class NativeChain(private val kinds: IntArray, private var handle: Long) : ClipFx {
-    override val latency: Int get() = NativeFx.nativeLatency(handle)
+private class NativeChain(private val kinds: IntArray, private var handle: Long, private val rust: Boolean = false) : ClipFx {
+    override val latency: Int get() = if (rust) RuschttRust.audioLatency(handle) else NativeFx.nativeLatency(handle)
     override fun fits(spec: FxSpec) = spec.kinds contentEquals kinds
-    override fun set(values: FloatArray) { NativeFx.nativeSet(handle, values) }
-    override fun process(buf: FloatArray, frames: Int) = NativeFx.nativeProcess(handle, buf, frames)
-    override fun reset() = NativeFx.nativeReset(handle)
+    override fun set(values: FloatArray) {
+        if (rust) RuschttRust.audioSet(handle, values) else NativeFx.nativeSet(handle, values)
+    }
+    override fun process(buf: FloatArray, frames: Int) {
+        if (rust) RuschttRust.audioProcess(handle, buf, frames) else NativeFx.nativeProcess(handle, buf, frames)
+    }
+    override fun reset() {
+        if (rust) RuschttRust.audioReset(handle) else NativeFx.nativeReset(handle)
+    }
     override fun close() {
-        if (handle != 0L) NativeFx.nativeDestroy(handle)
+        if (handle != 0L) {
+            if (rust) RuschttRust.audioDestroy(handle) else NativeFx.nativeDestroy(handle)
+        }
         handle = 0L
     }
 }

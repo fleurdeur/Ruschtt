@@ -14,6 +14,14 @@
   https://github.com/fleurdeur/Ruschtt (all commits authored by fleurdeur).
 - Branding: all `Schnitt` names -> `Ruschtt` except class names and
   external URLs (details in MAP.md).
+- Wave 2 ports (2026-12-14, port-only session — no APK builds run):
+  `audio_dsp` (wired via NativeFx, parity 5e-7), `textanim` (blipTimes
+  wired, parity exact), `cutout` + `particles` (ported + parity-verified;
+  C++-internal callers, FFI wiring pending), `frames`, `ffamp_clock`.
+  Kotlin cubicBezier copy deleted (delegates to Rust-first native ease);
+  `curveHeight`/`curveSpeed` wired Rust-first. Host `cargo test`: 29/29.
+  Next build should be `:app:assembleFossDebug` + audio unit tests to
+  confirm the JNI wiring on-device.
 - Next: run `rust-anything analyze` on the Ruschtt repo when the CLI is
   available, claim the next units in `MAP.md` (C++ engine units first:
   numbers/interpolation/audio_dsp are small pure candidates), port one

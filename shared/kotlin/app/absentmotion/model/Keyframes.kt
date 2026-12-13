@@ -36,15 +36,9 @@ data class Easing(val type: String, val p: List<Float> = emptyList(), val prefix
     override fun toString(): String = (prefixes + type + p.map { it.toString() }).joinToString(" ")
 
     fun at(u: Float): Float {
-        if (type == "cubicBezier" && p.size >= 4) {
-            var x = if (u.isFinite()) u.toDouble() else if (u > 0f) 1.0 else 0.0
-            val reversed = prefixes.count { it == "reverse" } % 2 == 1
-            if (reversed) x = 1 - x
-            var v = cubicBezier(p[0].toDouble(), p[1].toDouble(), p[2].toDouble(), p[3].toDouble(), x)
-            if (!v.isFinite()) v = x
-            if (reversed) v = 1 - v
-            return v.coerceIn(-Float.MAX_VALUE.toDouble(), Float.MAX_VALUE.toDouble()).toFloat()
-        }
+        // All easing types (cubicBezier included) evaluate in the native
+        // engine — Rust core first (rust/ruschtt-core easing port), C++
+        // fallback. The old Kotlin cubicBezier copy was algorithm-identical.
         return NativeEngine.ease(toString(), u)
     }
 
@@ -155,48 +149,6 @@ private fun XmlNode.loopTime(t: Float, start: Float, end: Float): Float {
         phase < 2 * span + pause -> start + (2 * span + pause - phase)
         else -> start
     }
-}
-
-private fun bezierAt(a: Double, b: Double, s: Double): Double {
-    val c1 = 3 * a
-    val c2 = 3 * (b - a) - c1
-    val c3 = 1 - c1 - c2
-    return ((c3 * s + c2) * s + c1) * s
-}
-
-private fun bezierSlope(a: Double, b: Double, s: Double): Double {
-    val c1 = 3 * a
-    val c2 = 3 * (b - a) - c1
-    val c3 = 1 - c1 - c2
-    return (3 * c3 * s + 2 * c2) * s + c1
-}
-
-private fun cubicBezier(x1: Double, y1: Double, x2: Double, y2: Double, u: Double): Double {
-    val cx1 = x1.coerceIn(0.0, 1.0)
-    val cx2 = x2.coerceIn(0.0, 1.0)
-    if (u <= 0) return u * (if (cx1 > 0) y1 / cx1 else if (y1 == 0.0 && cx2 > 0) y2 / cx2 else 0.0)
-    if (u >= 1) return 1 + (u - 1) * (if (cx2 < 1) (y2 - 1) / (cx2 - 1) else if (y2 == 1.0 && cx1 < 1) (y1 - 1) / (cx1 - 1) else 0.0)
-    var s = u
-    var found = false
-    for (i in 0 until 8) {
-        val miss = bezierAt(cx1, cx2, s) - u
-        if (abs(miss) < 1e-5) {
-            found = s >= 0 && s <= 1
-            break
-        }
-        val slope = bezierSlope(cx1, cx2, s)
-        if (abs(slope) < 1e-6) break
-        s -= miss / slope
-    }
-    if (!found) {
-        var lo = 0.0
-        var hi = 1.0
-        for (i in 0 until 60) {
-            s = (lo + hi) / 2
-            if (bezierAt(cx1, cx2, s) < u) lo = s else hi = s
-        }
-    }
-    return bezierAt(y1, y2, s)
 }
 
 private val XmlNode.linkedComponents: Set<Int>
