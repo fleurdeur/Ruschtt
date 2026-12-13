@@ -1,48 +1,33 @@
 {
-  "tag": "v5.30.0",
-  "name": "Schnitt 5.30.0",
-  "published": "2026-12-11T06:06:51Z",
-  "notes": "# What's new in 5.30.0\n\n## Fixes\n\n- **Preview handles are smaller** — the selection dots (the large circle that covered the layer when you tapped it in landscape) are now roughly half their old radius, so the layer stays visible. Handle hit areas are unchanged.\n- **Color/Audio decks stay below the timeline in landscape** — they no longer take the right side of the preview, and the timeline area grows when a deck is open so all sections and their properties have room.\n- **Media pool minimizes like a window** — one tap collapses it to an icon strip, another restores your saved width.\n\n## TikTok tool\n\n- Search adds two live sources (Brave and DuckDuckGo Lite) alongside DuckDuckGo HTML and Bing, so a blocked or empty mirror no longer leaves the tool showing nothing.\n\nAlso includes the 5.29.9 changes: side panels span past the preview, width/height resizing, and text editing no longer shrinks the preview.\n",
+  "tag": "v5.33.7",
+  "name": "Schnitt 5.33.7",
+  "published": "2026-12-13T14:55:36Z",
+  "notes": "# What's new in 5.33.7\n\nEverything from 5.33.6, plus a major preview-performance overhaul. Same app, same look at full quality.\n\n## Preview performance\n\n- **Preview Quality and Samples are now fully separate controls.** Preview Quality sets the output raster resolution only; Samples scales the effect maths (blur taps, box passes, glow/shutter sampling, particle counts, border morphs, extent scans, puppet density, echo/feedback/repeat copies, dither resolution). Lowering Preview Quality no longer drags effect maths down with it, and Samples no longer shrinks the output canvas.\n- **Dynamic resolution boost:** when adaptive preview is on, the app automatically coarsens effect sampling while frames are expensive and eases back to full quality when they're cheap — smoother playback on low-end devices without touching output resolution.\n- **Heavy effects scale with Samples:** Spin/Lens/Radial/Vortex/Directional blur, glow, outline, feather, morph, shutter, echo, video feedback, repeats, scatter3d, fracture3d, dither, particles and the depth/displacement paths all reduce their per-pixel work proportionally. Exports always render at full quality regardless of preview settings.\n\n## Downloads\n\n- AI model downloads (Split into Layers, cut-out, noise removal, object removal, upscale) are served from Schnitt's own hosting with the original AbsentMotion releases as fallback — no more HTTP 404 on model download.\n",
   "assets": [
     {
       "name": "app-arm64-v8a.apk",
-      "size": 152892160,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.30.0/app-arm64-v8a.apk"
+      "size": 157351227,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.7/app-arm64-v8a.apk"
     },
     {
       "name": "app-armeabi-v7a.apk",
-      "size": 148331775,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.30.0/app-armeabi-v7a.apk"
+      "size": 152473232,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.7/app-armeabi-v7a.apk"
     },
     {
       "name": "app-compatible-arm64-v8a.apk",
-      "size": 136467516,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.30.0/app-compatible-arm64-v8a.apk"
+      "size": 140573383,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.7/app-compatible-arm64-v8a.apk"
     },
     {
       "name": "app-compatible-armeabi-v7a.apk",
-      "size": 131871923,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.30.0/app-compatible-armeabi-v7a.apk"
+      "size": 135660596,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.7/app-compatible-armeabi-v7a.apk"
     },
     {
       "name": "app-universal.apk",
-      "size": 171255786,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.30.0/app-universal.apk"
-    },
-    {
-      "name": "Schnitt-5.30.0-compatible-32bit.apk",
-      "size": 131871923,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.30.0/Schnitt-5.30.0-compatible-32bit.apk"
-    },
-    {
-      "name": "Schnitt-5.30.0-compatible.apk",
-      "size": 136467516,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.30.0/Schnitt-5.30.0-compatible.apk"
-    },
-    {
-      "name": "Schnitt-5.30.0-foss.apk",
-      "size": 152892160,
-      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.30.0/Schnitt-5.30.0-foss.apk"
+      "size": 178328641,
+      "url": "https://github.com/fleurdeur/Schnitt/releases/download/v5.33.7/app-universal.apk"
     }
   ]
 }
