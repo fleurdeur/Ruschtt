@@ -254,7 +254,9 @@ val buildRuschttCore = if (ruschttCoreOff) {
     }
 }
 android.sourceSets.named("main") { jniLibs.srcDir(ruschttCoreJniLibs.get().asFile) }
-tasks.matching { it.name.startsWith("merge") && it.name.contains("NativeLibs") }
+tasks.matching {
+    it.name.startsWith("merge") && (it.name.contains("NativeLibs") || it.name.contains("JniLibFolders"))
+}
     .configureEach { dependsOn(buildRuschttCore) }
 
 androidComponents {
