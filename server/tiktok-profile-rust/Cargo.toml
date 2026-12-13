@@ -1,0 +1,9 @@
+[package]
+name = "ruschtt-tiktok-profile"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+description = "Ruschtt TikTok profile worker + lossless MP4 patcher (Rust port of server/tiktok-profile)"
+
+[dependencies]
+serde_json = "1"

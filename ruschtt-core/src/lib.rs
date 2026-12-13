@@ -19,6 +19,7 @@ pub mod textanim;
 pub mod timing;
 pub mod tool_host;
 pub mod trails;
+pub mod wasm;
 pub mod xml;
 
 pub const CORE_VERSION: &str = "ruschtt-core 1.0.0 (easing, speed_curve, audio_dsp, textanim, cutout, particles, frames, ffamp_clock, numbers, xml, camera, timing, trails, scene, motion)";
