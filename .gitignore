@@ -1,0 +1,9 @@
+target/
+dist/
+*.apk
+*.jks
+*.keystore
+signing.properties
+local.properties
+*.log
+.idea/

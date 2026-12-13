@@ -1,0 +1,23 @@
+[package]
+name = "ruschtt-app"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+description = "Ruschtt — completely-Rust Android video editor (no Kotlin, no C++, no Gradle)"
+
+[lib]
+name = "ruschtt_app"
+crate-type = ["cdylib"]
+
+[dependencies]
+ruschtt-core = { path = "../ruschtt-core" }
+android-activity = { version = "0.6", features = ["native-activity"] }
+softbuffer = "0.4"
+raw-window-handle = "0.6"
+fontdue = "0.9"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"

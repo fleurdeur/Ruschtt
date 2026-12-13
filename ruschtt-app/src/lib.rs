@@ -1,0 +1,445 @@
+//! Ruschtt — completely-Rust Android video editor app.
+//!
+//! No Kotlin, no C++, no Gradle, no JNI: a NativeActivity written in Rust
+//! (android-activity), CPU-rendered with softbuffer, text via fontdue.
+//! Engine logic (easing, speed curves, textanim timing, audio DSP, …)
+//! comes from the `ruschtt-core` crate in this repo.
+
+#![allow(clippy::all)]
+
+use std::time::{Duration, Instant};
+
+use android_activity::{AndroidApp, InputStatus, MainEvent, PollEvent};
+use ruschtt_core as core;
+
+mod model;
+
+const FONT_BYTES: &[u8] = include_bytes!("../assets/font.ttf");
+
+#[derive(Clone, Copy, PartialEq)]
+struct Rgb(u8, u8, u8);
+
+const BG: Rgb = Rgb(13, 17, 23);
+const PANEL: Rgb = Rgb(22, 28, 38);
+const PANEL2: Rgb = Rgb(30, 38, 52);
+const INK: Rgb = Rgb(232, 238, 245);
+const MUTED: Rgb = Rgb(150, 162, 178);
+const GREEN: Rgb = Rgb(74, 199, 120);
+const GREEN_D: Rgb = Rgb(34, 120, 70);
+const NAVY: Rgb = Rgb(24, 40, 64);
+
+const CLIP_COLORS: [Rgb; 6] = [
+    Rgb(84, 160, 255),
+    Rgb(176, 132, 255),
+    Rgb(255, 178, 84),
+    Rgb(255, 110, 150),
+    Rgb(96, 205, 190),
+    Rgb(250, 225, 110),
+];
+const CLIP_NAMES: [&str; 6] = ["Clip A", "Clip B", "Overlay", "Text", "Audio", "B-roll"];
+
+struct App {
+    playing: bool,
+    time: f64,
+    speed_idx: usize,
+    selected: usize,
+    last_frame: Instant,
+    last_w: f32,
+    last_h: f32,
+    font: Option<fontdue::Font>,
+}
+
+impl App {
+    fn new() -> App {
+        let font = fontdue::Font::from_bytes(FONT_BYTES.to_vec(), fontdue::FontSettings::default()).ok();
+        App {
+            playing: true,
+            time: 0.0,
+            speed_idx: 3, // SpeedTicks index for 1.0x-ish
+            selected: 1,
+            last_frame: Instant::now(),
+            last_w: 0.0,
+            last_h: 0.0,
+            font,
+        }
+    }
+
+    fn speed(&self) -> f32 {
+        // tick_speed is 1-based in the core API.
+        core::speed_curve::tick_speed(self.speed_idx as i32 + 1)
+    }
+
+    fn tick(&mut self) {
+        let now = Instant::now();
+        let dt = now.duration_since(self.last_frame).as_secs_f64();
+        self.last_frame = now;
+        if self.playing {
+            self.time += dt * self.speed() as f64;
+            if self.time > 30.0 {
+                self.time = 0.0;
+            }
+        }
+    }
+
+    fn on_tap(&mut self, x: f32, y: f32, w: f32, h: f32) {
+        let s = (w / 400.0).clamp(0.7, 2.0);
+        let _ = s;
+        let play = controls_rect(w, h, s);
+        if rect_contains(play, x, y) {
+            self.playing = !self.playing;
+            return;
+        }
+        let speed = speed_rect(w, h, s);
+        if rect_contains(speed, x, y) {
+            self.speed_idx = (self.speed_idx + 1) % 8;
+            return;
+        }
+        let tl = timeline_rect(w, h);
+        if rect_contains(tl, x, y) {
+            let lane_h = tl.height / 3.0;
+            let row = ((y - tl.y) / lane_h).floor() as i32;
+            if (0..3).contains(&row) {
+                let rel = (x - tl.x) / tl.width;
+                let start = [0.02f32, 0.15, 0.05][row as usize];
+                let idx = ((rel - start) * 4.0).floor() as i32;
+                if (0..2).contains(&idx) {
+                    self.selected = (row as usize * 2 + idx as usize).min(5);
+                }
+            }
+        }
+    }
+
+    fn render(&self, buf: &mut [u32], width: u32, height: u32) {
+        let (w, h) = (width as f32, height as f32);
+        let mut fb = Framebuffer { buf, w: width as usize, h: height as usize };
+        fb.fill(BG);
+
+        let s = (w / 400.0).clamp(0.7, 2.0);
+        let px = |v: f32| (v * s).round();
+
+        // Top bar.
+        fb.rect(0.0, 0.0, w, px(52.0), PANEL);
+        draw_text(&mut fb, self.font.as_ref(), "Ruschtt", px(14.0), px(15.0), px(21.0), GREEN);
+        let subtitle = format!("100% Rust  •  {}", core::CORE_VERSION.split('(').next().unwrap_or("").trim());
+        draw_text(&mut fb, self.font.as_ref(), &subtitle, px(14.0), px(36.0), px(11.0), MUTED);
+
+        // Preview area.
+        let pv = preview_rect(w, h);
+        fb.rect(pv.x, pv.y, pv.width, pv.height, Rgb(8, 11, 16));
+        fb.border(pv.x, pv.y, pv.width, pv.height, PANEL2);
+        // Bouncing ball driven by the ported easing engine.
+        let cycle = (self.time % 2.4) / 2.4;
+        let ping = if cycle < 0.5 { cycle * 2.0 } else { 2.0 - cycle * 2.0 };
+        let eased = core::easing::ease(&core::easing::parse_easing("cubicBezier 0.42 0 0.58 1"), ping as f32);
+        let ball_x = pv.x + 24.0 + eased * (pv.width - 48.0 - 34.0);
+        let ball_y = pv.y + pv.height * 0.42 - (eased * pv.height * 0.22);
+        fb.circle(ball_x + 17.0, ball_y + 17.0, 17.0 * s.max(0.8), GREEN);
+        draw_text(&mut fb, self.font.as_ref(), "Preview", pv.x + 12.0, pv.y + 10.0, px(13.0), MUTED);
+        let clip_label = CLIP_NAMES[self.selected];
+        draw_text(&mut fb, self.font.as_ref(), clip_label, pv.x + 12.0, pv.y + pv.height - px(26.0), px(14.0), INK);
+        if self.playing {
+            draw_text(&mut fb, self.font.as_ref(), "PLAYING", pv.x + pv.width - px(86.0), pv.y + 10.0, px(12.0), GREEN);
+        }
+
+        // Controls row.
+        let play_r = controls_rect(w, h, s);
+        let play_color = if self.playing { GREEN_D } else { PANEL2 };
+        fb.rounded(play_r, 10.0 * s, play_color);
+        let glyph = if self.playing { "||" } else { ">" };
+        draw_text(&mut fb, self.font.as_ref(), glyph, play_r.x + px(16.0), play_r.y + px(11.0), px(18.0), INK);
+
+        let tc = core::textanim::format_timecode(self.time, 30.0, core::textanim::K_HMSF);
+        draw_text(&mut fb, self.font.as_ref(), &tc, play_r.x + play_r.width + px(14.0), play_r.y + px(12.0), px(17.0), INK);
+
+        let speed_r = speed_rect(w, h, s);
+        fb.rounded(speed_r, 8.0 * s, PANEL2);
+        let speed_label = format!("{}x", trim_num(self.speed()));
+        draw_text(&mut fb, self.font.as_ref(), &speed_label, speed_r.x + px(10.0), speed_r.y + px(10.0), px(14.0), INK);
+
+        // Timeline.
+        let tl = timeline_rect(w, h);
+        fb.rect(tl.x, tl.y, tl.width, tl.height, PANEL);
+        draw_text(&mut fb, self.font.as_ref(), "Timeline", tl.x + px(10.0), tl.y - px(24.0), px(13.0), MUTED);
+        let lane_h = tl.height / 3.0;
+        let starts = [0.02f32, 0.15, 0.05];
+        let widths = [0.38f32, 0.30, 0.5];
+        for row in 0..3 {
+            let y = tl.y + row as f32 * lane_h + 4.0;
+            fb.rect(tl.x, y + lane_h - 8.0, tl.width, 1.0, PANEL2);
+            for i in 0..2 {
+                let idx = row * 2 + i;
+                let cx = tl.x + (starts[row] + widths[row] * i as f32 * 0.52) * tl.width;
+                let cw = widths[row] * tl.width * 0.46;
+                let mut col = CLIP_COLORS[idx];
+                if idx == self.selected {
+                    col = lighten(col);
+                }
+                fb.rounded(Rect { x: cx, y: y + 3.0, width: cw, height: lane_h - 9.0 }, 6.0 * s, col);
+                if idx == self.selected {
+                    fb.border(cx, y + 3.0, cw, lane_h - 9.0, INK);
+                }
+                draw_text(&mut fb, self.font.as_ref(), CLIP_NAMES[idx], cx + 8.0 * s, y + 8.0 * s, px(12.0), Rgb(10, 12, 16));
+            }
+        }
+        // Playhead.
+        let frac = (self.time / 30.0) as f32;
+        let phx = tl.x + frac * tl.width;
+        fb.rect(phx - 1.0, tl.y, 2.0, tl.height, GREEN);
+        fb.circle(phx, tl.y, 5.0 * s.max(0.8), GREEN);
+
+        // Footer hint.
+        let _ = NAVY;
+        draw_text(
+            &mut fb,
+            self.font.as_ref(),
+            "Tap play, speed or a clip. 100% Rust — no Kotlin/C++.",
+            px(14.0),
+            h - px(26.0),
+            px(12.0),
+            MUTED,
+        );
+    }
+}
+
+fn trim_num(v: f32) -> String {
+    let s = format!("{v:.2}");
+    let s = s.trim_end_matches('0').trim_end_matches('.');
+    if s.is_empty() || s == "-" {
+        "0".to_string()
+    } else {
+        s.to_string()
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Rect {
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+}
+
+fn rect_contains(r: Rect, x: f32, y: f32) -> bool {
+    x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height
+}
+
+fn preview_rect(w: f32, h: f32) -> Rect {
+    let top = 66.0 * (w / 400.0).clamp(0.7, 2.0);
+    let height = w * 9.0 / 16.0;
+    let _ = h;
+    Rect { x: 12.0, y: top, width: w - 24.0, height }
+}
+
+fn controls_rect(w: f32, h: f32, _s: f32) -> Rect {
+    let tl = timeline_rect(w, h);
+    Rect { x: 12.0, y: tl.y - 52.0, width: 52.0, height: 40.0 }
+}
+
+fn speed_rect(w: f32, h: f32, _s: f32) -> Rect {
+    let tl = timeline_rect(w, h);
+    Rect { x: w - 76.0, y: tl.y - 52.0, width: 64.0, height: 40.0 }
+}
+
+fn timeline_rect(w: f32, h: f32) -> Rect {
+    let height = (h * 0.26).clamp(120.0, 260.0);
+    Rect { x: 12.0, y: h - height - 44.0, width: w - 24.0, height }
+}
+
+fn lighten(c: Rgb) -> Rgb {
+    let f = |v: u8| v.saturating_add(((255 - v as u16) / 3) as u8);
+    Rgb(f(c.0), f(c.1), f(c.2))
+}
+
+struct Framebuffer<'a> {
+    buf: &'a mut [u32],
+    w: usize,
+    h: usize,
+}
+
+impl Framebuffer<'_> {
+    fn px(&self, c: Rgb) -> u32 {
+        0xFF00_0000 | ((c.0 as u32) << 16) | ((c.1 as u32) << 8) | (c.2 as u32)
+    }
+    fn fill(&mut self, c: Rgb) {
+        let v = self.px(c);
+        self.buf.iter_mut().for_each(|p| *p = v);
+    }
+    fn set(&mut self, x: f32, y: f32, c: Rgb) {
+        let (x, y) = (x.round() as i32, y.round() as i32);
+        if x >= 0 && y >= 0 && (x as usize) < self.w && (y as usize) < self.h {
+            self.buf[y as usize * self.w + x as usize] = self.px(c);
+        }
+    }
+    fn rect(&mut self, x: f32, y: f32, w: f32, h: f32, c: Rgb) {
+        let x0 = x.round().max(0.0) as i32;
+        let y0 = y.round().max(0.0) as i32;
+        let x1 = ((x + w).round() as i32).min(self.w as i32);
+        let y1 = ((y + h).round() as i32).min(self.h as i32);
+        let v = self.px(c);
+        for yy in y0..y1 {
+            let row = yy as usize * self.w;
+            for xx in x0..x1 {
+                self.buf[row + xx as usize] = v;
+            }
+        }
+    }
+    fn border(&mut self, x: f32, y: f32, w: f32, h: f32, c: Rgb) {
+        self.rect(x, y, w, 1.5, c);
+        self.rect(x, y + h - 1.5, w, 1.5, c);
+        self.rect(x, y, 1.5, h, c);
+        self.rect(x + w - 1.5, y, 1.5, h, c);
+    }
+    fn rounded(&mut self, r: Rect, radius: f32, c: Rgb) {
+        self.rect(r.x + radius, r.y, r.width - 2.0 * radius, r.height, c);
+        self.rect(r.x, r.y + radius, r.width, r.height - 2.0 * radius, c);
+    }
+    fn circle(&mut self, cx: f32, cy: f32, rad: f32, c: Rgb) {
+        let (x0, y0) = ((cx - rad).floor() as i32, (cy - rad).floor() as i32);
+        let (x1, y1) = ((cx + rad).ceil() as i32, (cy + rad).ceil() as i32);
+        for yy in y0..=y1 {
+            for xx in x0..=x1 {
+                let dx = xx as f32 + 0.5 - cx;
+                let dy = yy as f32 + 0.5 - cy;
+                if dx * dx + dy * dy <= rad * rad {
+                    self.set(xx as f32, yy as f32, c);
+                }
+            }
+        }
+    }
+    fn blend(&mut self, x: i32, y: i32, color: Rgb, alpha: u8) {
+        if x < 0 || y < 0 || x as usize >= self.w || y as usize >= self.h || alpha == 0 {
+            return;
+        }
+        let idx = y as usize * self.w + x as usize;
+        let cur = self.buf[idx];
+        let a = alpha as u32;
+        let inv = 255 - a;
+        let r = ((color.0 as u32 * a + ((cur >> 16) & 0xFF) * inv) / 255) as u8;
+        let g = ((color.1 as u32 * a + ((cur >> 8) & 0xFF) * inv) / 255) as u8;
+        let b = ((color.2 as u32 * a + (cur & 0xFF) * inv) / 255) as u8;
+        self.buf[idx] = 0xFF00_0000 | ((r as u32) << 16) | ((g as u32) << 8) | (b as u32);
+    }
+}
+
+fn draw_text(fb: &mut Framebuffer, font: Option<&fontdue::Font>, text: &str, x: f32, y: f32, px: f32, color: Rgb) {
+    let Some(font) = font else { return };
+    let mut cursor = x;
+    for ch in text.chars() {
+        if ch == ' ' {
+            cursor += px * 0.3;
+            continue;
+        }
+        let (metrics, bitmap) = font.rasterize(ch, px);
+        let gx = (cursor + metrics.xmin as f32).round() as i32;
+        let gy = (y + px - metrics.height as f32 - metrics.ymin as f32).round() as i32;
+        for row in 0..metrics.height {
+            for col in 0..metrics.width {
+                let a = bitmap[row * metrics.width + col];
+                if a > 0 {
+                    fb.blend(gx + col as i32, gy + row as i32, color, a);
+                }
+            }
+        }
+        cursor += metrics.advance_width;
+    }
+}
+
+#[derive(Clone, Copy)]
+struct WinHandle(*mut std::ffi::c_void);
+impl raw_window_handle::HasWindowHandle for WinHandle {
+    fn window_handle(&self) -> Result<raw_window_handle::WindowHandle<'_>, raw_window_handle::HandleError> {
+        let nn = std::ptr::NonNull::new(self.0).ok_or(raw_window_handle::HandleError::Unavailable)?;
+        // SAFETY: the ANativeWindow pointer comes from AndroidApp::native_window()
+        // and is only used while the window is alive (InitWindow..TerminateWindow).
+        Ok(unsafe {
+            raw_window_handle::WindowHandle::borrow_raw(
+                raw_window_handle::AndroidNdkWindowHandle::new(nn).into(),
+            )
+        })
+    }
+}
+
+impl raw_window_handle::HasDisplayHandle for WinHandle {
+    fn display_handle(&self) -> Result<raw_window_handle::DisplayHandle<'_>, raw_window_handle::HandleError> {
+        Ok(raw_window_handle::DisplayHandle::android())
+    }
+}
+
+#[no_mangle]
+fn android_main(app: AndroidApp) {
+    let mut state = App::new();
+    let mut surface: Option<softbuffer::Surface<WinHandle, WinHandle>> = None;
+    let mut context: Option<softbuffer::Context<WinHandle>> = None;
+
+    loop {
+        let mut destroyed = false;
+        app.poll_events(Some(Duration::from_millis(16)), |event| match event {
+            PollEvent::Main(MainEvent::InitWindow { .. }) => {
+                if let Some(window) = app.native_window() {
+                    // Rebuild surface for the (possibly new) window.
+                    let handle = WinHandle(window.ptr().as_ptr().cast());
+                    if context.is_none() {
+                        context = softbuffer::Context::new(handle).ok();
+                    }
+                    if let Some(ctx) = &context {
+                        surface = softbuffer::Surface::new(ctx, handle).ok();
+                    }
+                }
+            }
+            PollEvent::Main(MainEvent::TerminateWindow { .. }) => {
+                surface = None;
+            }
+            PollEvent::Main(MainEvent::InputAvailable) => {
+                if let Ok(mut iter) = app.input_events_iter() {
+                    while iter.next(|input| {
+                        match input {
+                            android_activity::input::InputEvent::MotionEvent(ev) => {
+                                use android_activity::input::MotionAction;
+                                match ev.action() {
+                                    MotionAction::Down | MotionAction::PointerDown => {
+                                        if let Some(p) = ev.pointers().next() {
+                                            if let Some(w) = app.native_window() {
+                                                let _ = w;
+                                            }
+                                            // Coordinates are in window pixels; thread through
+                                            // the current size via the surface if present.
+                                            let (mut sw, mut sh) = (0f32, 0f32);
+                                            if let Some(surf) = &surface {
+                                                let _ = surf;
+                                            }
+                                            let _ = (&mut sw, &mut sh);
+                                            // Size is resolved at render time; approximate with
+                                            // the pointer position only for hit tests that
+                                            // need w/h by using the last known size below.
+                                            state.on_tap(p.x(), p.y(), state.last_w, state.last_h);
+                                        }
+                                    }
+                                    _ => {}
+                                }
+                                InputStatus::Handled
+                            }
+                            _ => InputStatus::Unhandled,
+                        }
+                    }) {}
+                }
+            }
+            PollEvent::Main(MainEvent::Destroy { .. }) => {
+                destroyed = true;
+            }
+            _ => {}
+        });
+        if destroyed {
+            break;
+        }
+        state.tick();
+        if let Some(surf) = surface.as_mut() {
+            if let Ok(mut buffer) = surf.buffer_mut() {
+                let (bw, bh) = (buffer.width(), buffer.height());
+                state.last_w = bw.get() as f32;
+                state.last_h = bh.get() as f32;
+                state.render(&mut buffer, bw.get(), bh.get());
+                let _ = buffer.present();
+            }
+        }
+    }
+}
