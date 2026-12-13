@@ -358,7 +358,8 @@ pub fn camera_frame_corners(
     }
     let focal = focal_length(width, height, fov);
     let reach = if orthographic { (-z).max(K_NEAREST) } else { 1.0 } / focal;
-    let turn = Mat44::rotate_z(rotation).mul(if depth_order { tilt } else { &Mat44::identity() });
+    let identity = Mat44::identity();
+    let turn = Mat44::rotate_z(rotation).mul(if depth_order { tilt } else { &identity });
     let (hw, hh) = (width as f32 * 0.5 * reach, height as f32 * 0.5 * reach);
     let offsets = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]];
     let mut corners = [0.0f32; 8];

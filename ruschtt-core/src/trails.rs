@@ -161,8 +161,11 @@ mod tests {
         layer.want.insert(1, 1.0);
         fit(&mut layer, 100, 50, 4 * 100 * 50);
         assert_eq!(layer.fit, K_SPARE);
-        let roomy = LayerMeta { width: 100, height: 50, fit: 0.5, ..Default::default() };
+        let mut roomy = LayerMeta { width: 100, height: 50, fit: 0.5, ..Default::default() };
+        roomy.want.insert(7, 1.0);
         assert_eq!(size_for(&roomy, 7), (50, 25));
+        // missing tag -> scale 1 regardless of fit (C++ Size semantics)
+        assert_eq!(size_for(&roomy, 99), (100, 50));
     }
 
     #[test]

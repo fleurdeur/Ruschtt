@@ -1,0 +1,8 @@
+[package]
+name = "ruschtt-collab-relay"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+description = "Ruschtt collab relay (Rust port of server/collab-relay/worker.js): dumb one-room WebSocket forwarder, stdlib only"
+
+[dependencies]

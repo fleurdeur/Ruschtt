@@ -25,6 +25,61 @@ impl XmlNode {
     pub fn child(&self, name: &str) -> Option<&XmlNode> {
         self.children.iter().find(|c| c.name == name)
     }
+    /// Kotlin `XmlNode.toXml()` serialization (model/XmlNode.kt).
+    pub fn to_xml(&self) -> String {
+        let mut out = String::from("<?xml version='1.0' encoding='UTF-8' ?>\n");
+        self.write_xml(&mut out, 0);
+        out
+    }
+    fn write_xml(&self, out: &mut String, depth: usize) {
+        for _ in 0..depth {
+            out.push_str("  ");
+        }
+        out.push('<');
+        out.push_str(&self.name);
+        for (k, v) in &self.attrs {
+            out.push(' ');
+            out.push_str(k);
+            out.push_str("=\"");
+            escape_xml(out, v);
+            out.push('"');
+        }
+        if self.children.is_empty() && self.text.is_empty() {
+            out.push_str(" />\n");
+            return;
+        }
+        out.push('>');
+        if self.children.is_empty() {
+            escape_xml(out, &self.text);
+        } else {
+            out.push('\n');
+            for child in &self.children {
+                child.write_xml(out, depth + 1);
+            }
+            for _ in 0..depth {
+                out.push_str("  ");
+            }
+        }
+        out.push_str("</");
+        out.push_str(&self.name);
+        out.push_str(">\n");
+    }
+}
+
+fn escape_xml(out: &mut String, s: &str) {
+    for c in s.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\n' => out.push_str("&#10;"),
+            '\r' => out.push_str("&#13;"),
+            '\t' => out.push_str("&#9;"),
+            c if (c as u32) < 0x20 || c == '\u{FFFE}' || c == '\u{FFFF}' => {}
+            c => out.push(c),
+        }
+    }
 }
 
 #[derive(Clone, Debug)]

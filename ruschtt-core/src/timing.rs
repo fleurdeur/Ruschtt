@@ -261,6 +261,37 @@ fn loop_time(t: f32, start: f32, end: f32, loop_attr: Option<&str>, loop_pause_a
     }
 }
 
+/// `XmlNode.keyframes` (model/Keyframes.kt): kf children sorted by t;
+/// missing/unparseable t becomes 0 (kept), non-finite parsed t drops the key.
+pub fn keys_of_node(node: &crate::xml::XmlNode) -> Vec<Keyframe> {
+    let mut out: Vec<Keyframe> = Vec::new();
+    for n in node.children.iter().filter(|c| c.name == "kf") {
+        let t = match n.attr("t") {
+            Some(s) => match java_parse_f32(s) {
+                Some(v) if v.is_finite() => v,
+                Some(_) => continue,
+                None => 0.0,
+            },
+            None => 0.0,
+        };
+        let extra: Vec<(String, String)> = n
+            .attrs
+            .iter()
+            .filter(|(k, _)| !matches!(k.as_str(), "t" | "v" | "e" | "gen"))
+            .cloned()
+            .collect();
+        out.push(Keyframe {
+            t,
+            v: n.attr("v").unwrap_or("").to_string(),
+            e: n.attr("e").map(|s| s.to_string()),
+            gen: n.attr("gen").map(|s| s.to_string()),
+            extra,
+        });
+    }
+    out.sort_by(|a, b| a.t.partial_cmp(&b.t).unwrap_or(std::cmp::Ordering::Equal));
+    out
+}
+
 pub fn value_at_track(
     keys: &[Keyframe],
     time: f32,
@@ -607,14 +638,17 @@ pub fn with_point_near(points: &[CurvePoint], u: f32) -> Option<(Vec<CurvePoint>
         return None;
     }
     let clear = |x: f32| points.iter().all(|p| (p.u - x).abs() >= CURVE_GAP);
-    let (a, b) = points
+    let widest = points
         .windows(2)
-        .max_by(|p, q| (p[1].u - p[0].u).partial_cmp(&(q[1].u - q[0].u)).unwrap_or(std::cmp::Ordering::Equal))
-        .unwrap()
-        .iter()
-        .collect::<Vec<_>>()
-        .split_at(1);
-    let (a, b) = (a[0], b[0]);
+        .enumerate()
+        .max_by(|(_, p), (_, q)| {
+            (p[1].u - p[0].u)
+                .partial_cmp(&(q[1].u - q[0].u))
+                .unwrap_or(std::cmp::Ordering::Equal)
+        })
+        .map(|(i, _)| i)
+        .unwrap_or(0);
+    let (a, b) = (&points[widest], &points[widest + 1]);
     let x = if (0.0..=1.0).contains(&u) && clear(u) {
         u
     } else {
@@ -667,9 +701,13 @@ mod tests {
 
     #[test]
     fn easing_reversed() {
-        let e = Easing::parse(Some("cubicBezier 0.42 0 0.58 1"));
+        // Symmetric ease-in-out reversed is itself -> None (Kotlin takeUnless matches).
+        let sym = Easing::parse(Some("cubicBezier 0.42 0 0.58 1"));
+        assert!(sym.reversed().is_none());
+        let e = Easing::parse(Some("cubicBezier 0.42 0 1 1"));
         let r = e.reversed().unwrap();
-        assert_eq!(r.p, vec![0.42, 0.0, 0.58, 1.0]);
+        assert_eq!(r.p.len(), 4);
+        assert!((r.p[2] - 0.58).abs() < 1e-6 && (r.p[3] - 1.0).abs() < 1e-6);
         assert!(Easing::linear().reversed().is_none());
         let b = Easing::parse(Some("bounce 1 0.5"));
         assert_eq!(b.reversed().unwrap().prefixes, vec!["reverse"]);
@@ -701,12 +739,15 @@ mod tests {
         assert_eq!(matching_ramp(&SpeedRamp::Hero.curve()), Some(SpeedRamp::Hero));
         let moved = moved(&pts, 2, 0.9, 3.0);
         assert_eq!(moved[2].speed, 3.0);
-        assert!(moved[2].u <= 0.5 + CURVE_GAP + 1e-6);
+        // clamped by neighbour-gap: hi = pts[3].u - CURVE_GAP = 0.75 - 0.04
+        assert!((moved[2].u - 0.71).abs() < 1e-6);
     }
 
     #[test]
     fn floats_and_colors() {
-        assert_eq!(floats(Some("1,2,x"), &[9.0]), vec![1.0, 2.0, 9.0]);
+        // trailing nulls dropped first; defaults only fill missing slots
+        assert_eq!(floats(Some("1,2,x"), &[9.0]), vec![1.0, 2.0]);
+        assert_eq!(floats(Some("1,x,3"), &[9.0, 8.0, 7.0]), vec![1.0, 8.0, 3.0]);
         assert_eq!(format_floats(&[1.0, 2.5]), "1.000000,2.500000");
         assert_eq!(parse_color(Some("#FF8000FF")), Some(0xFF8000FFu32 as i32));
         assert_eq!(format_color(0xFF8000FFu32 as i32), "#ff8000ff");

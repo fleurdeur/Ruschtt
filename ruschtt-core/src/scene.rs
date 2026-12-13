@@ -1,0 +1,895 @@
+//! Rust port of the scene data/evaluation core from
+//! `shared/cpp/scene.{h,cpp}` + `styles.cpp` placement:
+//! `Anim::get/steady`, `ParseValue/ParseAnim/LeadIn`, the placement-relevant
+//! subset of `ParseLayer`, and `EffectivePlacement` parent composition.
+//! ValueLink *resolution* (global LinkContext in the C++) is parsed but not
+//! yet evaluated — `Anim::get` follows the unlinked path. Path-following
+//! (movealongpath, SkPathMeasure) and sight projection are pending the
+//! path/camera-scene ports; see MAP.md.
+
+use crate::camera::{Mat44, Placement};
+use crate::xml::XmlNode;
+
+pub const K_NO_SLOT: i32 = 0;
+pub const K_LOCATION: i32 = 1;
+pub const K_SCALE: i32 = 2;
+pub const K_ROTATION: i32 = 3;
+pub const K_OPACITY: i32 = 4;
+pub const K_PIVOT: i32 = 5;
+pub const K_TILT: i32 = 6;
+pub const K_SKEW: i32 = 7;
+pub const K_EFFECT_SLOT: i32 = 8;
+
+pub fn slot_of(kind: &str, property: &str) -> i32 {
+    if kind == "effect" {
+        return K_EFFECT_SLOT;
+    }
+    if kind != "transform" {
+        return K_NO_SLOT;
+    }
+    match property {
+        "location" => K_LOCATION,
+        "scale" => K_SCALE,
+        "rotation" => K_ROTATION,
+        "opacity" => K_OPACITY,
+        "pivot" => K_PIVOT,
+        "tilt" => K_TILT,
+        "skew" => K_SKEW,
+        _ => K_NO_SLOT,
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct ValueLink {
+    pub component: i32,
+    pub source_component: i32,
+    pub effect: i32,
+    pub slot: i32,
+    pub layer: i64,
+    pub kind: String,
+    pub property: String,
+    pub multiply: f32,
+    pub add: f32,
+    pub delay: f32,
+    pub fallback: f32,
+}
+
+#[derive(Clone, Debug)]
+pub struct AnimKeyframe {
+    pub t: f32,
+    pub v: Vec<f32>,
+    pub easing: crate::easing::Easing,
+}
+impl Default for AnimKeyframe {
+    fn default() -> Self {
+        AnimKeyframe { t: 0.0, v: Vec::new(), easing: crate::easing::Easing::default() }
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Anim {
+    pub value: Vec<f32>,
+    pub keys: Vec<AnimKeyframe>,
+    pub lead: AnimKeyframe,
+    pub has_lead: bool,
+    pub extend: bool,
+    pub links: Vec<ValueLink>,
+    /// Mirrors the C++ thread-local `gShutterAnyTime` gate for the extend branch.
+    pub shutter_any_time: bool,
+}
+
+impl Anim {
+    pub fn empty(&self) -> bool {
+        self.value.is_empty() && self.keys.is_empty() && self.links.is_empty()
+    }
+    fn at(&self, v: &[f32], i: i32, fallback: f32) -> f32 {
+        if i >= 0 && (i as usize) < v.len() {
+            v[i as usize]
+        } else {
+            fallback
+        }
+    }
+    pub fn get(&self, i: i32, t: f32, fallback: f32) -> f32 {
+        // NOTE: valueLink resolution (LinkContext) is not ported yet; when
+        // links exist the C++ would resolve them first. Unlinked semantics
+        // below are exact.
+        if self.keys.is_empty() {
+            return if self.value.is_empty() { fallback } else { self.at(&self.value.clone(), i, fallback) };
+        }
+        if !t.is_finite() {
+            return self.at(&self.keys[0].v.clone(), i, fallback);
+        }
+        if self.has_lead && t < self.keys[0].t {
+            if t <= self.lead.t {
+                return self.at(&self.lead.v.clone(), i, fallback);
+            }
+            let u = (t - self.lead.t) / (self.keys[0].t - self.lead.t);
+            return self.at(&self.lead.v.clone(), i, fallback)
+                + (self.at(&self.keys[0].v.clone(), i, fallback) - self.at(&self.lead.v.clone(), i, fallback)) * u;
+        }
+        if self.extend
+            && self.keys.len() > 1
+            && ((t < self.keys[0].t && self.keys[0].t <= 0.0) || (t > self.keys.last().unwrap().t && self.keys.last().unwrap().t >= 1.0))
+            && self.shutter_any_time
+        {
+            let early = t < self.keys[0].t;
+            let (a, b) = if early {
+                (&self.keys[0], &self.keys[1])
+            } else {
+                (&self.keys[self.keys.len() - 2], self.keys.last().unwrap())
+            };
+            if b.t > a.t && matches!(b.easing.typ, crate::easing::EasingType::Linear | crate::easing::EasingType::CubicBezier) {
+                let u = crate::easing::ease(&b.easing, (t - a.t) / (b.t - a.t));
+                return self.at(&a.v.clone(), i, fallback)
+                    + (self.at(&b.v.clone(), i, fallback) - self.at(&a.v.clone(), i, fallback)) * u;
+            }
+        }
+        if t <= self.keys[0].t {
+            return self.at(&self.keys[0].v.clone(), i, fallback);
+        }
+        if t >= self.keys.last().unwrap().t {
+            return self.at(&self.keys.last().unwrap().v.clone(), i, fallback);
+        }
+        let next = self.keys.iter().position(|k| k.t > t).unwrap_or(self.keys.len() - 1);
+        let b = &self.keys[next];
+        let a = &self.keys[next - 1];
+        let u = crate::easing::ease(&b.easing, if b.t > a.t { (t - a.t) / (b.t - a.t) } else { 0.0 });
+        self.at(&a.v.clone(), i, fallback)
+            + (self.at(&b.v.clone(), i, fallback) - self.at(&a.v.clone(), i, fallback)) * u
+    }
+    pub fn steady(&self, from: f32, to: f32) -> bool {
+        if !self.links.is_empty() {
+            return false;
+        }
+        if self.keys.is_empty() {
+            return true;
+        }
+        if !from.is_finite() || !to.is_finite() || from > to {
+            return false;
+        }
+        for k in 1..self.keys.len() {
+            if !(self.keys[k - 1].t <= self.keys[k].t) {
+                return false;
+            }
+        }
+        let mut first = 0usize;
+        let mut last = self.keys.len() - 1;
+        if from > self.keys[0].t {
+            while first + 1 < self.keys.len() && self.keys[first + 1].t <= from {
+                first += 1;
+            }
+        }
+        if to <= self.keys[0].t {
+            last = 0;
+        }
+        while last > first && self.keys[last - 1].t > to {
+            last -= 1;
+        }
+        for k in (first + 1)..=last {
+            if self.keys[k].v != self.keys[first].v {
+                return false;
+            }
+        }
+        !self.has_lead || from >= self.keys[0].t || self.lead.v == self.keys[first].v
+    }
+}
+
+// C strtof prefix scan (decimal/hex/inf/nan), skipping leading whitespace.
+fn strtof_prefix(s: &[u8]) -> Option<(f32, usize)> {
+    let mut i = 0;
+    while i < s.len() && matches!(s[i], b' ' | b'\t' | b'\n' | 0x0B | 0x0C | b'\r') {
+        i += 1;
+    }
+    let start = i;
+    let lower = |b: &[u8]| b.iter().map(|c| c.to_ascii_lowercase()).collect::<Vec<u8>>();
+    let rest_lower = lower(&s[i..]);
+    let signed_rest = if rest_lower.starts_with(b"-") || rest_lower.starts_with(b"+") {
+        &rest_lower[1..]
+    } else {
+        &rest_lower[..]
+    };
+    let neg = rest_lower.starts_with(b"-");
+    if signed_rest.starts_with(b"infinity") || signed_rest.starts_with(b"inf") {
+        let n = if signed_rest.starts_with(b"infinity") { 8 } else { 3 };
+        return Some((if neg { f32::NEG_INFINITY } else { f32::INFINITY }, i + if neg || rest_lower.starts_with(b"+") { 1 } else { 0 } + n));
+    }
+    if signed_rest.starts_with(b"nan") {
+        let mut n = 3;
+        let after = &signed_rest[3..];
+        if after.starts_with(b"(") {
+            if let Some(close) = after.iter().position(|&c| c == b')') {
+                n += close + 1;
+            }
+        }
+        return Some((f32::NAN, i + if neg || rest_lower.starts_with(b"+") { 1 } else { 0 } + n));
+    }
+    // hex float?
+    let hex_body = signed_rest.strip_prefix(b"0x").or_else(|| signed_rest.strip_prefix(b"0X"));
+    if let Some(hex) = hex_body {
+        let text = std::str::from_utf8(&s[start..]).ok()?;
+        let mut j = i + if neg || text.starts_with('+') { 1 } else { 0 } + 2;
+        let bytes = s;
+        let int_start = j;
+        while j < bytes.len() && (bytes[j] as char).is_ascii_hexdigit() {
+            j += 1;
+        }
+        let int_part = &bytes[int_start..j];
+        let mut frac_part: &[u8] = &[];
+        if j < bytes.len() && bytes[j] == b'.' {
+            j += 1;
+            let fs = j;
+            while j < bytes.len() && (bytes[j] as char).is_ascii_hexdigit() {
+                j += 1;
+            }
+            frac_part = &bytes[fs..j];
+        }
+        if int_part.is_empty() && frac_part.is_empty() {
+            return None;
+        }
+        let mut exp: i32 = 0;
+        if j < bytes.len() && (bytes[j] == b'p' || bytes[j] == b'P') {
+            j += 1;
+            let mut esign = 1i32;
+            if j < bytes.len() && (bytes[j] == b'+' || bytes[j] == b'-') {
+                if bytes[j] == b'-' {
+                    esign = -1;
+                }
+                j += 1;
+            }
+            let es = j;
+            while j < bytes.len() && bytes[j].is_ascii_digit() {
+                exp = exp.saturating_mul(10).saturating_add((bytes[j] - b'0') as i32);
+                j += 1;
+            }
+            if j == es {
+                j = int_start; // no digits after p: strtof stops before p
+                let _ = esign;
+                // rebuild without exponent part
+                let mut m: f64 = 0.0;
+                for &c in int_part.iter().chain(frac_part.iter()) {
+                    m = m * 16.0 + (c as char).to_digit(16).unwrap() as f64;
+                }
+                let v = m * (exp - 4 * frac_part.len() as i32) as f64;
+                let _ = v;
+                let val = m * ((-(4 * frac_part.len() as i32)) as f64).exp2();
+                return Some((if neg { -(val as f32) } else { val as f32 }, j));
+            }
+            exp *= esign;
+        }
+        let mut m: f64 = 0.0;
+        for &c in int_part.iter().chain(frac_part.iter()) {
+            m = m * 16.0 + (c as char).to_digit(16).unwrap() as f64;
+        }
+        let val = m * (exp - 4 * frac_part.len() as i32) as f64;
+        let val = if val == 0.0 { val } else { m * ((exp - 4 * frac_part.len() as i32) as f64).exp2() };
+        return Some((if neg { -(val as f32) } else { val as f32 }, j));
+    }
+    // decimal prefix
+    let text = std::str::from_utf8(&s[i..]).ok()?;
+    let bytes = text.as_bytes();
+    let mut j = 0;
+    if j < bytes.len() && (bytes[j] == b'+' || bytes[j] == b'-') {
+        j += 1;
+    }
+    let ds = j;
+    while j < bytes.len() && bytes[j].is_ascii_digit() {
+        j += 1;
+    }
+    let int_len = j - ds;
+    let mut frac_len = 0;
+    if j < bytes.len() && bytes[j] == b'.' {
+        j += 1;
+        let fs = j;
+        while j < bytes.len() && bytes[j].is_ascii_digit() {
+            j += 1;
+        }
+        frac_len = j - fs;
+    }
+    if int_len == 0 && frac_len == 0 {
+        return None;
+    }
+    if j < bytes.len() && (bytes[j] == b'e' || bytes[j] == b'E') {
+        let save = j;
+        j += 1;
+        if j < bytes.len() && (bytes[j] == b'+' || bytes[j] == b'-') {
+            j += 1;
+        }
+        let es = j;
+        while j < bytes.len() && bytes[j].is_ascii_digit() {
+            j += 1;
+        }
+        if j == es {
+            j = save;
+        }
+    }
+    let cleaned = format!("0{}", &text[..j.min(text.len())]);
+    let v: f32 = cleaned.parse().ok()?;
+    Some((v, i + j))
+}
+
+pub fn parse_value(s: Option<&str>) -> Vec<f32> {
+    let Some(s) = s else { return Vec::new() };
+    if s == "true" || s == "false" {
+        return vec![if s == "true" { 1.0 } else { 0.0 }];
+    }
+    if let Some(hex) = s.strip_prefix('#') {
+        let mut v: u64 = 0;
+        for c in hex.bytes() {
+            match (c as char).to_digit(16) {
+                Some(d) => v = v.wrapping_mul(16).wrapping_add(d as u64),
+                None => break,
+            }
+        }
+        let argb = v as u32;
+        return (0..4).map(|i| (((argb >> (24 - 8 * i)) & 0xFF) as f32) / 255.0).collect();
+    }
+    let bytes = s.as_bytes();
+    let mut out = Vec::new();
+    let mut rest = bytes;
+    loop {
+        match strtof_prefix(rest) {
+            Some((f, consumed)) => {
+                out.push(f);
+                rest = &rest[consumed..];
+                while matches!(rest.first(), Some(b',' | b' ')) {
+                    rest = &rest[1..];
+                }
+                if rest.is_empty() {
+                    break;
+                }
+            }
+            None => break,
+        }
+    }
+    out
+}
+
+fn strtof_or(s: Option<&str>, fallback: f32) -> f32 {
+    match s.and_then(|t| strtof_prefix(t.as_bytes())) {
+        Some((v, _)) if v.is_finite() => v,
+        _ => fallback,
+    }
+}
+
+pub fn parse_anim(node: Option<&XmlNode>) -> Anim {
+    let mut a = Anim::default();
+    let Some(node) = node else { return a };
+    a.value = parse_value(node.attr("value"));
+    for c in node.children.iter().filter(|c| c.name == "valueLink") {
+        if a.links.len() >= 3 {
+            continue;
+        }
+        let number = |key: &str, fallback: f32| strtof_or(c.attr(key), fallback);
+        let kind = c.attr("kind").unwrap_or("transform").to_string();
+        let property = c.attr("property").unwrap_or("").to_string();
+        a.links.push(ValueLink {
+            component: number("component", 0.0).clamp(0.0, 2.0) as i32,
+            source_component: number("sourceComponent", 0.0).clamp(0.0, 2.0) as i32,
+            effect: number("effect", -1.0).clamp(-1.0, 10000.0) as i32,
+            slot: slot_of(&kind, &property),
+            layer: c.attr("layer").and_then(|t| strtoll10(t)).unwrap_or(0),
+            kind,
+            property,
+            multiply: number("multiply", 1.0).clamp(-100000.0, 100000.0),
+            add: number("add", 0.0).clamp(-1000000.0, 1000000.0),
+            delay: number("delay", 0.0).clamp(-3600.0, 3600.0),
+            fallback: number("fallback", 0.0),
+        });
+    }
+    for c in node.children.iter().filter(|c| c.name == "kf") {
+        let time = strtof_or(c.attr("t"), 0.0);
+        if time.is_finite() {
+            a.keys.push(AnimKeyframe {
+                t: time,
+                v: parse_value(c.attr("v")),
+                easing: crate::easing::parse_easing(c.attr("e").unwrap_or("")),
+            });
+        }
+    }
+    a.keys.sort_by(|x, y| x.t.partial_cmp(&y.t).unwrap_or(std::cmp::Ordering::Equal));
+    a
+}
+
+pub fn lead_in(location: &mut Anim, frame: f32) {
+    let k = &location.keys;
+    if k.len() < 2 || !(k[0].t > 0.0 && k[0].t < frame) || !(k[1].t > k[0].t) {
+        return;
+    }
+    let back = 0.75f32 * k[0].t / (k[1].t - k[0].t);
+    let mut lead = AnimKeyframe { t: 0.0, v: k[0].v.clone(), easing: k[0].easing.clone() };
+    for i in 0..lead.v.len().min(k[1].v.len()) {
+        lead.v[i] -= back * (k[1].v[i] - k[0].v[i]);
+    }
+    location.lead = lead;
+    location.has_lead = true;
+}
+
+pub fn strtoll10(s: &str) -> Option<i64> {
+    let b = s.as_bytes();
+    let mut i = 0;
+    while i < b.len() && matches!(b[i], b' ' | b'\t' | b'\n' | 0x0B | 0x0C | b'\r') {
+        i += 1;
+    }
+    let neg = i < b.len() && b[i] == b'-';
+    if i < b.len() && (b[i] == b'+' || b[i] == b'-') {
+        i += 1;
+    }
+    let start = i;
+    let mut v: u64 = 0;
+    while i < b.len() && b[i].is_ascii_digit() {
+        v = v.wrapping_mul(10).wrapping_add((b[i] - b'0') as u64);
+        i += 1;
+    }
+    if i == start {
+        return None;
+    }
+    Some(if neg { (v as i64).wrapping_neg() } else { v as i64 })
+}
+
+pub fn int_attr(node: &XmlNode, key: &str, fallback: i32) -> i32 {
+    match node.attr(key).and_then(strtoll10) {
+        Some(v) => v.clamp(i32::MIN as i64, i32::MAX as i64) as i32,
+        None => fallback,
+    }
+}
+
+pub fn fps_attr(node: &XmlNode) -> i32 {
+    match node.attr("fps") {
+        None => 30,
+        Some(v) if v.is_empty() => 30,
+        Some(v) => {
+            // strtoll with full-consumption check
+            let t = v.trim_matches(|c: char| c <= ' ');
+            match t.parse::<i64>() {
+                Ok(fps) if fps > 0 && fps <= i32::MAX as i64 && !t.is_empty() && t.bytes().all(|c| c.is_ascii_digit() || c == b'+' || c == b'-') => fps as i32,
+                _ => 30,
+            }
+        }
+    }
+}
+
+pub fn str_attr<'a>(node: &'a XmlNode, key: &str) -> &'a str {
+    node.attr(key).unwrap_or("")
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Property {
+    pub name: String,
+    pub typ: String,
+    pub anim: Anim,
+    pub text: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct LayerEffect {
+    pub id: String,
+    pub hidden: bool,
+    pub locally_applied: bool,
+    pub to_children: bool,
+    pub owner: i64,
+    pub owner_start: i32,
+    pub props: Vec<Property>,
+}
+
+impl LayerEffect {
+    pub fn prop(&self, name: &str) -> Option<&Property> {
+        self.props.iter().find(|p| p.name == name)
+    }
+    pub fn value(&self, name: &str, t: f32, fallback: f32) -> f32 {
+        match self.prop(name) {
+            Some(p) => p.anim.get(0, t, fallback),
+            None => fallback,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct CameraAnim {
+    pub orthographic: bool,
+    pub focus_blur: bool,
+    pub fog: bool,
+    pub fov: Anim,
+    pub focus_strength: Anim,
+    pub focus_depth: Anim,
+    pub focus_distance: Anim,
+    pub fog_color: Anim,
+    pub fog_near: Anim,
+    pub fog_far: Anim,
+}
+
+#[derive(Clone, Debug)]
+pub struct SceneLayer {
+    pub id: i64,
+    pub noise_id: i64,
+    pub kind: String,
+    pub label: String,
+    pub shape: String,
+    pub fill_type: String,
+    pub media_uri: String,
+    pub media_fill_mode: String,
+    pub start_time: i32,
+    pub end_time: i32,
+    pub hidden: bool,
+    pub video: bool,
+    pub force3d: bool,
+    pub mix_pieces: bool,
+    pub location: Anim,
+    pub pivot: Anim,
+    pub scale: Anim,
+    pub rotation: Anim,
+    pub skew: Anim,
+    pub opacity: Anim,
+    pub fill_color: Anim,
+    pub tilt: Anim,
+    pub props: Vec<Property>,
+    pub effects: Vec<LayerEffect>,
+    pub parent: i64,
+    pub path_layer: i64,
+    pub blending: String,
+    pub clipping_mask: bool,
+    pub steps: Anim,
+    pub step_middle: bool,
+    pub camera: CameraAnim,
+    pub light_type: String,
+    pub placed: bool,
+    pub projected: bool,
+    pub frame: Anim,
+    // embedScene retiming scalars used by placement consumers
+    pub retime_speed: f32,
+}
+
+impl Default for SceneLayer {
+    fn default() -> Self {
+        SceneLayer {
+            id: 0,
+            noise_id: 0,
+            kind: String::new(),
+            label: String::new(),
+            shape: String::new(),
+            fill_type: String::new(),
+            media_uri: String::new(),
+            media_fill_mode: String::new(),
+            start_time: 0,
+            end_time: 0,
+            hidden: false,
+            video: false,
+            force3d: false,
+            mix_pieces: true,
+            location: Anim::default(),
+            pivot: Anim::default(),
+            scale: Anim::default(),
+            rotation: Anim::default(),
+            skew: Anim::default(),
+            opacity: Anim::default(),
+            fill_color: Anim::default(),
+            tilt: Anim::default(),
+            props: Vec::new(),
+            effects: Vec::new(),
+            parent: 0,
+            path_layer: 0,
+            blending: String::new(),
+            clipping_mask: false,
+            steps: Anim::default(),
+            step_middle: false,
+            camera: CameraAnim::default(),
+            light_type: String::new(),
+            placed: false,
+            projected: false,
+            frame: Anim::default(),
+            retime_speed: 1.0,
+        }
+    }
+}
+
+impl SceneLayer {
+    pub fn prop(&self, name: &str) -> Option<&Property> {
+        self.props.iter().find(|p| p.name == name)
+    }
+    pub fn effect(&self, id: &str) -> Option<&LayerEffect> {
+        self.effects.iter().find(|e| !e.hidden && e.id == id)
+    }
+    pub fn value(&self, name: &str, i: i32, t: f32, fallback: f32) -> f32 {
+        match self.prop(name) {
+            Some(p) => p.anim.get(i, t, fallback),
+            None => fallback,
+        }
+    }
+    pub fn active_at(&self, time_ms: f64) -> bool {
+        !self.hidden && time_ms >= self.start_time as f64 && time_ms < self.end_time as f64 + 1.0
+    }
+    pub fn step_rate(&self, time_ms: f64) -> f32 {
+        if self.steps.empty() || self.end_time <= self.start_time {
+            return 0.0;
+        }
+        self.steps.get(0, ((time_ms - self.start_time as f64) / (self.end_time - self.start_time) as f64) as f32, 0.0)
+    }
+    pub fn stepped_ms(&self, time_ms: f64) -> f64 {
+        let fps = self.step_rate(time_ms) as f64;
+        if fps > 0.0 {
+            if self.step_middle {
+                crate::frames::middle_ms(time_ms, self.start_time as f64, fps)
+            } else {
+                crate::frames::held_ms(time_ms, self.start_time as f64, fps)
+            }
+        } else {
+            time_ms
+        }
+    }
+    pub fn local_time(&self, time_ms: f64) -> f32 {
+        if self.end_time > self.start_time {
+            ((self.stepped_ms(time_ms) - self.start_time as f64) / (self.end_time - self.start_time) as f64) as f32
+        } else {
+            0.0
+        }
+    }
+}
+
+pub fn parse_camera(node: &XmlNode) -> CameraAnim {
+    let mut c = CameraAnim::default();
+    c.orthographic = str_attr(node, "type") == "orthographic";
+    c.fov = parse_anim(node.child("fov"));
+    for k in &node.children {
+        let on = str_attr(k, "enabled") != "false";
+        match k.name.as_str() {
+            "focus-blur" => {
+                c.focus_blur = on;
+                c.focus_strength = parse_anim(k.child("strength"));
+                c.focus_depth = parse_anim(k.child("depth-of-field"));
+                c.focus_distance = parse_anim(k.child("distance"));
+            }
+            "fog" => {
+                c.fog = on;
+                c.fog_color = parse_anim(k.child("color"));
+                c.fog_near = parse_anim(k.child("near-z"));
+                c.fog_far = parse_anim(k.child("far-z"));
+            }
+            _ => {}
+        }
+    }
+    c
+}
+
+const PARSEABLE_KINDS: [&str; 8] = ["shape", "text", "embedScene", "nullobj", "drawing", "camera", "model", "light"];
+
+pub fn parse_layer(node: &XmlNode, fps: i32, shutter_any_time: bool) -> Option<SceneLayer> {
+    if !PARSEABLE_KINDS.contains(&node.name.as_str()) {
+        return None;
+    }
+    let mut l = SceneLayer::default();
+    l.kind = node.name.clone();
+    if l.kind == "light" {
+        l.light_type = str_attr(node, "type").to_string();
+    }
+    if l.kind == "embedScene" {
+        let fallback_speed = strtof_or(node.attr("speed"), 1.0);
+        let speed = parse_anim(node.child("speedMap")).get(0, 0.0, fallback_speed);
+        if speed > 0.0 && speed.is_finite() {
+            l.retime_speed = speed;
+        }
+        l.frame = parse_anim(node.child("frame"));
+    }
+    l.id = node.attr("id").and_then(strtoll10).unwrap_or(0);
+    l.noise_id = node.attr("noiseId").and_then(strtoll10).unwrap_or(0);
+    l.label = str_attr(node, "label").to_string();
+    l.shape = str_attr(node, "s").to_string();
+    l.fill_type = str_attr(node, "fillType").to_string();
+    l.media_uri = str_attr(node, "fillImage").to_string();
+    if l.media_uri.is_empty() {
+        l.media_uri = str_attr(node, "fillVideo").to_string();
+    }
+    if l.kind == "model" {
+        let prefix = if str_attr(node, "pose") == "skin" { "skin:" } else { "" };
+        l.media_uri = format!("{prefix}{}", str_attr(node, "src"));
+    }
+    l.video = l.fill_type == "media" && str_attr(node, "fillImage").is_empty() && !l.media_uri.is_empty();
+    l.media_fill_mode = str_attr(node, "mediaFillMode").to_string();
+    l.start_time = int_attr(node, "startTime", 0);
+    l.end_time = int_attr(node, "endTime", 0).max(l.start_time);
+    l.hidden = str_attr(node, "hidden") == "true";
+    l.force3d = str_attr(node, "threeD") == "true";
+    l.mix_pieces = str_attr(node, "mixPieces") != "false";
+    l.parent = node.attr("parent").and_then(strtoll10).unwrap_or(0);
+    l.path_layer = node.attr("pathLayer").and_then(strtoll10).unwrap_or(0);
+    l.blending = str_attr(node, "blending").to_string();
+    l.clipping_mask = str_attr(node, "clippingMask") == "true";
+    if let Some(t) = node.child("transform") {
+        l.location = parse_anim(t.child("location"));
+        if l.end_time > l.start_time {
+            let frame = 1000.0f32 / fps as f32 / (l.end_time - l.start_time) as f32;
+            let loc = &mut l.location;
+            lead_in(loc, frame);
+        }
+        l.pivot = parse_anim(t.child("pivot"));
+        l.scale = parse_anim(t.child("scale"));
+        l.rotation = parse_anim(t.child("rotation"));
+        l.location.extend = true;
+        l.scale.extend = true;
+        l.rotation.extend = true;
+        l.tilt = parse_anim(t.child("tilt"));
+        l.skew = parse_anim(t.child("skew"));
+        l.opacity = parse_anim(t.child("opacity"));
+    }
+    l.fill_color = parse_anim(node.child("fillColor"));
+    if l.kind == "camera" {
+        l.camera = parse_camera(node);
+    }
+    for c in &node.children {
+        if c.name == "effect" {
+            let mut effect = LayerEffect {
+                id: str_attr(c, "id").to_string(),
+                hidden: str_attr(c, "hidden") == "true",
+                locally_applied: str_attr(c, "locallyApplied") == "true",
+                to_children: str_attr(c, "applyToChildren") == "true",
+                owner: 0,
+                owner_start: 0,
+                props: Vec::new(),
+            };
+            for p in c.children.iter().filter(|p| p.name == "property") {
+                let mut text = str_attr(p, "value").to_string();
+                if p.attr("value").is_none() {
+                    if let Some(k) = p.children.iter().find(|k| k.name == "kf" && k.attr("v").is_some()) {
+                        text = k.attr("v").unwrap_or("").to_string();
+                    }
+                }
+                effect.props.push(Property {
+                    name: str_attr(p, "name").to_string(),
+                    typ: str_attr(p, "type").to_string(),
+                    anim: parse_anim(Some(p)),
+                    text,
+                });
+            }
+            l.effects.push(effect);
+        }
+        if c.name == "property" {
+            l.props.push(Property {
+                name: str_attr(c, "name").to_string(),
+                typ: str_attr(c, "type").to_string(),
+                anim: parse_anim(Some(c)),
+                text: String::new(),
+            });
+        }
+    }
+    // ParseSteps (motion.cpp): absent.timequant fps/style props.
+    for e in &l.effects {
+        if e.hidden || e.id != "absent.timequant" {
+            continue;
+        }
+        if let Some(fps_anim) = e.prop("fps") {
+            if !fps_anim.anim.empty() {
+                let mut steps = fps_anim.anim.clone();
+                steps.shutter_any_time = shutter_any_time;
+                l.steps = steps;
+            } else {
+                l.steps = Anim { shutter_any_time, ..Anim { value: vec![8.0], ..Default::default() } };
+            }
+        } else {
+            l.steps = Anim { shutter_any_time, ..Anim { value: vec![8.0], ..Default::default() } };
+        }
+        if let Some(style) = e.prop("style") {
+            l.step_middle = !style.anim.empty() && style.anim.get(0, 0.0, 0.0) > 0.5;
+        }
+        break;
+    }
+    for a in [&mut l.location, &mut l.scale, &mut l.rotation, &mut l.pivot, &mut l.tilt, &mut l.skew, &mut l.opacity] {
+        a.shutter_any_time = shutter_any_time;
+    }
+    Some(l)
+}
+
+pub fn parse_scene_layers(root: &XmlNode, fps: i32, shutter_any_time: bool) -> Vec<SceneLayer> {
+    root.children
+        .iter()
+        .filter(|c| c.name != "media" && c.name != "bookmark")
+        .filter_map(|c| parse_layer(c, fps, shutter_any_time))
+        .collect()
+}
+
+fn rot_x(degrees: f32) -> Mat44 {
+    let a = degrees * (3.14159265f32 / 180.0);
+    let (c, s) = (a.cos(), a.sin());
+    Mat44::from_rows([1.0, 0.0, 0.0, 0.0, 0.0, c, -s, 0.0, 0.0, s, c, 0.0, 0.0, 0.0, 0.0, 1.0])
+}
+fn rot_y(degrees: f32) -> Mat44 {
+    let a = degrees * (3.14159265f32 / 180.0);
+    let (c, s) = (a.cos(), a.sin());
+    Mat44::from_rows([c, 0.0, s, 0.0, 0.0, 1.0, 0.0, 0.0, -s, 0.0, c, 0.0, 0.0, 0.0, 0.0, 1.0])
+}
+
+pub fn own_placement(l: &SceneLayer, time_ms: f64) -> Placement {
+    // Sight projection (SeenPlacement) is pending the camera-scene port;
+    // this is the direct placement path.
+    let t = l.local_time(time_ms);
+    let mut p = Placement {
+        location: [l.location.get(0, t, 0.0), l.location.get(1, t, 0.0)],
+        pivot: [l.pivot.get(0, t, 0.0), l.pivot.get(1, t, 0.0)],
+        scale: [l.scale.get(0, t, 1.0), l.scale.get(1, t, 1.0)],
+        rotation: l.rotation.get(0, t, 0.0),
+        z: l.location.get(2, t, 0.0),
+        tilt: Mat44::identity(),
+    };
+    let tx = l.tilt.get(0, t, 0.0);
+    let ty = l.tilt.get(1, t, 0.0);
+    const RADIANS: f32 = 3.14159265 / 180.0;
+    if tx != 0.0 || ty != 0.0 {
+        // C++: Rotate({0,1,0}, -ty*kRadians) * Rotate({1,0,0}, -tx*kRadians),
+        // kRadians = pi/180 and tilt values are in degrees.
+        let _ = RADIANS;
+        p.tilt = rot_y(-ty).mul(&rot_x(-tx));
+    }
+    crate::motion::apply_motion(l, time_ms, &mut p, 0);
+    p
+}
+
+fn turn(degrees: f32) -> Mat44 {
+    Mat44::rotate_z(degrees)
+}
+
+pub fn effective_placement(layers: &[SceneLayer], layer: &SceneLayer, time_ms: f64) -> Placement {
+    effective(layers, layer, time_ms, 0)
+}
+
+fn effective(layers: &[SceneLayer], l: &SceneLayer, time_ms: f64, depth: i32) -> Placement {
+    let mut own = own_placement(l, time_ms);
+    if depth >= 16 {
+        return own;
+    }
+    let parent = if l.parent != 0 {
+        layers.iter().find(|s| s.id == l.parent && s.id != l.id)
+    } else {
+        None
+    };
+    if let Some(parent_layer) = parent {
+        let p = effective(layers, parent_layer, time_ms, depth + 1);
+        let offset = turn(p.rotation).mul(&p.tilt).map4(own.location[0] * p.scale[0], own.location[1] * p.scale[1], own.z, 0.0);
+        own.location = [p.location[0] + offset[0], p.location[1] + offset[1]];
+        let (follow_scale, follow_rotation) = crate::motion::parent_terms(l, time_ms, &p);
+        own.scale = [own.scale[0] * follow_scale[0], own.scale[1] * follow_scale[1]];
+        if !p.tilt.is_identity() {
+            own.tilt = turn(-own.rotation).mul(&p.tilt).mul(&turn(own.rotation)).mul(&own.tilt);
+        }
+        own.rotation += follow_rotation;
+        own.z = p.z + offset[2];
+        crate::motion::parent_roll(l, time_ms, &mut own, 0.0, 0.0);
+    }
+    // movealongpath following (SkPathMeasure) is pending the path port.
+    own
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn anim_get_interpolates_and_clamps() {
+        let mut a = Anim::default();
+        a.keys = vec![
+            AnimKeyframe { t: 0.0, v: vec![0.0], easing: crate::easing::Easing::default() },
+            AnimKeyframe { t: 1.0, v: vec![10.0], easing: crate::easing::parse_easing("cubicBezier 0 0 1 1") },
+        ];
+        assert_eq!(a.get(0, 0.5, -1.0), 5.0);
+        assert_eq!(a.get(0, -1.0, -1.0), 0.0);
+        assert_eq!(a.get(0, 2.0, -1.0), 10.0);
+        assert_eq!(a.get(5, 0.5, -1.0), -1.0);
+    }
+
+    #[test]
+    fn parse_value_forms() {
+        assert_eq!(parse_value(Some("true")), vec![1.0]);
+        assert_eq!(parse_value(Some("#FF8000FF")), vec![1.0, 128.0 / 255.0, 0.0, 1.0]);
+        assert_eq!(parse_value(Some("1, 2 3")), vec![1.0, 2.0, 3.0]);
+        assert_eq!(parse_value(Some("abc")), Vec::<f32>::new());
+    }
+
+    #[test]
+    fn parse_layer_and_placement() {
+        let node = crate::xml::parse_xml(
+            "<shape id=\"7\" startTime=\"0\" endTime=\"1000\"><transform><location value=\"10,20,0\"/><scale value=\"2,2\"/></transform></shape>",
+        )
+        .unwrap();
+        let layer = parse_layer(&node, 30, false).unwrap();
+        assert_eq!(layer.id, 7);
+        let p = effective_placement(&[layer.clone()], &layer, 0.0);
+        assert_eq!(p.location, [10.0, 20.0]);
+        assert_eq!(p.scale, [2.0, 2.0]);
+    }
+}

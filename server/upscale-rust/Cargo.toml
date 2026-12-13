@@ -1,0 +1,17 @@
+[package]
+name = "ruschtt-upscale-server"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+description = "Ruschtt upscale server (Rust port of server/upscale/server.py): ffmpeg frame pipeline + optional ONNX inference (feature=onnx), lanczos fallback"
+
+[dependencies]
+serde_json = "1"
+
+[features]
+default = []
+# ONNX inference is behind this flag once ort bindings are wired (the
+# ort 2.x manifest currently rejects this toolchain); the lanczos
+# ffmpeg fallback below is the default engine, as in the Python server
+# when no model is available.
+onnx = []
