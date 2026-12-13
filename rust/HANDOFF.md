@@ -8,6 +8,12 @@
   the C++ original: worst diff 2e-9 over 14 easing types x 9 inputs) and
   the pure `speed_curve` math. `NativeEngine.ease` prefers the Rust JNI
   implementation and falls back to C++ `amengine`.
+- Verified 2026-12-13: `:app:assembleFossDebug -PamAbi=arm64-v8a` succeeds;
+  APK badging `com.fleurdeur.ruschtt` 1.0.0/1 and contains
+  `lib/arm64-v8a/libruschtt_core.so`. Source pushed to
+  https://github.com/fleurdeur/Ruschtt (all commits authored by fleurdeur).
+- Branding: all `Schnitt` names -> `Ruschtt` except class names and
+  external URLs (details in MAP.md).
 - Next: run `rust-anything analyze` on the Ruschtt repo when the CLI is
   available, claim the next units in `MAP.md` (C++ engine units first:
   numbers/interpolation/audio_dsp are small pure candidates), port one

@@ -41,7 +41,7 @@ import app.absentmotion.ui.editor.matchesSearch
 private val COMMUNITY_OWNER = HOME_PAGE.removePrefix("https://github.com/").substringBefore('/')
 // The community shelf lives in this repository (docs/community/data), indexed by
 // tools/community_index.py; there is no separate community repository.
-val COMMUNITY_RAW = "https://raw.githubusercontent.com/$COMMUNITY_OWNER/Schnitt/main/docs/community/data/"
+val COMMUNITY_RAW = "https://raw.githubusercontent.com/$COMMUNITY_OWNER/Ruschtt/main/docs/community/data/"
 
 private const val INDEX_MAX_BYTES = 4L shl 20
 private const val THUMB_MAX_BYTES = 4L shl 20
@@ -70,7 +70,7 @@ private val PATH_REGEX = Regex("^[A-Za-z0-9._/-]+$")
 
 internal object CommunitySource : UpdateSource {
     private const val HOST = "raw.githubusercontent.com"
-    private val PREFIX = "/${COMMUNITY_OWNER.lowercase(Locale.ROOT)}/schnitt/main/docs/community/data/"
+    private val PREFIX = "/${COMMUNITY_OWNER.lowercase(Locale.ROOT)}/ruschtt/main/docs/community/data/"
 
     override val releases: String = COMMUNITY_RAW
 
