@@ -1155,13 +1155,19 @@ fn parse_multipart(body: &[u8], content_type: &str) -> Option<HashMap<String, Fo
         }
         let mut name = String::new();
         let mut filename = String::new();
-        for token in headers.split(';') {
-            let token = token.trim();
-            if let Some(v) = token.strip_prefix("name=") {
-                name = v.trim_matches('"').to_string();
+        for line in headers.lines() {
+            let Some((hname, hval)) = line.split_once(':') else { continue };
+            if !hname.trim().eq_ignore_ascii_case("content-disposition") {
+                continue;
             }
-            if let Some(v) = token.strip_prefix("filename=") {
-                filename = v.trim_matches('"').to_string();
+            for token in hval.split(';') {
+                let token = token.trim();
+                if let Some(v) = token.strip_prefix("name=") {
+                    name = v.trim_matches('"').to_string();
+                }
+                if let Some(v) = token.strip_prefix("filename=") {
+                    filename = v.trim_matches('"').to_string();
+                }
             }
         }
         let f = FormFile { name: name.clone(), filename, bytes: content.to_vec() };
@@ -2935,6 +2941,19 @@ PYDkS1SQxc4tbdw4cIhQQQ0Lhk0uHH51qYhwsEhx9y2hDlUvpPY1B5txJ3f6dIh2hDNNsL7xS3L2J-Zk
         let _ = n;
         // Use synthetic small check via sha1-free path: invalid signature must fail.
         assert!(!rsa_verify_rs256("AQAB", "AQAB", b"junk", b"input"));
+    }
+
+    #[test]
+    fn multipart_curl_style() {
+        let boundary = "------------------------abc123";
+        let body = format!(
+            "--{boundary}\r\nContent-Disposition: form-data; name=\"title\"\r\n\r\nSmoke Preset\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"preset-test.xml\"\r\nContent-Type: application/xml\r\n\r\n<scene/>\r\n--{boundary}--\r\n"
+        );
+        let form = parse_multipart(body.as_bytes(), &format!("multipart/form-data; boundary={boundary}")).unwrap();
+        let f = form.get("file").expect("file field");
+        assert_eq!(f.filename, "preset-test.xml", "filename was {:?}", f.filename);
+        assert_eq!(ext_of(&f.filename), "xml");
+        assert_eq!(String::from_utf8_lossy(&f.bytes), "<scene/>");
     }
 
     #[test]

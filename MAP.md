@@ -53,7 +53,8 @@ Parity harnesses live in `ruschtt-core/examples/dump_*.rs`.
 - GPU renderer (wgpu/WGSL): the CPU renderer (`render.rs`) + CPU SkSL
   interpreter execute every SkSL effect, but at CPU speed. A wgpu present
   path exists behind feature `gpu` (`gpu.rs`: adapter/device, WGSL
-  fullscreen blit, readback — verified on host Vulkan/DX12 hardware);
+  fullscreen blit, readback — verified on host Vulkan/DX12 hardware and
+  cross-checked for aarch64-linux-android);
   a fully GPU-resident scene renderer behind `render_scene` is the
   remaining rendering work
 - Native effects done: blur/glow/outline/backdrop/smear, puppet warp
