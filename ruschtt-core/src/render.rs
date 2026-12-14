@@ -654,6 +654,215 @@ fn apply_native(off: &mut RgbaImage, id: &str, e: &crate::scene::LayerEffect, t:
     }
 }
 
+/// ParticleSettings from styles.cpp.
+pub fn particle_settings(e: &crate::scene::LayerEffect, t: f32) -> crate::particles::Settings {
+    let v = |name: &str, fb: f32| e.value(name, t, fb);
+    let pick = |name: &str, most: i32| (v(name, 0.0).round() as i32).clamp(0, most);
+    let mut s = crate::particles::Settings::default();
+    s.kind = pick("kind", 8);
+    s.emission = pick("emission", 2);
+    s.colouring = pick("colorMode", 2);
+    s.beat_every = 1 << pick("beats", 2);
+    s.follow = pick("orientation", 1) == 1;
+    s.prewarm = v("prewarm", 1.0) >= 0.5;
+    s.depth = v("depth", 0.0) >= 0.5;
+    s.z_speed = v("zSpeed", 0.0);
+    s.z_spread = v("zSpread", 0.0);
+    s.perspective = v("perspective", 1.0);
+    s.rate = v("rate", 40.0);
+    s.count = v("count", 100.0);
+    s.start = v("start", 0.0);
+    s.every = v("every", 0.0);
+    s.bpm = v("bpm", 120.0);
+    s.lifetime = v("lifetime", 10.0);
+    s.life_variation = v("lifeVariation", 0.2);
+    s.speed = v("speed", 30.0);
+    s.speed_variation = v("speedVariation", 0.5);
+    s.direction = v("direction", 90.0);
+    s.spread = v("spread", 40.0);
+    s.gravity = v("gravity", 300.0);
+    s.wind = v("wind", 0.0);
+    s.drag = v("drag", 1.2);
+    s.swirl = v("swirl", 18.0);
+    s.swirl_speed = v("swirlSpeed", 0.25);
+    s.size = v("size", 1.0);
+    s.size_variation = v("sizeVariation", 0.6);
+    s.end_size = v("endSize", 1.0);
+    s.spin = v("spin", 0.0);
+    s.spin_variation = v("spinVariation", 0.5);
+    s.random_rotation = v("randomRotation", 1.0);
+    s.fade_in = v("fadeIn", 0.05);
+    s.fade_out = v("fadeOut", 0.15);
+    s.twinkle = v("twinkle", 0.0);
+    s.color_variation = v("colorVariation", 0.0);
+    let second = [0x8f as f32 / 255.0, 0xd3 as f32 / 255.0, 1.0];
+    for i in 0..3 {
+        s.color[i] = crate::motion::param_at(e, "color", (i + 1) as i32, t, 1.0);
+        s.color2[i] = crate::motion::param_at(e, "color2", (i + 1) as i32, t, second[i]);
+    }
+    s
+}
+
+fn highest_param(e: &crate::scene::LayerEffect, name: &str, fallback: f32) -> f32 {
+    let Some(p) = e.prop(name) else { return fallback };
+    let a = &p.anim;
+    let mut most = f32::NEG_INFINITY;
+    if !a.value.is_empty() {
+        most = most.max(a.value[0]);
+    }
+    if a.has_lead && !a.lead.v.is_empty() {
+        most = most.max(a.lead.v[0]);
+    }
+    for k in &a.keys {
+        if !k.v.is_empty() {
+            most = most.max(k.v[0]);
+        }
+    }
+    if most > -1e29 { most } else { fallback }
+}
+
+/// DrawParticles (CPU approximation): simulate with the ported particle
+/// system and stamp soft discs; emitter placement uses the current layer
+/// matrix (C++ interpolates placement between steps). Layer-kind sprites
+/// fall back to discs.
+fn draw_particles(off: &mut RgbaImage, layers: &[SceneLayer], l: &SceneLayer, e: &crate::scene::LayerEffect, t: f32, time_ms: f64, opts: &RenderOptions) {
+    let length_ms = (l.end_time - l.start_time).max(1) as f64;
+    let seed = crate::particles::mix(
+        crate::particles::mix((if l.noise_id != 0 { l.noise_id } else { l.id }) as u64)
+            ^ crate::particles::mix((e.value("seed", t, 0.0) as f64 * 1000.0).round() as u64).wrapping_add(0x51ed27),
+    );
+    let unit = (off.w.min(off.h) as f32) / 1080.0;
+    let lm = layer_matrix(layers, l, time_ms);
+    let inv_lm = invert33(&lm);
+    let path = if l.kind == "drawing" {
+        crate::drawing::drawing_bounds(&l.strokes).map(|b| shapes::rect_path(b.0, b.1, b.2, b.3)).unwrap_or_default()
+    } else if l.kind == "text" {
+        match opts.text_path {
+            Some(f) => f(l, t),
+            None => Vec::new(),
+        }
+    } else {
+        shape_path(l, t)
+    };
+    let bounds = shapes::bounds_of(&path).unwrap_or((0.0, 0.0, 0.0, 0.0));
+    let emitter = (e.value("emitter", t, 1.0).round() as i32).clamp(0, 3);
+    let reach = e.value("emitterSize", t, 1.0).max(0.0);
+    let pos_off = [crate::motion::param_at(e, "position", 0, t, 0.0), crate::motion::param_at(e, "position", 1, t, 0.0)];
+    let centre = [(bounds.0 + bounds.2) / 2.0 + pos_off[0], (bounds.1 + bounds.3) / 2.0 + pos_off[1]];
+    // Rim points for outline emitter (512 samples like styles.cpp).
+    let mut rim: Vec<Pt> = Vec::new();
+    if emitter == crate::particles::K_OUTLINE {
+        let contours = flatten(&path);
+        let total: f32 = contours.iter().map(|c| c.windows(2).map(|w| ((w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]))).sum::<f32>()).sum();
+        if total > 0.0 {
+            for i in 0..512 {
+                let d = (i as f32 + 0.5) * total / 512.0;
+                let mut acc = 0.0f32;
+                'outer: for c in &contours {
+                    for w in c.windows(2) {
+                        let seg = (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]);
+                        if acc + seg >= d {
+                            let u = if seg > 0.0 { (d - acc) / seg } else { 0.0 };
+                            rim.push([w[0][0] + (w[1][0] - w[0][0]) * u, w[0][1] + (w[1][1] - w[0][1]) * u]);
+                            break 'outer;
+                        }
+                        acc += seg;
+                    }
+                }
+            }
+        }
+    }
+    let emit = |_born: f64, u: f32, v: f32, direction: f32, x: &mut f32, y: &mut f32| {
+        let mut p = centre;
+        if emitter == crate::particles::K_AREA {
+            p = [p[0] + (u - 0.5) * (bounds.2 - bounds.0) * reach, p[1] + (v - 0.5) * (bounds.3 - bounds.1) * reach];
+        } else if emitter == crate::particles::K_OUTLINE && !rim.is_empty() {
+            p = rim[((u * rim.len() as f32) as usize).min(rim.len() - 1)];
+        } else if emitter == crate::particles::K_LINE {
+            let a = direction.to_radians();
+            let (mut dx, mut dy) = (a.cos(), a.sin());
+            if let Some(im) = &inv_lm {
+                // inverse-map direction through the linear part
+                let o = im.map_point(dx, dy);
+                let o0 = im.map_point(0.0, 0.0);
+                dx = o[0] - o0[0];
+                dy = o[1] - o0[1];
+            }
+            let l2 = (dx * dx + dy * dy).sqrt();
+            let (dx, dy) = if l2 > 0.0 { (dx / l2, dy / l2) } else { (0.0, 1.0) };
+            let across = [-dy, dx];
+            let back = ((dx.abs() * (bounds.2 - bounds.0)).abs() + (dy.abs() * (bounds.3 - bounds.1)).abs()) / 2.0;
+            let half = ((across[0].abs() * (bounds.2 - bounds.0)).abs() + (across[1].abs() * (bounds.3 - bounds.1)).abs()) / 2.0 * reach;
+            p = [p[0] + across[0] * ((2.0 * u - 1.0) * half) - dx * back, p[1] + across[1] * ((2.0 * u - 1.0) * half) - dy * back];
+        }
+        let dev = lm.map_point(p[0], p[1]);
+        *x = dev[0];
+        *y = dev[1];
+    };
+    let mut field = crate::particles::Field {
+        seed,
+        unit,
+        rate_most: highest_param(e, "rate", 40.0),
+        life_most: highest_param(e, "lifetime", 10.0) * (1.0 + highest_param(e, "lifeVariation", 0.2).clamp(0.0, 1.0)),
+        animated: e.props.iter().any(|p| !p.anim.keys.is_empty()),
+        fps: if opts.fps > 0 { opts.fps as f64 } else { 30.0 },
+        origin: l.start_time as f64 / 1000.0,
+        beats: Vec::new(),
+        emit: Some(&emit),
+        ..Default::default()
+    };
+    let at_fn = |s: f64| particle_settings(e, (s * 1000.0 / length_ms) as f32);
+    field.at = Some(&at_fn);
+    let mut list: Vec<crate::particles::Particle> = Vec::new();
+    crate::particles::simulate(&field, (l.stepped_ms(time_ms) - l.start_time as f64).max(0.0) / 1000.0, 1, &mut list);
+    if list.is_empty() {
+        return;
+    }
+    let look = particle_settings(e, t);
+    let blend_mode = match e.value("blend", t, 0.0).round() as i32 {
+        1 => "linear-dodge",
+        2 => "screen",
+        _ => "normal",
+    };
+    let tint_amt = if look.kind == crate::particles::K_LAYER {
+        e.value("tint", t, 0.0).clamp(0.0, 1.0)
+    } else {
+        1.0
+    };
+    const SPRITE_SIZES: [f32; 8] = [18.0, 36.0, 28.0, 44.0, 16.0, 34.0, 30.0, 30.0];
+    let sprite_scale = 96.0 / (SPRITE_SIZES[(look.kind.clamp(0, 7)) as usize] * unit.max(1e-6));
+    for p in &list {
+        let scale = p.size / sprite_scale.max(1e-6);
+        let r = (scale * 96.0).clamp(0.5, 400.0);
+        let (x0, y0) = (((p.x - r).floor() as i32).max(0), ((p.y - r).floor() as i32).max(0));
+        let (x1, y1) = (((p.x + r).ceil() as i32).min(off.w as i32), ((p.y + r).ceil() as i32).min(off.h as i32));
+        for y in y0..y1 {
+            for x in x0..x1 {
+                let d = (((x as f32 + 0.5 - p.x).powi(2) + (y as f32 + 0.5 - p.y).powi(2)).sqrt()) / r;
+                if d >= 1.0 {
+                    continue;
+                }
+                let fall = (1.0 - d) * (1.0 - d);
+                let a = (p.alpha * fall).clamp(0.0, 1.0);
+                if a <= 0.0 {
+                    continue;
+                }
+                let cr = 1.0 + (p.r - 1.0) * tint_amt;
+                let cg = 1.0 + (p.g - 1.0) * tint_amt;
+                let cb = 1.0 + (p.b - 1.0) * tint_amt;
+                let src = [
+                    (look.color[0].clamp(0.0, 1.0) * cr.clamp(0.0, 2.0) * 255.0).round().clamp(0.0, 255.0) as u8,
+                    (look.color[1].clamp(0.0, 1.0) * cg.clamp(0.0, 2.0) * 255.0).round().clamp(0.0, 255.0) as u8,
+                    (look.color[2].clamp(0.0, 1.0) * cb.clamp(0.0, 2.0) * 255.0).round().clamp(0.0, 255.0) as u8,
+                    (a * 255.0).round() as u8,
+                ];
+                let dst = off.get(x as usize, y as usize);
+                off.set(x as usize, y as usize, styles::composite_pixel(blend_mode, src, dst, 1.0));
+            }
+        }
+    }
+}
+
 fn draw_shape_layer(layers: &[SceneLayer], l: &SceneLayer, time_ms: f64, img: &mut RgbaImage, opts: &RenderOptions, clip: Option<&RgbaImage>) {
     let t = l.local_time(time_ms);
     let opacity = layer_opacity(l, time_ms);
@@ -672,7 +881,7 @@ fn draw_shape_layer(layers: &[SceneLayer], l: &SceneLayer, time_ms: f64, img: &m
             .collect(),
         None => Vec::new(),
     };
-    let has_scatter = l.effects.iter().any(|e| !e.hidden && (e.id == "absent.scatter3d" || e.id == "absent.fracture3d"));
+    let has_scatter = l.effects.iter().any(|e| !e.hidden && (e.id == "absent.scatter3d" || e.id == "absent.fracture3d" || e.id == "absent.particles"));
     let needs_offscreen = has_native || has_backdrop || has_scatter || !sksl_defs.is_empty() || styles::shadow_on(&l.shadow) || !l.borders.is_empty();
     if !needs_offscreen {
         return draw_shape_layer_direct(layers, l, time_ms, img, opts, clip);
@@ -740,13 +949,14 @@ fn draw_shape_layer(layers: &[SceneLayer], l: &SceneLayer, time_ms: f64, img: &m
             apply_native(&mut off, &e.id, e, t, l, time_ms, &lm);
         }
     }
+    // Particles over the layer content.
+    if let Some(pe) = l.effects.iter().find(|e| !e.hidden && e.id == "absent.particles") {
+        draw_particles(&mut off, layers, l, pe, t, time_ms, opts);
+        let _ = &lm;
+    }
+
     // Scatter/fracture 3D pieces over the rendered layer.
-    if has_scatter {
-        let e = l
-            .effects
-            .iter()
-            .find(|e| !e.hidden && (e.id == "absent.scatter3d" || e.id == "absent.fracture3d"))
-            .unwrap();
+    if let Some(e) = l.effects.iter().find(|e| !e.hidden && (e.id == "absent.scatter3d" || e.id == "absent.fracture3d")) {
         let getter = |name: &str, _i: i32, fb: f32| -> f32 {
             let v = e.value(name, t, fb);
             if v.is_finite() { v } else { fb }
@@ -1897,6 +2107,28 @@ mod tests {
         let img = render_scene(&layers, 0.0, 40, 40, &RenderOptions::default());
         let red = (0..40).flat_map(|y| (0..40).map(move |x| (x, y))).filter(|&(x, y)| img.get(x as usize, y as usize)[0] > 100).count();
         assert!(red > 30, "red={red}");
+    }
+
+    #[test]
+    fn particles_effect_draws() {
+        let layers = scene(
+            "<scene width=\"60\" height=\"60\" fps=\"30\">\
+             <shape id=\"1\" startTime=\"0\" endTime=\"10000\" s=\".rect\">\
+             <property name=\"size\" type=\"point\" value=\"10,10\"/>\
+             <transform><location value=\"30,30,0\"/></transform>\
+             <fillColor value=\"#FF000000\"/>\
+             <effect id=\"absent.particles\">\
+             <property name=\"rate\" value=\"20\"/><property name=\"lifetime\" value=\"2\"/>\
+             <property name=\"speed\" value=\"20\"/><property name=\"size\" value=\"2\"/>\
+             <property name=\"color\" type=\"color\" value=\"#FFFFFFFF\"/></effect></shape></scene>",
+        );
+        let img = render_scene(&layers, 1000.0, 60, 60, &RenderOptions::default());
+        // black rect center, particles around: some non-black pixels outside rect exist
+        let lit = (0..60).flat_map(|y| (0..60).map(move |x| (x, y))).filter(|&(x, y)| {
+            let c = img.get(x as usize, y as usize);
+            c[0] > 10 && !(x >= 20 && x < 40 && y >= 20 && y < 40)
+        }).count();
+        assert!(lit > 0, "no particle pixels");
     }
 
     #[test]
