@@ -30,6 +30,128 @@ fn load_catalogue() -> std::collections::HashMap<String, core::effects::EffectDe
     map
 }
 
+// Schnitt's root screens (MainActivity.setContent), ported to Rust.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Screen {
+    Home,
+    Editor,
+    Export,
+    Settings,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum HomePage {
+    Projects,
+    Templates,
+    Tools,
+    Community,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum EditorPanel {
+    Tools,
+    Transform,
+    FillColor,
+    Shape,
+    EditText,
+    BorderShadow,
+    Opacity,
+    Effects,
+    Camera,
+    Crop,
+    Speed,
+}
+
+impl EditorPanel {
+    const ALL: [EditorPanel; 11] = [
+        EditorPanel::Tools,
+        EditorPanel::Transform,
+        EditorPanel::FillColor,
+        EditorPanel::Shape,
+        EditorPanel::EditText,
+        EditorPanel::BorderShadow,
+        EditorPanel::Opacity,
+        EditorPanel::Effects,
+        EditorPanel::Camera,
+        EditorPanel::Crop,
+        EditorPanel::Speed,
+    ];
+    fn title(self) -> &'static str {
+        match self {
+            EditorPanel::Tools => "Layer tools",
+            EditorPanel::Transform => "Transform",
+            EditorPanel::FillColor => "Fill & Color",
+            EditorPanel::Shape => "Shape Options",
+            EditorPanel::EditText => "Edit Text",
+            EditorPanel::BorderShadow => "Frame & Shadow",
+            EditorPanel::Opacity => "Opacity",
+            EditorPanel::Effects => "Effects",
+            EditorPanel::Camera => "Camera Options",
+            EditorPanel::Crop => "Crop",
+            EditorPanel::Speed => "Time Remapping",
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum ExportKind {
+    Video,
+    ImageSequence,
+    Audio,
+    Bundle,
+}
+
+#[derive(Debug)]
+struct UiState {
+    screen: Screen,
+    home_page: HomePage,
+    assets_tab: bool,
+    settings_drawer: bool,
+    add_open: bool,
+    add_tab: usize,
+    panel: Option<EditorPanel>,
+    trim_mode: usize,
+    beat_snap: bool,
+    export_kind: ExportKind,
+    export_quality: usize,
+    export_running: bool,
+    export_done: bool,
+    toast: Option<(String, Instant)>,
+    scroll: usize,
+}
+
+impl UiState {
+    fn new() -> UiState {
+        UiState {
+            screen: Screen::Home,
+            home_page: HomePage::Projects,
+            assets_tab: false,
+            settings_drawer: false,
+            add_open: false,
+            add_tab: 0,
+            panel: None,
+            trim_mode: 0,
+            beat_snap: false,
+            export_kind: ExportKind::Video,
+            export_quality: 1,
+            export_running: false,
+            export_done: false,
+            toast: None,
+            scroll: 0,
+        }
+    }
+    fn toast(&mut self, msg: impl Into<String>) {
+        self.toast = Some((msg.into(), Instant::now()));
+    }
+    fn toast_expired(&self) -> bool {
+        self.toast.as_ref().map(|(_, t)| t.elapsed() > Duration::from_secs(3)).unwrap_or(true)
+    }
+}
+
+const TRIM_MODES: [&str; 4] = ["Standard", "Ripple", "Rolling", "Slip"];
+const ADD_TABS: [&str; 6] = ["Shape", "Media", "Audio", "Object / Asset", "Template", "Tools"];
+const QUICK_TILES: [&str; 5] = ["Freehand Brush", "Pen Tool", "Text", "Captions", "Adjustment"];
+
 #[derive(Clone, Copy, PartialEq)]
 struct Rgb(u8, u8, u8);
 
@@ -86,6 +208,7 @@ struct App {
     update_msg: Option<String>,
     latest_release: Option<core::updates::ReleaseInfo>,
     effect_defs: std::collections::HashMap<String, core::effects::EffectDefinition>,
+    ui: UiState,
 }
 
 fn export_rect(w: f32, h: f32, s: f32) -> Rect {
@@ -160,6 +283,7 @@ impl App {
             update_msg: None,
             latest_release: None,
             effect_defs: load_catalogue(),
+            ui: UiState::new(),
         }
     }
 
@@ -259,9 +383,46 @@ impl App {
         }
     }
 
-    fn on_tap(&mut self, x: f32, y: f32, w: f32, h: f32) {
+    fn on_tap_editor(&mut self, x: f32, y: f32, w: f32, h: f32) {
         let s = (w / 400.0).clamp(0.7, 2.0);
-        let _ = s;
+        let px = |v: f32| (v * s).round();
+        // EditorTopBar actions.
+        if y < px(52.0) {
+            if x < px(34.0) { self.ui.screen = Screen::Home; return; }
+            if x >= w - px(190.0) && x < w - px(156.0) { self.ui.add_open = true; return; }
+            if x >= w - px(156.0) && x < w - px(148.0) { self.ui.settings_drawer = true; return; }
+            if x >= w - px(148.0) { self.ui.screen = Screen::Export; return; }
+            return;
+        }
+        // Timeline toolbar pills.
+        let tl = timeline_rect(w, h);
+        if y >= tl.y - px(28.0) && y < tl.y - px(2.0) {
+            if x >= w - px(170.0) && x < w - px(66.0) {
+                self.ui.trim_mode = (self.ui.trim_mode + 1) % TRIM_MODES.len();
+                self.ui.toast(TRIM_MODES[self.ui.trim_mode]);
+                return;
+            }
+            if x >= w - px(60.0) {
+                self.ui.beat_snap = !self.ui.beat_snap;
+                self.ui.toast(if self.ui.beat_snap { "Beat snap on" } else { "Beat snap off" });
+                return;
+            }
+        }
+        // Inspector tab strip (aligned with preview).
+        let pv = preview_rect(w, h);
+        let panel_y = pv.y + pv.height + px(14.0);
+        let tab_y = panel_y + px(28.0);
+        if y >= tab_y && y < tab_y + px(30.0) {
+            let tab_w = px(76.0);
+            let mut tx = pv.x + px(8.0);
+            for p in EditorPanel::ALL {
+                if x >= tx && x <= tx + tab_w {
+                    self.ui.panel = if self.ui.panel == Some(p) { None } else { Some(p) };
+                    return;
+                }
+                tx += tab_w + px(6.0);
+            }
+        }
         let play = controls_rect(w, h, s);
         if rect_contains(play, x, y) {
             self.playing = !self.playing;
@@ -314,23 +475,56 @@ impl App {
         let (w, h) = (width as f32, height as f32);
         let mut fb = Framebuffer { buf, w: width as usize, h: height as usize };
         fb.fill(BG);
+        match self.ui.screen {
+            Screen::Home => draw_home(self, &mut fb, w, h),
+            Screen::Editor => self.render_editor(&mut fb, w, h),
+            Screen::Export => draw_export(self, &mut fb, w, h),
+            Screen::Settings => draw_settings(self, &mut fb, w, h),
+        }
+        if self.ui.add_open {
+            draw_add_popup(self, &mut fb, w, h);
+        }
+        if self.ui.settings_drawer {
+            draw_settings_drawer(self, &mut fb, w, h);
+        }
+        if let Some((msg, _)) = &self.ui.toast {
+            let r = Rect { x: w * 0.08, y: h - 116.0, width: w * 0.84, height: 40.0 };
+            fb.rounded(r, 8.0, PANEL2);
+            draw_text(&mut fb, self.font.as_ref(), msg, r.x + 12.0, r.y + 11.0, 14.0, INK);
+        }
+    }
 
+    fn on_tap(&mut self, x: f32, y: f32, w: f32, h: f32) {
+        if self.ui.add_open {
+            tap_add_popup(self, x, y, w, h);
+            return;
+        }
+        if self.ui.settings_drawer {
+            tap_settings_drawer(self, x, y, w, h);
+            return;
+        }
+        match self.ui.screen {
+            Screen::Home => tap_home(self, x, y, w, h),
+            Screen::Editor => self.on_tap_editor(x, y, w, h),
+            Screen::Export => tap_export(self, x, y, w, h),
+            Screen::Settings => tap_settings(self, x, y, w, h),
+        }
+    }
+
+    fn render_editor(&self, mut fb: &mut Framebuffer, w: f32, h: f32) {
         let s = (w / 400.0).clamp(0.7, 2.0);
         let px = |v: f32| (v * s).round();
 
-        // Top bar.
+        // EditorTopBar (Schnitt): back, name field, tool badges, settings,
+        // add layer, Export & Share.
         fb.rect(0.0, 0.0, w, px(52.0), PANEL);
-        draw_text(&mut fb, self.font.as_ref(), "Ruschtt", px(14.0), px(15.0), px(21.0), GREEN);
-        let subtitle = format!("100% Rust  •  {}", core::CORE_VERSION.split('(').next().unwrap_or("").trim());
-        let upd_r = updates_rect(w, h, s);
-        let status = self.update_msg.as_deref().unwrap_or(&subtitle);
-        let max_status_chars = (((upd_r.x - px(14.0)) / (px(11.0) * 0.5)).max(12.0) as usize).min(72);
-        let status: String = status.chars().take(max_status_chars).collect();
-        let status_color = if self.latest_release.is_some() { GREEN } else { MUTED };
-        draw_text(&mut fb, self.font.as_ref(), &status, px(14.0), px(36.0), px(11.0), status_color);
-        fb.rounded(upd_r, 8.0 * s, if self.latest_release.is_some() { GREEN_D } else { PANEL2 });
-        let upd_label = if self.latest_release.is_some() { "Get update" } else { "Update" };
-        draw_text(&mut fb, self.font.as_ref(), upd_label, upd_r.x + px(10.0), upd_r.y + px(10.0), px(14.0), INK);
+        draw_text(&mut fb, self.font.as_ref(), "<", px(14.0), px(13.0), px(22.0), MUTED);
+        draw_text(&mut fb, self.font.as_ref(), "New Project 4", px(44.0), px(16.0), px(18.0), INK);
+        draw_text(&mut fb, self.font.as_ref(), "+", w - px(190.0), px(15.0), px(20.0), MUTED);
+        draw_text(&mut fb, self.font.as_ref(), "#", w - px(156.0), px(15.0), px(20.0), MUTED);
+        let share_r = Rect { x: w - px(148.0), y: px(8.0), width: px(138.0), height: px(36.0) };
+        fb.rounded(share_r, 8.0 * s, GREEN_D);
+        draw_text(&mut fb, self.font.as_ref(), "Export & Share", share_r.x + px(10.0), share_r.y + px(10.0), px(13.0), INK);
 
         // Preview area: CPU-rendered scene (ruschtt-core render.rs) at
         // quarter resolution, blitted into the preview rect.
@@ -418,8 +612,75 @@ impl App {
             draw_text(&mut fb, self.font.as_ref(), &info, pv.x + 12.0, pv.y + pv.height - px(26.0), px(13.0), INK);
         }
 
-        // Controls row.
+        // LowerPanels: layer list + inspector tabs (Schnitt EditorPanel).
         let play_r = controls_rect(w, h, s);
+        let panel_y = pv.y + pv.height + px(14.0);
+        let panel_h = play_r.y - panel_y - px(10.0);
+        if panel_h > px(80.0) {
+            fb.rect(pv.x, panel_y, pv.width, panel_h, PANEL);
+            draw_text(&mut fb, self.font.as_ref(), "Layers", pv.x + px(10.0), panel_y + px(8.0), px(13.0), MUTED);
+            let tab_y = panel_y + px(28.0);
+            let tab_w = px(76.0);
+            let tab_h = px(30.0);
+            let mut tx = pv.x + px(8.0);
+            for (i, p) in EditorPanel::ALL.iter().enumerate() {
+                if tx + tab_w > pv.x + pv.width - px(8.0) { break; }
+                let on = self.ui.panel == Some(*p);
+                fb.rounded(Rect { x: tx, y: tab_y, width: tab_w, height: tab_h }, 6.0 * s, if on { GREEN_D } else { PANEL2 });
+                let short = match p {
+                    EditorPanel::Tools => "Tools",
+                    EditorPanel::Transform => "Transform",
+                    EditorPanel::FillColor => "Fill",
+                    EditorPanel::Shape => "Shape",
+                    EditorPanel::EditText => "Text",
+                    EditorPanel::BorderShadow => "Frame",
+                    EditorPanel::Opacity => "Opacity",
+                    EditorPanel::Effects => "Effects",
+                    EditorPanel::Camera => "Camera",
+                    EditorPanel::Crop => "Crop",
+                    EditorPanel::Speed => "Speed",
+                };
+                draw_text(&mut fb, self.font.as_ref(), short, tx + px(6.0), tab_y + px(8.0), px(11.0), INK);
+                let _ = i;
+                tx += tab_w + px(6.0);
+            }
+            let content_y = tab_y + tab_h + px(10.0);
+            if let Some(p) = self.ui.panel {
+                draw_text(&mut fb, self.font.as_ref(), p.title(), pv.x + px(12.0), content_y, px(15.0), GREEN);
+                let fields: &[(&str, &str)] = match p {
+                    EditorPanel::Transform => &[("Position", "0, 0"), ("Scale", "100%"), ("Rotation", "0°"), ("Anchor", "0, 0")],
+                    EditorPanel::FillColor => &[("Color", "#E0524D"), ("Gradient", "Off"), ("Opacity", "100%")],
+                    EditorPanel::Shape => &[("Type", "Rectangle"), ("Size", "700, 700"), ("Corners", "0")],
+                    EditorPanel::EditText => &[("Content", "Ruschtt"), ("Font", "Default"), ("Size", "90")],
+                    EditorPanel::BorderShadow => &[("Border", "0"), ("Shadow", "Off"), ("Blur", "0")],
+                    EditorPanel::Opacity => &[("Opacity", "100%"), ("Blend", "Normal")],
+                    EditorPanel::Effects => &[("Effects", "0"), ("Add effect", "+")],
+                    EditorPanel::Camera => &[("View Angle", "35mm"), ("Focus", "Auto"), ("Blur", "0")],
+                    EditorPanel::Crop => &[("Left", "0"), ("Top", "0"), ("Right", "1"), ("Bottom", "1")],
+                    EditorPanel::Speed => &[("Speed", "1.0x"), ("Time", "0:00")],
+                    EditorPanel::Tools => &[("Layer tools", "Select, Transform, Pen, Text")],
+                };
+                let mut fy = content_y + px(24.0);
+                for (name, value) in fields {
+                    draw_text(&mut fb, self.font.as_ref(), name, pv.x + px(14.0), fy, px(13.0), MUTED);
+                    draw_text(&mut fb, self.font.as_ref(), value, pv.x + pv.width - px(100.0), fy, px(13.0), INK);
+                    fy += px(24.0);
+                }
+            } else {
+                let mut ly = content_y;
+                for (i, l) in self.model_layers.iter().take(4).enumerate() {
+                    let txt = if l.label().is_empty() { l.kind().to_string() } else { l.label() };
+                    let color = if i == self.selected { GREEN } else { MUTED };
+                    draw_text(&mut fb, self.font.as_ref(), &format!("{}  {}", if i == self.selected { ">" } else { " " }, txt), pv.x + px(14.0), ly, px(13.0), color);
+                    ly += px(22.0);
+                }
+            }
+        }
+
+        // PlayBar: Undo / Redo / Skip back / Play / Skip forward /
+        // Copy and paste / Preview mode.
+        draw_text(&mut fb, self.font.as_ref(), "Undo", px(14.0), play_r.y + px(12.0), px(10.0), MUTED);
+        draw_text(&mut fb, self.font.as_ref(), "Redo", px(50.0), play_r.y + px(12.0), px(10.0), MUTED);
         let play_color = if self.playing { GREEN_D } else { PANEL2 };
         fb.rounded(play_r, 10.0 * s, play_color);
         let glyph = if self.playing { "||" } else { ">" };
@@ -427,6 +688,8 @@ impl App {
 
         let tc = core::textanim::format_timecode(self.time, 30.0, core::textanim::K_HMSF);
         draw_text(&mut fb, self.font.as_ref(), &tc, play_r.x + play_r.width + px(14.0), play_r.y + px(12.0), px(17.0), INK);
+        draw_text(&mut fb, self.font.as_ref(), ">|", play_r.x + play_r.width + px(120.0), play_r.y + px(12.0), px(12.0), MUTED);
+        draw_text(&mut fb, self.font.as_ref(), "Paste", play_r.x + play_r.width + px(160.0), play_r.y + px(12.0), px(10.0), MUTED);
 
         let speed_r = speed_rect(w, h, s);
         fb.rounded(speed_r, 8.0 * s, PANEL2);
@@ -444,6 +707,12 @@ impl App {
         let tl = timeline_rect(w, h);
         fb.rect(tl.x, tl.y, tl.width, tl.height, PANEL);
         draw_text(&mut fb, self.font.as_ref(), "Timeline", tl.x + px(10.0), tl.y - px(24.0), px(13.0), MUTED);
+        let trim_r = Rect { x: w - px(170.0), y: tl.y - px(28.0), width: px(104.0), height: px(26.0) };
+        fb.rounded(trim_r, 5.0 * s, PANEL2);
+        draw_text(&mut fb, self.font.as_ref(), TRIM_MODES[self.ui.trim_mode], trim_r.x + px(8.0), trim_r.y + px(5.0), px(11.0), INK);
+        let snap_r = Rect { x: w - px(60.0), y: tl.y - px(28.0), width: px(52.0), height: px(26.0) };
+        fb.rounded(snap_r, 5.0 * s, if self.ui.beat_snap { GREEN_D } else { PANEL2 });
+        draw_text(&mut fb, self.font.as_ref(), "Beat", snap_r.x + px(8.0), snap_r.y + px(5.0), px(11.0), INK);
         let lane_h = tl.height / 3.0;
         let starts = [0.02f32, 0.15, 0.05];
         let widths = [0.38f32, 0.30, 0.5];
@@ -500,6 +769,425 @@ impl App {
             px(12.0),
             MUTED,
         );
+    }
+}
+
+// ---- Schnitt screen ports (Home / Export / Settings / panels) ----------------
+
+fn sc() -> f32 {
+    // All screens use the same scale as the original editor shell.
+    1.0
+}
+
+fn ui_scale(w: f32) -> f32 {
+    (w / 400.0).clamp(0.7, 2.0)
+}
+
+fn button(fb: &mut Framebuffer, font: Option<&fontdue::Font>, r: Rect, label: &str, on: bool) {
+    fb.rounded(r, 8.0, if on { GREEN_D } else { PANEL2 });
+    draw_text(fb, font, label, r.x + 10.0, r.y + (r.height - 16.0) * 0.5 + 2.0, 14.0, INK);
+}
+
+fn row(fb: &mut Framebuffer, app: &App, text: &str, sub: &str, y: f32, w: f32, h: f32, accent: Option<Rgb>) {
+    let r = Rect { x: 10.0, y, width: w - 20.0, height: h };
+    fb.rounded(r, 6.0, PANEL);
+    if let Some(c) = accent {
+        fb.rect(r.x, r.y, 4.0, r.height, c);
+    }
+    draw_text(fb, app.font.as_ref(), text, r.x + 14.0, r.y + 12.0, 16.0, INK);
+    if !sub.is_empty() {
+        draw_text(fb, app.font.as_ref(), sub, r.x + 14.0, r.y + 36.0, 12.0, MUTED);
+    }
+}
+
+fn draw_home(app: &App, fb: &mut Framebuffer, w: f32, h: f32) {
+    let s = ui_scale(w);
+    let top = 52.0 * s;
+    // TopBar: menu, title, search, settings gear.
+    fb.rect(0.0, 0.0, w, top, PANEL);
+    draw_text(fb, app.font.as_ref(), "=", 14.0 * s, 14.0 * s, 22.0 * s, MUTED);
+    draw_text(fb, app.font.as_ref(), "Ruschtt", 46.0 * s, 14.0 * s, 21.0 * s, GREEN);
+    draw_text(fb, app.font.as_ref(), "Search projects and assets", 150.0 * s, 18.0 * s, 12.0 * s, MUTED);
+    draw_text(fb, app.font.as_ref(), "#", w - 30.0 * s, 14.0 * s, 20.0 * s, MUTED);
+
+    // Chips: Projects / Assets (only on the Projects page).
+    let chips_y = top + 6.0 * s;
+    let chip_h = 34.0 * s;
+    if app.ui.home_page == HomePage::Projects {
+        button(fb, app.font.as_ref(), Rect { x: 10.0 * s, y: chips_y, width: 92.0 * s, height: chip_h }, "Projects", !app.ui.assets_tab);
+        button(fb, app.font.as_ref(), Rect { x: 108.0 * s, y: chips_y, width: 80.0 * s, height: chip_h }, "Assets", app.ui.assets_tab);
+    } else {
+        let label = match app.ui.home_page {
+            HomePage::Templates => "Templates",
+            HomePage::Tools => "Tools",
+            HomePage::Community => "Community",
+            HomePage::Projects => "Projects",
+        };
+        draw_text(fb, app.font.as_ref(), label, 14.0 * s, chips_y + 10.0 * s, 20.0 * s, INK);
+    }
+
+    let nav_h = 64.0 * s;
+    let body_y = chips_y + chip_h + 8.0 * s;
+    let body_h = h - body_y - nav_h;
+
+    if app.ui.home_page == HomePage::Projects && !app.ui.assets_tab {
+        // ProjectsPane: project cards.
+        let projects = [
+            ("New Project 4", "1080x1920 · 30 fps · 00:30", Rgb(84, 160, 255)),
+            ("My Video", "1080x1920 · 30 fps · 01:12", Rgb(176, 132, 255)),
+            ("Summer Edit", "1920x1080 · 60 fps · 02:45", Rgb(255, 178, 84)),
+            ("Untitled", "720x1280 · 30 fps · 00:15", Rgb(96, 205, 190)),
+        ];
+        draw_text(fb, app.font.as_ref(), "Your projects", 14.0 * s, body_y + 4.0 * s, 14.0 * s, MUTED);
+        let mut y = body_y + 26.0 * s;
+        for (i, (name, info, color)) in projects.iter().enumerate() {
+            if y + 76.0 * s > body_y + body_h {
+                break;
+            }
+            let r = Rect { x: 10.0 * s, y, width: w - 20.0 * s, height: 72.0 * s };
+            fb.rounded(r, 8.0, PANEL);
+            fb.rounded(Rect { x: r.x + 8.0 * s, y: y + 8.0 * s, width: 56.0 * s, height: 56.0 * s }, 4.0, *color);
+            draw_text(fb, app.font.as_ref(), name, r.x + 74.0 * s, y + 18.0 * s, 18.0 * s, INK);
+            draw_text(fb, app.font.as_ref(), info, r.x + 74.0 * s, y + 42.0 * s, 12.0 * s, MUTED);
+            draw_text(fb, app.font.as_ref(), if i == 0 { ">" } else { "..." }, r.x + r.width - 26.0 * s, y + 26.0 * s, 18.0 * s, MUTED);
+            y += 80.0 * s;
+        }
+    } else if app.ui.home_page == HomePage::Projects {
+        let items = [
+            ("Effects Library", "Effects, presets and looks"),
+            ("Brushes", "Freehand and shape brushes"),
+            ("Sounds", "Audio library"),
+            ("Fonts", "Installed and custom fonts"),
+            ("Templates", "Ready-made project templates"),
+        ];
+        draw_text(fb, app.font.as_ref(), "Assets", 14.0 * s, body_y + 4.0 * s, 14.0 * s, MUTED);
+        let mut y = body_y + 26.0 * s;
+        for (name, sub) in items {
+            if y + 60.0 * s > body_y + body_h { break; }
+            row(fb, app, name, sub, y, w, 54.0 * s, Some(GREEN));
+            y += 60.0 * s;
+        }
+    } else if app.ui.home_page == HomePage::Tools {
+        let tools = [
+            ("Enhance image", "Upscale and sharpen stills"),
+            ("Compress video", "Reduce file size"),
+            ("Extract audio", "Pull audio from video"),
+            ("Merge videos", "Join clips together"),
+            ("Split layers", "Split selected layers"),
+            ("Trim video", "Trim a clip"),
+            ("GIF maker", "Video to GIF"),
+            ("Depth map", "Generate a depth map"),
+        ];
+        let mut y = body_y + 6.0 * s;
+        for (name, sub) in tools {
+            if y + 58.0 * s > body_y + body_h { break; }
+            row(fb, app, name, sub, y, w, 52.0 * s, None);
+            y += 58.0 * s;
+        }
+    } else if app.ui.home_page == HomePage::Templates {
+        let items = [
+            ("Basic cuts", "Simple video template"),
+            ("Text intro", "Animated title"),
+            ("Slideshow", "Photo slideshow"),
+            ("Caption pack", "Captions and subtitles"),
+        ];
+        let mut y = body_y + 6.0 * s;
+        for (name, sub) in items {
+            if y + 58.0 * s > body_y + body_h { break; }
+            row(fb, app, name, sub, y, w, 52.0 * s, Some(Rgb(176, 132, 255)));
+            y += 58.0 * s;
+        }
+    } else {
+        row(fb, app, "Schnitt Community", "Presets, templates and plugins", body_y + 6.0 * s, w, 54.0 * s, Some(GREEN));
+        row(fb, app, "Community Presets", "Browse shared presets", body_y + 66.0 * s, w, 54.0 * s, None);
+        row(fb, app, "Plugins", "Extend the editor", body_y + 126.0 * s, w, 54.0 * s, None);
+        row(fb, app, "Community Guidelines", "Be kind and constructive", body_y + 186.0 * s, w, 54.0 * s, None);
+    }
+
+    // BottomBar: Projects, Community, [+], Templates, Tools.
+    let by = h - nav_h;
+    fb.rect(0.0, by, w, nav_h, PANEL);
+    let items = [HomePage::Projects, HomePage::Community, HomePage::Projects, HomePage::Templates, HomePage::Tools];
+    let labels = ["Projects", "Community", "+", "Templates", "Tools"];
+    let slot = w / 5.0;
+    for (i, (page, label)) in items.iter().zip(labels.iter()).enumerate() {
+        let cx = slot * (i as f32 + 0.5);
+        let active = i != 2 && *page == app.ui.home_page;
+        if i == 2 {
+            fb.circle(cx, by + 26.0 * s, 20.0 * s, GREEN);
+            draw_text(fb, app.font.as_ref(), "+", cx - 7.0 * s, by + 14.0 * s, 26.0 * s, Rgb(10, 12, 16));
+        } else {
+            let color = if active { GREEN } else { MUTED };
+            draw_text(fb, app.font.as_ref(), label, cx - 30.0 * s, by + 24.0 * s, 12.0 * s, color);
+        }
+    }
+}
+
+fn export_card(app: &App, fb: &mut Framebuffer, y: f32, w: f32, label: &str, value: &str) {
+    let s = ui_scale(w);
+    let r = Rect { x: 12.0 * s, y, width: w - 24.0 * s, height: 56.0 * s };
+    fb.rounded(r, 8.0, PANEL);
+    draw_text(fb, app.font.as_ref(), label, r.x + 14.0 * s, r.y + 10.0 * s, 16.0 * s, MUTED);
+    draw_text(fb, app.font.as_ref(), value, r.x + 14.0 * s, r.y + 32.0 * s, 14.0 * s, INK);
+    draw_text(fb, app.font.as_ref(), ">", r.x + r.width - 26.0 * s, r.y + 18.0 * s, 18.0 * s, MUTED);
+}
+
+fn draw_export(app: &App, fb: &mut Framebuffer, w: f32, h: f32) {
+    let s = ui_scale(w);
+    let top = 52.0 * s;
+    fb.rect(0.0, 0.0, w, top, PANEL);
+    draw_text(fb, app.font.as_ref(), "<", 14.0 * s, 13.0 * s, 22.0 * s, MUTED);
+    draw_text(fb, app.font.as_ref(), "Export Project", 48.0 * s, 15.0 * s, 20.0 * s, INK);
+    if app.ui.export_done {
+        draw_text(fb, app.font.as_ref(), "Done", w - 70.0 * s, 16.0 * s, 16.0 * s, GREEN);
+    }
+    let mut y = top + 16.0 * s;
+    draw_text(fb, app.font.as_ref(), "Info", 14.0 * s, y, 16.0 * s, GREEN);
+    y += 24.0 * s;
+    draw_text(fb, app.font.as_ref(), "Available space: 1.2 GB", 14.0 * s, y, 13.0 * s, MUTED);
+    y += 18.0 * s;
+    draw_text(fb, app.font.as_ref(), "Estimated file size: 4.8 MB", 14.0 * s, y, 13.0 * s, MUTED);
+    y += 28.0 * s;
+
+    let kinds = [ExportKind::Video, ExportKind::ImageSequence, ExportKind::Audio, ExportKind::Bundle];
+    let names = ["Video", "Image Sequence", "Audio", "Project Bundle"];
+    for (kind, name) in kinds.iter().zip(names.iter()) {
+        button(fb, app.font.as_ref(), Rect { x: 12.0 * s, y, width: 84.0 * s, height: 34.0 * s }, name, *kind == app.ui.export_kind);
+        y += 42.0 * s;
+    }
+    y += 8.0 * s;
+
+    if app.ui.export_done {
+        draw_text(fb, app.font.as_ref(), "Export complete", 14.0 * s, y, 20.0 * s, GREEN);
+        y += 30.0 * s;
+        for name in ["Share Video", "Share Project XML", "Done"] {
+            button(fb, app.font.as_ref(), Rect { x: 12.0 * s, y, width: w - 24.0 * s, height: 46.0 * s }, name, false);
+            y += 52.0 * s;
+        }
+    } else if app.ui.export_running {
+        draw_text(fb, app.font.as_ref(), "Exporting…", 14.0 * s, y, 18.0 * s, INK);
+        y += 24.0 * s;
+        let r = Rect { x: 12.0 * s, y, width: w - 24.0 * s, height: 12.0 * s };
+        fb.rounded(r, 6.0, PANEL2);
+        fb.rounded(Rect { x: r.x, y: r.y, width: r.width * 0.42, height: r.height }, 6.0, GREEN);
+        y += 32.0 * s;
+        button(fb, app.font.as_ref(), Rect { x: 12.0 * s, y, width: 120.0 * s, height: 44.0 * s }, "Pause", false);
+    } else {
+        export_card(app, fb, y, w, "Export Resolution", "1080x1920");
+        y += 62.0 * s;
+        export_card(app, fb, y, w, "Codec", "H.264");
+        y += 62.0 * s;
+        export_card(app, fb, y, w, "Frame Rate", "30 fps");
+        y += 62.0 * s;
+        export_card(app, fb, y, w, "Frame Interpolation", "Off");
+        y += 62.0 * s;
+        export_card(app, fb, y, w, "Motion Blur", "Off");
+        y += 62.0 * s;
+        export_card(app, fb, y, w, "Quality", if app.ui.export_quality == 0 { "Low" } else { "High" });
+        y += 62.0 * s;
+        export_card(app, fb, y, w, "Format", "MP4");
+        y += 70.0 * s;
+        button(fb, app.font.as_ref(), Rect { x: 12.0 * s, y, width: w - 24.0 * s, height: 50.0 * s }, "Export", true);
+    }
+}
+
+const SETTINGS_ITEMS: [&str; 12] = [
+    "Check for Update",
+    "What's new",
+    "Auto-check",
+    "Advanced settings",
+    "Select your theme",
+    "Language",
+    "Extras",
+    "Help",
+    "Start the tutorial",
+    "About",
+    "Report issue · Suggest a feature",
+    "Crash logs",
+];
+
+fn settings_list(app: &App, fb: &mut Framebuffer, w: f32, h: f32, start_y: f32, item_h: f32, drawer: bool) {
+    let x = if drawer { 0.0 } else { 12.0 };
+    let width = if drawer { w } else { w - 24.0 };
+    let mut y = start_y;
+    for (i, label) in SETTINGS_ITEMS.iter().enumerate() {
+        if y + item_h > h - 10.0 { break; }
+        let r = Rect { x, y, width, height: item_h };
+        fb.rect(r.x, r.y, r.width, r.height - 1.0, PANEL);
+        let color = if i == 0 || i == 3 || i == 8 { GREEN } else { INK };
+        draw_text(fb, app.font.as_ref(), label, r.x + 14.0, y + (item_h - 18.0) * 0.5, 16.0, color);
+        y += item_h;
+    }
+}
+
+fn draw_settings(app: &App, fb: &mut Framebuffer, w: f32, h: f32) {
+    fb.rect(0.0, 0.0, w, 60.0, PANEL);
+    draw_text(fb, app.font.as_ref(), "<", 14.0, 18.0, 22.0, MUTED);
+    draw_text(fb, app.font.as_ref(), "Settings", 48.0, 18.0, 20.0, INK);
+    settings_list(app, fb, w, h, 72.0, 54.0, false);
+    let _ = sc();
+}
+
+fn draw_settings_drawer(app: &App, fb: &mut Framebuffer, w: f32, h: f32) {
+    let dw = (w * 0.82).min(420.0);
+    fb.rect(0.0, 0.0, w, h, Rgb(6, 8, 12));
+    fb.rect(0.0, 0.0, dw, h, PANEL);
+    draw_text(fb, app.font.as_ref(), "Settings", 20.0, 22.0, 26.0, GREEN);
+    settings_list(app, fb, dw, h, 80.0, 58.0, true);
+}
+
+fn draw_add_popup(app: &App, fb: &mut Framebuffer, w: f32, h: f32) {
+    let s = ui_scale(w);
+    let ph = h * 0.62;
+    let py = h - ph;
+    fb.rect(0.0, py, w, ph, PANEL);
+    draw_text(fb, app.font.as_ref(), "Add layer", 16.0 * s, py + 14.0 * s, 20.0 * s, INK);
+    draw_text(fb, app.font.as_ref(), "x", w - 28.0 * s, py + 14.0 * s, 20.0 * s, MUTED);
+    let mut x = 12.0 * s;
+    for (i, tab) in ADD_TABS.iter().enumerate() {
+        let tw = (tab.len() as f32 * 7.0 + 16.0) * s;
+        if x + tw > w - 12.0 * s { break; }
+        button(fb, app.font.as_ref(), Rect { x, y: py + 46.0 * s, width: tw, height: 32.0 * s }, tab, i == app.ui.add_tab);
+        x += tw + 8.0 * s;
+    }
+    let mut y = py + 92.0 * s;
+    for tile in QUICK_TILES {
+        button(fb, app.font.as_ref(), Rect { x: 12.0 * s, y, width: w - 24.0 * s, height: 48.0 * s }, tile, false);
+        y += 54.0 * s;
+    }
+}
+
+// ---- Tap dispatchers for the ported screens ---------------------------------
+
+fn home_nav_slot(x: f32, w: f32) -> usize {
+    ((x / (w / 5.0)).floor() as usize).min(4)
+}
+
+fn tap_home(app: &mut App, x: f32, y: f32, w: f32, h: f32) {
+    let s = ui_scale(w);
+    let nav_h = 64.0 * s;
+    if y >= h - nav_h {
+        match home_nav_slot(x, w) {
+            0 => { app.ui.home_page = HomePage::Projects; app.ui.assets_tab = false; }
+            1 => app.ui.home_page = HomePage::Community,
+            2 => { app.ui.screen = Screen::Editor; app.ui.toast("New Project 4"); }
+            3 => app.ui.home_page = HomePage::Templates,
+            4 => app.ui.home_page = HomePage::Tools,
+            _ => {}
+        }
+        return;
+    }
+    if y < 52.0 * s {
+        if x >= w - 40.0 * s { app.ui.settings_drawer = true; }
+        return;
+    }
+    let chips_y = 58.0 * s;
+    if app.ui.home_page == HomePage::Projects && y < chips_y + 34.0 * s {
+        if x < 106.0 * s { app.ui.assets_tab = false; } else { app.ui.assets_tab = true; }
+        return;
+    }
+    if app.ui.home_page == HomePage::Projects && !app.ui.assets_tab && y > chips_y + 50.0 * s {
+        app.ui.screen = Screen::Editor;
+    }
+}
+
+fn tap_export(app: &mut App, x: f32, y: f32, w: f32, h: f32) {
+    let s = ui_scale(w);
+    if y < 52.0 * s {
+        if x < 40.0 * s { app.ui.screen = Screen::Home; }
+        return;
+    }
+    if app.ui.export_done {
+        app.ui.screen = Screen::Home;
+        app.ui.export_done = false;
+        return;
+    }
+    if app.ui.export_running {
+        app.ui.export_running = false;
+        app.ui.toast("Export paused");
+        return;
+    }
+    let mut yy = 68.0 * s + 70.0 * s;
+    let kinds = [ExportKind::Video, ExportKind::ImageSequence, ExportKind::Audio, ExportKind::Bundle];
+    for kind in kinds {
+        if y >= yy && y < yy + 34.0 * s {
+            app.ui.export_kind = kind;
+            return;
+        }
+        yy += 42.0 * s;
+    }
+    // Card rows: resolution/codec/fps/interpolation/blur/quality/format.
+    let card_y0 = yy + 8.0 * s;
+    let idx = ((y - card_y0) / (62.0 * s)).floor() as i32;
+    if idx >= 0 && idx < 7 {
+        if idx == 5 {
+            app.ui.export_quality = 1 - app.ui.export_quality;
+        } else {
+            app.ui.toast("Export option");
+        }
+        return;
+    }
+    if y > h - 110.0 * s {
+        app.start_export();
+        app.ui.export_running = true;
+        app.ui.toast("Exporting…");
+    }
+}
+
+fn settings_index(y: f32, h: f32, drawer: bool) -> Option<usize> {
+    let start = if drawer { 80.0 } else { 72.0 };
+    let item_h = if drawer { 58.0 } else { 54.0 };
+    if y < start || y > h - 10.0 { return None; }
+    Some(((y - start) / item_h) as usize)
+}
+
+fn tap_settings(app: &mut App, x: f32, y: f32, w: f32, h: f32) {
+    if y < 60.0 {
+        if x < 40.0 { app.ui.screen = Screen::Home; }
+        return;
+    }
+    if let Some(i) = settings_index(y, h, false) {
+        if i < SETTINGS_ITEMS.len() {
+            if i == 0 { app.start_update_check(); }
+            else { app.ui.toast(SETTINGS_ITEMS[i]); }
+        }
+    }
+}
+
+fn tap_settings_drawer(app: &mut App, x: f32, y: f32, w: f32, h: f32) {
+    let dw = (w * 0.82).min(420.0);
+    if x > dw {
+        app.ui.settings_drawer = false;
+        return;
+    }
+    if let Some(i) = settings_index(y, h, true) {
+        if i < SETTINGS_ITEMS.len() {
+            if i == 0 { app.start_update_check(); app.ui.settings_drawer = false; }
+            else { app.ui.toast(SETTINGS_ITEMS[i]); }
+        }
+    }
+}
+
+fn tap_add_popup(app: &mut App, x: f32, y: f32, w: f32, h: f32) {
+    let s = ui_scale(w);
+    let ph = h * 0.62;
+    let py = h - ph;
+    if y < py {
+        app.ui.add_open = false;
+        return;
+    }
+    if y >= py + 40.0 * s && y < py + 82.0 * s {
+        let mut tx = 12.0 * s;
+        for i in 0..ADD_TABS.len() {
+            let tw = (ADD_TABS[i].len() as f32 * 7.0 + 16.0) * s;
+            if x >= tx && x <= tx + tw { app.ui.add_tab = i; return; }
+            tx += tw + 8.0 * s;
+        }
+    }
+    let tile_idx = ((y - (py + 92.0 * s)) / (54.0 * s)).floor() as i32;
+    if tile_idx >= 0 && (tile_idx as usize) < QUICK_TILES.len() {
+        app.ui.toast(format!("Added {}", QUICK_TILES[tile_idx as usize]));
+        app.ui.add_open = false;
     }
 }
 
@@ -771,27 +1459,68 @@ mod audio {
     #[repr(C)]
     struct Builder(c_void);
 
-    #[link(name = "aaudio")]
+    // AAudio is loaded dynamically: no DT_NEEDED on libaaudio, so the app
+    // loads on every Android version and simply stays silent where AAudio
+    // (or a symbol) is unavailable.
     extern "C" {
-        fn AAudio_createStreamBuilder(builder: *mut *mut Builder) -> i32;
-        fn AAudioStreamBuilder_delete(builder: *mut Builder) -> i32;
-        fn AAudioStreamBuilder_setDirection(builder: *mut Builder, direction: i32);
-        fn AAudioStreamBuilder_setSampleRate(builder: *mut Builder, sample_rate: i32);
-        fn AAudioStreamBuilder_setChannelCount(builder: *mut Builder, channel_count: i32);
-        fn AAudioStreamBuilder_setFormat(builder: *mut Builder, format: i32);
-        fn AAudioStreamBuilder_setDataCallback(
-            builder: *mut Builder,
-            callback: extern "C" fn(*mut Stream, *mut c_void, *mut c_void, i32) -> i32,
-            user_data: *mut c_void,
-        );
-        fn AAudioStreamBuilder_openStream(builder: *mut Builder, stream: *mut *mut Stream) -> i32;
-        fn AAudioStream_start(stream: *mut Stream) -> i32;
-        fn AAudioStream_stop(stream: *mut Stream) -> i32;
-        fn AAudioStream_close(stream: *mut Stream) -> i32;
+        fn dlopen(filename: *const std::ffi::c_char, flags: i32) -> *mut c_void;
+        fn dlsym(handle: *mut c_void, symbol: *const std::ffi::c_char) -> *mut c_void;
+    }
+
+    type DataCallback = extern "C" fn(*mut Stream, *mut c_void, *mut c_void, i32) -> i32;
+
+    #[derive(Clone, Copy)]
+    struct Api {
+        create_stream_builder: unsafe extern "C" fn(*mut *mut Builder) -> i32,
+        delete_builder: unsafe extern "C" fn(*mut Builder) -> i32,
+        set_direction: unsafe extern "C" fn(*mut Builder, i32),
+        set_sample_rate: unsafe extern "C" fn(*mut Builder, i32),
+        set_channel_count: unsafe extern "C" fn(*mut Builder, i32),
+        set_format: unsafe extern "C" fn(*mut Builder, i32),
+        set_data_callback: unsafe extern "C" fn(*mut Builder, DataCallback, *mut c_void),
+        open_stream: unsafe extern "C" fn(*mut Builder, *mut *mut Stream) -> i32,
+        start_stream: unsafe extern "C" fn(*mut Stream) -> i32,
+        stop_stream: unsafe extern "C" fn(*mut Stream) -> i32,
+        close_stream: unsafe extern "C" fn(*mut Stream) -> i32,
+    }
+
+    impl Api {
+        unsafe fn load() -> Option<Api> {
+            const RTLD_NOW: i32 = 2;
+            let name = std::ffi::CString::new("libaaudio.so").ok()?;
+            let handle = dlopen(name.as_ptr(), RTLD_NOW);
+            if handle.is_null() {
+                return None;
+            }
+            macro_rules! sym {
+                ($n:literal, $t:ty) => {{
+                    let sname = std::ffi::CString::new($n).ok()?;
+                    let p = dlsym(handle, sname.as_ptr());
+                    if p.is_null() {
+                        return None;
+                    }
+                    std::mem::transmute_copy::<*mut c_void, $t>(&p)
+                }};
+            }
+            Some(Api {
+                create_stream_builder: sym!("AAudio_createStreamBuilder", unsafe extern "C" fn(*mut *mut Builder) -> i32),
+                delete_builder: sym!("AAudioStreamBuilder_delete", unsafe extern "C" fn(*mut Builder) -> i32),
+                set_direction: sym!("AAudioStreamBuilder_setDirection", unsafe extern "C" fn(*mut Builder, i32)),
+                set_sample_rate: sym!("AAudioStreamBuilder_setSampleRate", unsafe extern "C" fn(*mut Builder, i32)),
+                set_channel_count: sym!("AAudioStreamBuilder_setChannelCount", unsafe extern "C" fn(*mut Builder, i32)),
+                set_format: sym!("AAudioStreamBuilder_setFormat", unsafe extern "C" fn(*mut Builder, i32)),
+                set_data_callback: sym!("AAudioStreamBuilder_setDataCallback", unsafe extern "C" fn(*mut Builder, DataCallback, *mut c_void)),
+                open_stream: sym!("AAudioStreamBuilder_openStream", unsafe extern "C" fn(*mut Builder, *mut *mut Stream) -> i32),
+                start_stream: sym!("AAudioStream_start", unsafe extern "C" fn(*mut Stream) -> i32),
+                stop_stream: sym!("AAudioStream_stop", unsafe extern "C" fn(*mut Stream) -> i32),
+                close_stream: sym!("AAudioStream_close", unsafe extern "C" fn(*mut Stream) -> i32),
+            })
+        }
     }
 
     pub struct Engine {
         stream: *mut Stream,
+        api: Api,
         pos: Arc<std::sync::Mutex<usize>>,
         buffer: std::sync::Arc<Vec<f32>>,
         pub playing: Arc<AtomicBool>,
@@ -828,33 +1557,35 @@ mod audio {
             let rendered = buf.render_rack(&[0], &[]);
             let buffer = Arc::new(rendered.samples);
             let playing = Arc::new(AtomicBool::new(true));
+            let api = unsafe { Api::load()? };
             unsafe {
                 let mut builder: *mut Builder = std::ptr::null_mut();
-                if AAudio_createStreamBuilder(&mut builder) != 0 || builder.is_null() {
+                if (api.create_stream_builder)(&mut builder) != 0 || builder.is_null() {
                     return None;
                 }
-                AAudioStreamBuilder_setDirection(builder, 0);
-                AAudioStreamBuilder_setSampleRate(builder, 48000);
-                AAudioStreamBuilder_setChannelCount(builder, 2);
-                AAudioStreamBuilder_setFormat(builder, 10); // PCM_FLOAT
+                (api.set_direction)(builder, 0);
+                (api.set_sample_rate)(builder, 48000);
+                (api.set_channel_count)(builder, 2);
+                (api.set_format)(builder, 10); // PCM_FLOAT
                 let mut eng = Box::new(Engine {
                     stream: std::ptr::null_mut(),
+                    api,
                     pos: Arc::new(std::sync::Mutex::new(0)),
                     buffer: buffer.clone(),
                     playing: playing.clone(),
                     user: std::ptr::null_mut(),
                 });
                 eng.user = &*eng as *const Engine as *mut c_void;
-                AAudioStreamBuilder_setDataCallback(builder, callback, eng.user);
+                (api.set_data_callback)(builder, callback, eng.user);
                 let mut stream: *mut Stream = std::ptr::null_mut();
-                let opened = AAudioStreamBuilder_openStream(builder, &mut stream);
-                AAudioStreamBuilder_delete(builder);
+                let opened = (api.open_stream)(builder, &mut stream);
+                (api.delete_builder)(builder);
                 if opened != 0 || stream.is_null() {
                     return None;
                 }
                 eng.stream = stream;
-                if AAudioStream_start(stream) != 0 {
-                    AAudioStream_close(stream);
+                if (api.start_stream)(stream) != 0 {
+                    (api.close_stream)(stream);
                     return None;
                 }
                 Some(eng)
@@ -869,8 +1600,8 @@ mod audio {
         fn drop(&mut self) {
             unsafe {
                 if !self.stream.is_null() {
-                    AAudioStream_stop(self.stream);
-                    AAudioStream_close(self.stream);
+                    (self.api.stop_stream)(self.stream);
+                    (self.api.close_stream)(self.stream);
                 }
             }
         }
@@ -961,6 +1692,15 @@ fn android_main(app: AndroidApp) {
         }
         state.tick();
         if let Some(surf) = surface.as_mut() {
+            // softbuffer requires resize() once to select its RGBx8888 buffer
+            // format; without it buffer_mut() rejects the window's R5G6B5.
+            if let Some(window) = app.native_window() {
+                let bw = (window.width().max(1)) as u32;
+                let bh = (window.height().max(1)) as u32;
+                if let (Some(w), Some(h)) = (std::num::NonZeroU32::new(bw), std::num::NonZeroU32::new(bh)) {
+                    let _ = surf.resize(w, h);
+                }
+            }
             if let Ok(mut buffer) = surf.buffer_mut() {
                 let (bw, bh) = (buffer.width(), buffer.height());
                 state.last_w = bw.get() as f32;

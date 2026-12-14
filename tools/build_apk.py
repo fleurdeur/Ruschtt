@@ -4,10 +4,17 @@
 cargo-ndk builds libruschtt_app.so per ABI, aapt2 links the manifest,
 zipalign aligns, apksigner signs with signing.properties (local, gitignored).
 
-Usage: python tools/build_apk.py [--abi arm64-v8a|armeabi-v7a|x86_64|universal] [--js]
+Usage: python tools/build_apk.py [--abi arm64-v8a|armeabi-v7a|x86_64|x86|universal] [--js]
 
 --js links the QuickJS tool host (ruschtt-core/js-bindgen) into the app,
 setting up the NDK clang/bindgen environment rquickjs-sys needs.
+
+"universal" bundles all four ABIs (arm64-v8a, armeabi-v7a, x86_64, x86) so
+the single APK installs on phones, tablets and emulators alike. A minimal
+stub classes.dex is generated at build time: Android's package scanner
+rejects dex-free APKs with "code is missing" even for pure-native apps.
+The stub carries no app code (NativeActivity is a framework class); all
+logic stays in Rust.
 """
 import argparse
 import os
@@ -25,8 +32,11 @@ ABI_TO_TRIPLE = {
     "arm64-v8a": "aarch64-linux-android",
     "armeabi-v7a": "armv7-linux-androideabi",
     "x86_64": "x86_64-linux-android",
+    "x86": "i686-linux-android",
 }
-VERSION = "0.2.0"
+UNIVERSAL_ABIS = ["arm64-v8a", "armeabi-v7a", "x86_64", "x86"]
+VERSION = "0.2.1"
+MIN_SDK = "21"
 
 
 def run(cmd, **kw):
@@ -53,6 +63,36 @@ def latest_dir(base):
     return os.path.join(base, entries[-1])
 
 
+def make_stub_dex(build_tools, android_jar):
+    """Generate a minimal classes.dex (one empty class, no app code).
+
+    Android's package scanner rejects dex-free APKs ("code is missing")
+    even for pure-native NativeActivity apps, so the APK carries this
+    placeholder dex; all executable logic remains in the Rust .so.
+    """
+    import shutil as _sh
+
+    javac = _sh.which("javac")
+    if not javac:
+        sys.exit("javac not found on PATH (needed for the stub classes.dex)")
+    d8 = os.path.join(build_tools, "d8.bat")
+    if not os.path.isfile(d8):
+        d8 = os.path.join(build_tools, "d8")
+    work = os.path.join(DIST, "stubdex")
+    os.makedirs(work, exist_ok=True)
+    src = os.path.join(work, "Stub.java")
+    with open(src, "w", encoding="utf-8") as fh:
+        fh.write("package com.fleurdeur.ruschtt;\n")
+        fh.write("public final class Stub { private Stub() {} }\n")
+    run([javac, "-cp", android_jar, "-d", work, src])
+    cls = os.path.join(work, "com", "fleurdeur", "ruschtt", "Stub.class")
+    run([d8, "--output", work, cls])
+    dex = os.path.join(work, "classes.dex")
+    if not os.path.isfile(dex):
+        sys.exit(f"stub dex generation failed: {dex} missing")
+    return dex
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--abi", default="arm64-v8a", choices=list(ABI_TO_TRIPLE) + ["universal"])
@@ -69,7 +109,7 @@ def main():
     ndk_home = os.environ.get("ANDROID_NDK_HOME") or latest_dir(os.path.join(sdk, "ndk"))
     env = dict(os.environ, ANDROID_NDK_HOME=ndk_home)
 
-    abis = ["arm64-v8a", "armeabi-v7a"] if args.abi == "universal" else [args.abi]
+    abis = UNIVERSAL_ABIS if args.abi == "universal" else [args.abi]
     os.makedirs(STAGE, exist_ok=True)
 
     # Native deps need the NDK clang env on every build: aws-lc-sys (via
@@ -88,6 +128,7 @@ def main():
         "aarch64-linux-android": ("aarch64-linux-android26", "aarch64-linux-android26"),
         "armv7-linux-androideabi": ("armv7a-linux-androideabi26", "armv7a-linux-androideabi26"),
         "x86_64-linux-android": ("x86_64-linux-android26", "x86_64-linux-android26"),
+        "i686-linux-android": ("i686-linux-android26", "i686-linux-android26"),
     }
     for triple, (wrap, bt_target) in targets.items():
         env[f"CC_{triple}"] = clang(wrap)
@@ -113,12 +154,15 @@ def main():
         aapt2, "link", "-o", unsigned,
         "-I", android_jar,
         "--manifest", os.path.join(APP, "AndroidManifest.xml"),
-        "--min-sdk-version", "26",
+        "--min-sdk-version", MIN_SDK,
         "--target-sdk-version", "35",
         compiled_res,
     ])
 
+    stub_dex = make_stub_dex(build_tools, android_jar)
+
     with zipfile.ZipFile(unsigned, "a", zipfile.ZIP_DEFLATED) as z:
+        z.write(stub_dex, "classes.dex")
         for abi in abis:
             so = os.path.join(STAGE, abi, "libruschtt_app.so")
             if not os.path.isfile(so):

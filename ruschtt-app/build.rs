@@ -9,6 +9,7 @@ fn main() {
         "aarch64-linux-android" => Some("aarch64-linux-android"),
         "armv7-linux-androideabi" => Some("arm-linux-androideabi"),
         "x86_64-linux-android" => Some("x86_64-linux-android"),
+        "i686-linux-android" => Some("i686-linux-android"),
         _ => None,
     };
     let Some(triple) = triple else { return };
