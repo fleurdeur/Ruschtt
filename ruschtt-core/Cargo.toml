@@ -12,6 +12,8 @@ crate-type = ["rlib"]
 [features]
 default = []
 js = ["dep:rquickjs"]
+# Android cross-builds: rquickjs-sys ships no pregenerated Android bindings.
+js-bindgen = ["js", "rquickjs/bindgen"]
 
 [dependencies]
 serde_json = "1"

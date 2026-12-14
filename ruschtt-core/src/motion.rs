@@ -1,8 +1,8 @@
 //! Rust port of the motion-effects core of `shared/cpp/motion.cpp`:
 //! Param lookup, Integral/Sum120 time integration, simplex/wave helpers,
 //! Displacement, ApplyMotion branch set, ParentTerms/ParentRoll and
-//! MotionOpacity. Facetrack (media/face-guided) and path following
-//! (SkPathMeasure) are pending the media/path ports.
+//! MotionOpacity, FaceTrack, EchoOf/ShutterBlurOf. Path following
+//! (SkPathMeasure) lives in path.rs.
 
 use crate::camera::Placement;
 use crate::scene::{Anim, LayerEffect, SceneLayer};
@@ -464,10 +464,135 @@ pub fn apply_motion(l: &SceneLayer, time_ms: f64, p: &mut Placement, from: usize
                     p.scale[1] *= 1.0 - damp * (s - 1.0);
                 }
             }
-            // facetrack needs media face guides (pending media port).
+            "facetrack" => {
+                face_track(l, e, t, p);
+            }
             _ => {}
         }
     }
+}
+
+/// FaceTrack from motion.cpp: anchor a tracked face point at the
+/// effect's position fraction of the frame, zooming by size/now.
+fn face_track(l: &SceneLayer, e: &LayerEffect, t: f32, p: &mut Placement) {
+    let (Some(path), Some(base)) = (find(e, "facepath"), find(e, "facebase")) else {
+        return;
+    };
+    if path.keys.is_empty() || base.value.len() < 3 {
+        return;
+    }
+    let (size, width, height) = (base.value[0], base.value[1], base.value[2]);
+    let now = path.get(2, t, size);
+    let frame = crate::scene::frame_size();
+    if !(size > 0.0) || !(now > 0.0) || width < 1.0 || height < 1.0 || frame.0 <= 0.0 || frame.1 <= 0.0 {
+        return;
+    }
+    let shape = crate::render::shape_path(l, t);
+    let Some(bounds) = crate::shapes::bounds_of(&shape) else { return };
+    if bounds.2 <= bounds.0 || bounds.3 <= bounds.1 {
+        return;
+    }
+    let media = crate::scene::media_rect(l, bounds, width as i32, height as i32);
+    let face = [
+        media.0 + path.get(0, t, 0.5) * (media.2 - media.0),
+        media.1 + path.get(1, t, 0.5) * (media.3 - media.1),
+    ];
+    let k = (param(e, "zoom", t, 1.0) * size / now).clamp(0.01, 100.0);
+    p.scale[0] *= k;
+    p.scale[1] *= k;
+    // m = Rotate(p.rotation) * Skew(tan) * Scale(p.scale); offset = m * (face - pivot)
+    let (dx, dy) = (face[0] - p.pivot[0], face[1] - p.pivot[1]);
+    let (sx, sy) = (dx * p.scale[0], dy * p.scale[1]);
+    let (skx, sky) = (l.skew.get(0, t, 0.0).tan(), l.skew.get(1, t, 0.0).tan());
+    let (ux, uy) = (sx + skx * sy, sky * sx + sy);
+    let rad = p.rotation.to_radians();
+    let (ox, oy) = (ux * rad.cos() - uy * rad.sin(), ux * rad.sin() + uy * rad.cos());
+    p.location = [
+        param_at(e, "position", 0, t, 0.5) * frame.0 - ox,
+        param_at(e, "position", 1, t, 0.5) * frame.1 - oy,
+    ];
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Echo {
+    pub seconds: f64,
+    pub alpha: f32,
+    pub atop: bool,
+    pub standard: bool,
+    pub count: i32,
+}
+
+/// EchoOf from motion.cpp.
+pub fn echo_of(l: &SceneLayer, time_ms: f64) -> Option<Echo> {
+    for e in &l.effects {
+        if e.hidden || e.id != "absent.echo" {
+            continue;
+        }
+        let t = l.local_time(time_ms);
+        let count = param(e, "count", t, 1.0);
+        let standard = param(e, "style", t, 0.0) >= 0.5;
+        let count_i = if standard { count.round() as i32 } else { (count + 1e-4).floor() as i32 }.clamp(0, 20);
+        let echo = Echo {
+            standard,
+            count: count_i,
+            seconds: param(e, "seconds", t, 0.5).clamp(-60.0, 60.0) as f64,
+            alpha: param(e, "alpha", t, 1.0).clamp(0.0, 1.0),
+            atop: param(e, "mode", t, 1.0) < 0.5,
+        };
+        return if echo.count > 0 && echo.seconds != 0.0 { Some(echo) } else { None };
+    }
+    None
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct ShutterBlur {
+    pub angle: f32,
+    pub samples: i32,
+    pub adaptive: bool,
+    pub any_time: bool,
+    pub trailing: bool,
+    pub position: bool,
+    pub scale: bool,
+    pub rotation: bool,
+}
+
+impl Default for ShutterBlur {
+    fn default() -> Self {
+        ShutterBlur { angle: 0.0, samples: 0, adaptive: false, any_time: false, trailing: false, position: true, scale: true, rotation: true }
+    }
+}
+
+/// ShutterBlurOf from motion.cpp (preview divisor 1 on CPU renderer).
+pub fn shutter_blur_of(l: &SceneLayer, time_ms: f64) -> Option<ShutterBlur> {
+    for e in &l.effects {
+        if e.hidden || (e.id != "absent.shutterblur" && e.id != "absent.motionblur") {
+            continue;
+        }
+        let t = l.local_time(time_ms);
+        if e.id == "absent.shutterblur" {
+            let angle = param(e, "shutter", t, 180.0).clamp(0.0, 360.0);
+            let samples = (param(e, "samples", t, 8.0).round() as i32).clamp(2, 32).max(2);
+            return if angle > 0.0 {
+                Some(ShutterBlur { angle, samples, ..Default::default() })
+            } else {
+                None
+            };
+        }
+        let tune = param(e, "tune", t, 1.0).clamp(0.0, 4.0);
+        let mut blur = ShutterBlur {
+            angle: 360.0 * tune,
+            samples: (8.0 * tune).round() as i32,
+            adaptive: true,
+            any_time: true,
+            ..Default::default()
+        };
+        blur.samples = blur.samples.clamp(8, 32);
+        blur.position = param(e, "position", t, 1.0) >= 0.5;
+        blur.scale = param(e, "scale", t, 1.0) >= 0.5;
+        blur.rotation = param(e, "rotation", t, 1.0) >= 0.5;
+        return if tune > 0.0 && (blur.position || blur.scale || blur.rotation) { Some(blur) } else { None };
+    }
+    None
 }
 
 fn parent_helper(l: &SceneLayer) -> Option<&LayerEffect> {

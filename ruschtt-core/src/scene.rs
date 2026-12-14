@@ -7,7 +7,7 @@
 //! (movealongpath, SkPathMeasure) and sight projection are pending the
 //! path/camera-scene ports; see MAP.md.
 
-use crate::camera::{Mat44, Placement};
+use crate::camera::{Mat33, Mat44, Placement};
 use crate::xml::XmlNode;
 
 pub const K_NO_SLOT: i32 = 0;
@@ -547,6 +547,86 @@ pub struct SceneLayer {
     pub borders: Vec<crate::styles::Edge>,
     pub shadow: Option<crate::styles::Edge>,
     pub text: Option<crate::textlayout::TextLayout>,
+    /// embedScene children (ParseGroup).
+    pub children: Vec<SceneLayer>,
+    pub inner_width: i32,
+    pub inner_height: i32,
+    pub inner_background: u32,
+    pub retime_method: String,
+    pub retime_length: i32,
+    pub retime_fps: f64,
+    pub retime_in: i32,
+    pub retime_out: i32,
+    pub retime_host_fps: i32,
+    pub retime_cut: i32,
+    pub retime_clock: i32,
+}
+
+pub fn to_last_frame_middle(length: f64, fps: f64) -> f64 {
+    let fps = if fps > 0.0 { fps } else { 30.0 };
+    let last_frame = (length * fps / 1000.0 + 1e-9).floor();
+    ((2.0 * last_frame + 1.0) * 500.0 / fps).floor()
+}
+
+/// RetimedTime from scene.cpp.
+pub fn retimed_time(l: &SceneLayer, at_ms: f64) -> f64 {
+    let origin = l.start_time as f64 - l.retime_cut as f64;
+    let local = at_ms - origin;
+    if l.retime_method == "off" {
+        return local * l.retime_speed as f64;
+    }
+    let scene_end = to_last_frame_middle(l.retime_length.max(0) as f64, l.retime_fps);
+    if l.retime_method == "blank" {
+        return if local < scene_end { local.round() } else { -1.0 };
+    }
+    let layer_end = to_last_frame_middle(
+        if l.retime_clock >= 0 { l.retime_clock as f64 } else { l.end_time as f64 - origin },
+        l.retime_host_fps as f64,
+    );
+    let rin = (l.retime_in as f64).clamp(0.0, scene_end);
+    let rout = if l.retime_out > 0 { (l.retime_out as f64).clamp(rin, scene_end) } else { scene_end };
+    let outro_start = layer_end - (scene_end - rout);
+    let t = if local >= outro_start {
+        rout + (local - outro_start)
+    } else if local < rin {
+        local
+    } else {
+        let (into, room, middle) = (local - rin, outro_start - rin, rout - rin);
+        match l.retime_method.as_str() {
+            "stretch" => rin + into * middle / room.max(1e-9),
+            "loop" => rin + if middle > 0.0 { into % middle } else { 0.0 },
+            "loop-stretch" if middle > 0.0 => {
+                let each = room / (room / middle).round().max(1.0);
+                rin + (into % each) * middle / each
+            }
+            _ => rin + into.min(middle),
+        }
+    };
+    t.round()
+}
+
+fn picked_time(l: &SceneLayer, frame: f32) -> f64 {
+    let fps = if l.retime_fps > 0.0 { l.retime_fps } else { 30.0 };
+    let count = ((l.retime_length.max(0) as f64) * fps / 1000.0 + 1e-9).floor() + 1.0;
+    let f = if frame.is_finite() { (frame as f64 + 1e-4).floor() } else { 0.0 };
+    let wrapped = f - count * (f / count).floor();
+    ((2.0 * wrapped + 1.0) * 500.0 / fps).floor()
+}
+
+/// NestedTime from scene.cpp.
+pub fn nested_time(l: &SceneLayer, time_ms: f64) -> f64 {
+    if !l.frame.empty() {
+        let fps = (l.retime_host_fps.max(1)) as f64;
+        let ms = l.stepped_ms(time_ms).floor() as i64;
+        let at = (4.0 * (((ms + 1) as f64 * fps + 999.0) / 1000.0 - 1.0) + 3.0) * 250.0 / fps;
+        let t = if l.end_time > l.start_time {
+            ((at - l.start_time as f64) / (l.end_time - l.start_time) as f64) as f32
+        } else {
+            0.0
+        };
+        return picked_time(l, l.frame.get(0, t, 0.0));
+    }
+    retimed_time(l, l.stepped_ms(time_ms))
 }
 
 impl Default for SceneLayer {
@@ -599,6 +679,18 @@ impl Default for SceneLayer {
             borders: Vec::new(),
             shadow: None,
             text: None,
+            children: Vec::new(),
+            inner_width: 0,
+            inner_height: 0,
+            inner_background: 0,
+            retime_method: "off".to_string(),
+            retime_length: 0,
+            retime_fps: 30.0,
+            retime_in: 0,
+            retime_out: 0,
+            retime_host_fps: 30,
+            retime_cut: 0,
+            retime_clock: -1,
         }
     }
 }
@@ -646,6 +738,32 @@ impl SceneLayer {
     }
 }
 
+/// Port of scene.cpp MediaRect: fit/fill/stretch media into bounds.
+pub fn media_rect(layer: &SceneLayer, bounds: (f32, f32, f32, f32), width: i32, height: i32) -> (f32, f32, f32, f32) {
+    if layer.media_fill_mode == "stretch" || width <= 0 || height <= 0 {
+        return bounds;
+    }
+    let (bw, bh) = (bounds.2 - bounds.0, bounds.3 - bounds.1);
+    let (sx, sy) = (bw / width as f32, bh / height as f32);
+    let scale = if layer.media_fill_mode == "fit" { sx.min(sy) } else { sx.max(sy) };
+    let (w, h) = (width as f32 * scale, height as f32 * scale);
+    let cx = (bounds.0 + bounds.2) / 2.0;
+    let cy = (bounds.1 + bounds.3) / 2.0;
+    (cx - w / 2.0, cy - h / 2.0, cx + w / 2.0, cy + h / 2.0)
+}
+
+thread_local! {
+    static FRAME_SIZE: std::cell::Cell<(f32, f32)> = const { std::cell::Cell::new((0.0, 0.0)) };
+}
+
+/// ProjectSize() equivalent: current render frame size.
+pub fn set_frame_size(w: f32, h: f32) {
+    FRAME_SIZE.with(|c| c.set((w, h)));
+}
+pub fn frame_size() -> (f32, f32) {
+    FRAME_SIZE.with(|c| c.get())
+}
+
 pub fn parse_camera(node: &XmlNode) -> CameraAnim {
     let mut c = CameraAnim::default();
     c.orthographic = str_attr(node, "type") == "orthographic";
@@ -689,6 +807,39 @@ pub fn parse_layer(node: &XmlNode, fps: i32, shutter_any_time: bool) -> Option<S
             l.retime_speed = speed;
         }
         l.frame = parse_anim(node.child("frame"));
+        l.retime_cut = int_attr(node, "inTime", 0);
+        l.retime_clock = int_attr(node, "retimeLength", -1);
+        l.retime_host_fps = fps;
+        if let Some(inner) = node.child("scene") {
+            // ParseGroup (scene.cpp)
+            l.inner_width = int_attr(inner, "width", 1080).clamp(1, 8192);
+            l.inner_height = int_attr(inner, "height", 1080).clamp(1, 8192);
+            if let Some(bg) = inner.attr("bgcolor").filter(|v| v.starts_with('#')) {
+                l.inner_background = u32::from_str_radix(&bg[1..], 16).unwrap_or(0);
+            }
+            l.retime_length = int_attr(inner, "totalTime", 0);
+            l.retime_fps = inner.attr("fps").and_then(|v| v.parse::<f64>().ok()).unwrap_or(30.0);
+            l.retime_method = inner.attr("retime").unwrap_or("off").to_string();
+            l.retime_in = int_attr(inner, "retimeIn", 0);
+            l.retime_out = int_attr(inner, "retimeOut", 0);
+            thread_local! {
+                static GROUP_DEPTH: std::cell::Cell<i32> = const { std::cell::Cell::new(0) };
+            }
+            let depth = GROUP_DEPTH.with(|d| {
+                let v = d.get();
+                d.set(v + 1);
+                v
+            });
+            if depth < 64 {
+                let inner_fps = l.retime_fps as i32;
+                l.children = inner
+                    .children
+                    .iter()
+                    .filter_map(|c| parse_layer(c, inner_fps, shutter_any_time))
+                    .collect();
+            }
+            GROUP_DEPTH.with(|d| d.set(d.get() - 1));
+        }
     }
     l.id = node.attr("id").and_then(strtoll10).unwrap_or(0);
     l.noise_id = node.attr("noiseId").and_then(strtoll10).unwrap_or(0);
@@ -889,8 +1040,69 @@ fn effective(layers: &[SceneLayer], l: &SceneLayer, time_ms: f64, depth: i32) ->
         own.z = p.z + offset[2];
         crate::motion::parent_roll(l, time_ms, &mut own, 0.0, 0.0);
     }
-    // movealongpath following (SkPathMeasure) is pending the path port.
+    // movealongpath path following (styles.cpp Effective tail).
+    if crate::motion::follows_path(l) {
+        let source = path_source(layers, l);
+        if let Some(src) = source {
+            let t = src.local_time(time_ms);
+            let path = if src.kind == "text" {
+                // Text glyph paths need the app's text provider; shape only here.
+                Vec::new()
+            } else {
+                crate::render::shape_path(src, t)
+            };
+            if !path.is_empty() {
+                let legacy = crate::motion::uses_legacy_path_coordinates(l, time_ms);
+                let guide = if matches!(parent, Some(p) if std::ptr::eq(p, src)) && !legacy {
+                    effective(layers, src, time_ms, depth + 1)
+                } else {
+                    effective(layers, src, time_ms, depth + 1)
+                };
+                let gm = placement_to_mat33(&guide, src, t);
+                let transformed: Vec<crate::path::Seg> = path
+                    .iter()
+                    .map(|s| match *s {
+                        crate::path::Seg::MoveTo(p) => crate::path::Seg::MoveTo(gm.map_point(p[0], p[1])),
+                        crate::path::Seg::LineTo(p) => crate::path::Seg::LineTo(gm.map_point(p[0], p[1])),
+                        crate::path::Seg::CubicTo { c1, c2, p } => crate::path::Seg::CubicTo {
+                            c1: gm.map_point(c1[0], c1[1]),
+                            c2: gm.map_point(c2[0], c2[1]),
+                            p: gm.map_point(p[0], p[1]),
+                        },
+                        crate::path::Seg::Close => crate::path::Seg::Close,
+                    })
+                    .collect();
+                let contours = crate::path::contours_of(&transformed);
+                crate::path::follow_path(l, time_ms, &contours, &mut own);
+            }
+        }
+    }
     own
+}
+
+fn path_source<'a>(layers: &'a [SceneLayer], l: &SceneLayer) -> Option<&'a SceneLayer> {
+    if l.path_layer != 0 {
+        if let Some(s) = layers.iter().find(|s| s.id == l.path_layer && s.id != l.id) {
+            return Some(s);
+        }
+    }
+    let pos = layers.iter().position(|s| std::ptr::eq(s, l))?;
+    if pos > 0 {
+        Some(&layers[pos - 1])
+    } else {
+        None
+    }
+}
+
+/// styles.cpp MatrixOf as Mat33 (device = local placement space).
+pub fn placement_to_mat33(p: &Placement, l: &SceneLayer, t: f32) -> Mat33 {
+    let rot = Mat33 { m: [p.rotation.to_radians().cos(), -p.rotation.to_radians().sin(), 0.0, p.rotation.to_radians().sin(), p.rotation.to_radians().cos(), 0.0, 0.0, 0.0, 1.0] };
+    let skew = Mat33 { m: [1.0, l.skew.get(0, t, 0.0).tan(), 0.0, l.skew.get(1, t, 0.0).tan(), 1.0, 0.0, 0.0, 0.0, 1.0] };
+    Mat33::translate(p.location[0], p.location[1])
+        .mul(&rot)
+        .mul(&skew)
+        .mul(&Mat33 { m: [p.scale[0], 0.0, 0.0, 0.0, p.scale[1], 0.0, 0.0, 0.0, 1.0] })
+        .mul(&Mat33::translate(-p.pivot[0], -p.pivot[1]))
 }
 
 #[cfg(test)]

@@ -131,6 +131,82 @@ impl RgbaImage {
         let out = blur_pass(&tmp, self.w, self.h, radius as i32, false);
         RgbaImage { w: self.w, h: self.h, px: out }
     }
+    /// Rotate about the center by `degrees` (clockwise in screen coords,
+    /// y-down), bilinear, transparent outside.
+    pub fn rotate_deg(&self, degrees: f32) -> RgbaImage {
+        let mut out = RgbaImage::new(self.w, self.h, [0, 0, 0, 0]);
+        if degrees.rem_euclid(360.0) == 0.0 {
+            return self.clone();
+        }
+        let rad = (-degrees).to_radians();
+        let (c, s) = (rad.cos(), rad.sin());
+        let (cx, cy) = ((self.w as f32 - 1.0) / 2.0, (self.h as f32 - 1.0) / 2.0);
+        for y in 0..self.h {
+            for x in 0..self.w {
+                let (dx, dy) = (x as f32 - cx, y as f32 - cy);
+                let sx = cx + dx * c - dy * s;
+                let sy = cy + dx * s + dy * c;
+                if sx < -0.5 || sy < -0.5 || sx > self.w as f32 - 0.5 || sy > self.h as f32 - 0.5 {
+                    continue;
+                }
+                let v = self.sample_f(sx, sy);
+                out.set(x, y, [
+                    v[0].round().clamp(0.0, 255.0) as u8,
+                    v[1].round().clamp(0.0, 255.0) as u8,
+                    v[2].round().clamp(0.0, 255.0) as u8,
+                    v[3].round().clamp(0.0, 255.0) as u8,
+                ]);
+            }
+        }
+        out
+    }
+    /// Horizontal-only gaussian blur (single-axis pass).
+    pub fn blur_horizontal(&self, radius: f32) -> RgbaImage {
+        if !(radius > 0.0) || self.w == 0 || self.h == 0 {
+            return self.clone();
+        }
+        let r = radius.ceil() as usize;
+        let mut kernel: Vec<f32> = (-(r as i32)..=(r as i32))
+            .map(|i| (-((i as f32 * i as f32) / (2.0 * radius * radius))).exp())
+            .collect();
+        let sum: f32 = kernel.iter().sum();
+        for k in kernel.iter_mut() {
+            *k /= sum;
+        }
+        RgbaImage { w: self.w, h: self.h, px: blur_kernel_pass(&self.px, self.w, self.h, &kernel, true) }
+    }
+    /// Directional blur: rotate by -angle, horizontal gaussian, rotate back
+    /// (mirrors BuiltInFilter's smear/motionBlur tail).
+    pub fn directional_blur(&self, length: f32, angle_deg: f32) -> RgbaImage {
+        if !(length > 0.0) {
+            return self.clone();
+        }
+        let turned = self.rotate_deg(-angle_deg);
+        let blurred = turned.blur_horizontal((length * 0.3).max(0.01));
+        blurred.rotate_deg(angle_deg)
+    }
+    /// Separable max/min filter on the alpha plane (silhouette dilate/erode).
+    pub fn dilate_alpha(&self, radius: i32) -> Vec<u8> {
+        alpha_morph(&self.alpha_plane(), self.w, self.h, radius, true)
+    }
+    pub fn erode_alpha(&self, radius: i32) -> Vec<u8> {
+        alpha_morph(&self.alpha_plane(), self.w, self.h, radius, false)
+    }
+    /// Alpha plane (w*h) of this image.
+    pub fn alpha_plane(&self) -> Vec<u8> {
+        self.px.chunks(4).map(|c| c[3]).collect()
+    }
+    pub fn silhouette(&self, color: [u8; 4], alpha_scale: f32) -> RgbaImage {
+        let mut out = RgbaImage::new(self.w, self.h, [0, 0, 0, 0]);
+        for y in 0..self.h {
+            for x in 0..self.w {
+                let a = self.get(x, y)[3];
+                let na = ((a as f32) * alpha_scale).round().clamp(0.0, 255.0) as u8;
+                out.set(x, y, [color[0], color[1], color[2], (color[3] as u32 * na as u32 / 255) as u8]);
+            }
+        }
+        out
+    }
     pub fn blur_gaussian(&self, radius: f32) -> RgbaImage {
         if !(radius > 0.0) || self.w == 0 || self.h == 0 {
             return self.clone();
@@ -145,6 +221,66 @@ impl RgbaImage {
         let out = blur_kernel_pass(&tmp, self.w, self.h, &kernel, false);
         RgbaImage { w: self.w, h: self.h, px: out }
     }
+}
+
+fn alpha_morph(alpha: &[u8], w: usize, h: usize, radius: i32, dilate: bool) -> Vec<u8> {
+    if radius <= 0 || w == 0 || h == 0 {
+        return alpha.to_vec();
+    }
+    let pass = |src: &[u8], horizontal: bool| -> Vec<u8> {
+        let mut out = vec![0u8; src.len()];
+        for y in 0..h as i32 {
+            for x in 0..w as i32 {
+                let mut best: i32 = if dilate { 0 } else { 255 };
+                for k in -radius..=radius {
+                    let (sx, sy) = if horizontal {
+                        ((x + k).clamp(0, w as i32 - 1) as usize, y as usize)
+                    } else {
+                        (x as usize, (y + k).clamp(0, h as i32 - 1) as usize)
+                    };
+                    let v = src[sy * w + sx] as i32;
+                    if dilate {
+                        best = best.max(v);
+                    } else {
+                        best = best.min(v);
+                    }
+                }
+                out[y as usize * w + x as usize] = best as u8;
+            }
+        }
+        out
+    };
+    pass(&pass(alpha, true), false)
+}
+
+/// Box-blur an alpha plane (for shadow softness).
+pub fn blur_alpha(alpha: &[u8], w: usize, h: usize, radius: i32) -> Vec<u8> {
+    if radius <= 0 || w == 0 || h == 0 {
+        return alpha.to_vec();
+    }
+    let pass = |src: &[u8], horizontal: bool| -> Vec<u8> {
+        let mut out = vec![0u8; src.len()];
+        for y in 0..h as i32 {
+            for x in 0..w as i32 {
+                let mut sum = 0i32;
+                let mut n = 0i32;
+                for k in -radius..=radius {
+                    let (sx, sy) = if horizontal {
+                        (x + k, y)
+                    } else {
+                        (x, y + k)
+                    };
+                    if sx >= 0 && sy >= 0 && sx < w as i32 && sy < h as i32 {
+                        sum += src[sy as usize * w + sx as usize] as i32;
+                        n += 1;
+                    }
+                }
+                out[y as usize * w + x as usize] = (sum / n.max(1)) as u8;
+            }
+        }
+        out
+    };
+    pass(&pass(alpha, true), false)
 }
 
 fn sample_bilinear(px: &[u8], w: usize, h: usize, x: f32, y: f32) -> [f32; 4] {
