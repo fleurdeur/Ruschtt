@@ -72,29 +72,30 @@ def main():
     abis = ["arm64-v8a", "armeabi-v7a"] if args.abi == "universal" else [args.abi]
     os.makedirs(STAGE, exist_ok=True)
 
-    if args.js:
-        # rquickjs-sys bindgen setup for Android targets (see MAP.md).
-        llvm_bin = os.path.join(ndk_home, "toolchains", "llvm", "prebuilt", "windows-x86_64", "bin")
-        sysroot = os.path.join(ndk_home, "toolchains", "llvm", "prebuilt", "windows-x86_64", "sysroot")
-        clang_inc = os.path.join(ndk_home, "toolchains", "llvm", "prebuilt", "windows-x86_64", "lib", "clang", "21", "include")
+    # Native deps need the NDK clang env on every build: aws-lc-sys (via
+    # ureq/rustls) always, plus rquickjs-sys bindgen args with --js (MAP.md).
+    llvm_bin = os.path.join(ndk_home, "toolchains", "llvm", "prebuilt", "windows-x86_64", "bin")
+    sysroot = os.path.join(ndk_home, "toolchains", "llvm", "prebuilt", "windows-x86_64", "sysroot")
+    clang_inc = os.path.join(ndk_home, "toolchains", "llvm", "prebuilt", "windows-x86_64", "lib", "clang", "21", "include")
 
-        def clang(triple_prefix):
-            return os.path.join(llvm_bin, triple_prefix + "-clang.cmd")
+    def clang(triple_prefix):
+        return os.path.join(llvm_bin, triple_prefix + "-clang.cmd")
 
-        def clangxx(triple_prefix):
-            return os.path.join(llvm_bin, triple_prefix + "-clang++.cmd")
+    def clangxx(triple_prefix):
+        return os.path.join(llvm_bin, triple_prefix + "-clang++.cmd")
 
-        targets = {
-            "aarch64-linux-android": ("aarch64-linux-android26", "aarch64-linux-android26"),
-            "armv7-linux-androideabi": ("armv7a-linux-androideabi26", "armv7a-linux-androideabi26"),
-            "x86_64-linux-android": ("x86_64-linux-android26", "x86_64-linux-android26"),
-        }
-        for triple, (wrap, bt_target) in targets.items():
-            env[f"CC_{triple}"] = clang(wrap)
-            env[f"CXX_{triple}"] = clangxx(wrap)
-            env[f"AR_{triple}"] = os.path.join(llvm_bin, "llvm-ar.exe")
+    targets = {
+        "aarch64-linux-android": ("aarch64-linux-android26", "aarch64-linux-android26"),
+        "armv7-linux-androideabi": ("armv7a-linux-androideabi26", "armv7a-linux-androideabi26"),
+        "x86_64-linux-android": ("x86_64-linux-android26", "x86_64-linux-android26"),
+    }
+    for triple, (wrap, bt_target) in targets.items():
+        env[f"CC_{triple}"] = clang(wrap)
+        env[f"CXX_{triple}"] = clangxx(wrap)
+        env[f"AR_{triple}"] = os.path.join(llvm_bin, "llvm-ar.exe")
+        if args.js:
             env[f"BINDGEN_EXTRA_CLANG_ARGS_{triple}"] = f"--target={bt_target} --sysroot={sysroot.replace(os.sep, '/')} -I{clang_inc.replace(os.sep, '/')}"
-        env["LIBCLANG_PATH"] = llvm_bin
+    env["LIBCLANG_PATH"] = llvm_bin
 
     if not args.skip_cargo:
         cmd = ["cargo", "ndk"]
@@ -106,12 +107,15 @@ def main():
         run(cmd, cwd=APP, env=env)
 
     unsigned = os.path.join(DIST, "ruschtt-unsigned.apk")
+    compiled_res = os.path.join(DIST, "res-compiled.zip")
+    run([aapt2, "compile", "--dir", os.path.join(APP, "res"), "-o", compiled_res])
     run([
         aapt2, "link", "-o", unsigned,
         "-I", android_jar,
         "--manifest", os.path.join(APP, "AndroidManifest.xml"),
         "--min-sdk-version", "26",
         "--target-sdk-version", "35",
+        compiled_res,
     ])
 
     with zipfile.ZipFile(unsigned, "a", zipfile.ZIP_DEFLATED) as z:

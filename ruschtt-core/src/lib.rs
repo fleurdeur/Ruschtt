@@ -36,6 +36,7 @@ pub mod textlayout;
 pub mod timing;
 pub mod tool_host;
 pub mod trails;
+pub mod updates;
 pub mod valuelink;
 pub mod warp;
 pub mod wasm;

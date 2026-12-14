@@ -16,6 +16,7 @@ mod model;
 
 const FONT_BYTES: &[u8] = include_bytes!("../assets/font.ttf");
 const CATALOGUE_BYTES: &[u8] = include_bytes!("../assets/catalogue.json");
+const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 fn load_catalogue() -> std::collections::HashMap<String, core::effects::EffectDefinition> {
     let mut map = std::collections::HashMap::new();
@@ -81,12 +82,19 @@ struct App {
     scrubbing: bool,
     export_result: std::sync::Arc<std::sync::Mutex<Option<Result<(), String>>>>,
     export_msg: Option<String>,
+    update_result: std::sync::Arc<std::sync::Mutex<Option<Result<Option<core::updates::ReleaseInfo>, String>>>>,
+    update_msg: Option<String>,
+    latest_release: Option<core::updates::ReleaseInfo>,
     effect_defs: std::collections::HashMap<String, core::effects::EffectDefinition>,
 }
 
 fn export_rect(w: f32, h: f32, s: f32) -> Rect {
     let _ = s;
     Rect { x: w - 170.0, y: timeline_rect(w, h).y - 52.0, width: 84.0, height: 40.0 }
+}
+
+fn updates_rect(w: f32, _h: f32, s: f32) -> Rect {
+    Rect { x: w - 96.0 * s - 12.0, y: 8.0 * s, width: 96.0 * s, height: 36.0 * s }
 }
 
 /// Run a JS tool through the QuickJS host (feature `js` only; the APK
@@ -148,6 +156,9 @@ impl App {
             scrubbing: false,
             export_result: std::sync::Arc::new(std::sync::Mutex::new(None)),
             export_msg: None,
+            update_result: std::sync::Arc::new(std::sync::Mutex::new(None)),
+            update_msg: None,
+            latest_release: None,
             effect_defs: load_catalogue(),
         }
     }
@@ -180,6 +191,30 @@ impl App {
         });
     }
 
+    fn start_update_check(&mut self) {
+        if self.latest_release.is_some() {
+            self.update_msg = Some(format!("Download: {}", core::updates::RELEASES_URL));
+            return;
+        }
+        self.update_msg = Some("Checking for updates…".to_string());
+        *self.update_result.lock().unwrap() = None;
+        let slot = self.update_result.clone();
+        std::thread::spawn(move || {
+            let result = (|| -> Result<Option<core::updates::ReleaseInfo>, String> {
+                let mut response = ureq::get(core::updates::LATEST_API_URL)
+                    .header("User-Agent", concat!("Ruschtt/", env!("CARGO_PKG_VERSION")))
+                    .call()
+                    .map_err(|e| e.to_string())?;
+                let body = response
+                    .body_mut()
+                    .read_to_string()
+                    .map_err(|e| e.to_string())?;
+                core::updates::check_latest(|_url| Ok(body), APP_VERSION)
+            })();
+            *slot.lock().unwrap() = Some(result);
+        });
+    }
+
     fn scrub_to(&mut self, x: f32, w: f32, h: f32) {
         let tl = timeline_rect(w, h);
         let frac = ((x - tl.x) / tl.width).clamp(0.0, 1.0);
@@ -198,6 +233,20 @@ impl App {
                 Ok(()) => "Exported ruschtt-export.mp4".to_string(),
                 Err(e) => format!("Export failed: {e}"),
             });
+        }
+        if let Some(r) = self.update_result.lock().unwrap().take() {
+            match r {
+                Ok(Some(info)) => {
+                    self.update_msg = Some(format!("Update {} available — tap Update", info.tag));
+                    self.latest_release = Some(info);
+                }
+                Ok(None) => {
+                    self.update_msg = Some(format!("Ruschtt {APP_VERSION} is up to date"));
+                }
+                Err(e) => {
+                    self.update_msg = Some(format!("Update check failed: {e}"));
+                }
+            }
         }
         let now = Instant::now();
         let dt = now.duration_since(self.last_frame).as_secs_f64();
@@ -225,6 +274,10 @@ impl App {
         }
         if rect_contains(export_rect(w, h, s), x, y) {
             self.start_export();
+            return;
+        }
+        if rect_contains(updates_rect(w, h, s), x, y) {
+            self.start_update_check();
             return;
         }
         // Tap on preview: hit-test in scene coords (preview shows the
@@ -269,7 +322,15 @@ impl App {
         fb.rect(0.0, 0.0, w, px(52.0), PANEL);
         draw_text(&mut fb, self.font.as_ref(), "Ruschtt", px(14.0), px(15.0), px(21.0), GREEN);
         let subtitle = format!("100% Rust  •  {}", core::CORE_VERSION.split('(').next().unwrap_or("").trim());
-        draw_text(&mut fb, self.font.as_ref(), &subtitle, px(14.0), px(36.0), px(11.0), MUTED);
+        let upd_r = updates_rect(w, h, s);
+        let status = self.update_msg.as_deref().unwrap_or(&subtitle);
+        let max_status_chars = (((upd_r.x - px(14.0)) / (px(11.0) * 0.5)).max(12.0) as usize).min(72);
+        let status: String = status.chars().take(max_status_chars).collect();
+        let status_color = if self.latest_release.is_some() { GREEN } else { MUTED };
+        draw_text(&mut fb, self.font.as_ref(), &status, px(14.0), px(36.0), px(11.0), status_color);
+        fb.rounded(upd_r, 8.0 * s, if self.latest_release.is_some() { GREEN_D } else { PANEL2 });
+        let upd_label = if self.latest_release.is_some() { "Get update" } else { "Update" };
+        draw_text(&mut fb, self.font.as_ref(), upd_label, upd_r.x + px(10.0), upd_r.y + px(10.0), px(14.0), INK);
 
         // Preview area: CPU-rendered scene (ruschtt-core render.rs) at
         // quarter resolution, blitted into the preview rect.
