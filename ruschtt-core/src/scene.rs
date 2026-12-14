@@ -758,6 +758,43 @@ pub fn media_rect(layer: &SceneLayer, bounds: (f32, f32, f32, f32), width: i32, 
 
 thread_local! {
     static FRAME_SIZE: std::cell::Cell<(f32, f32)> = const { std::cell::Cell::new((0.0, 0.0)) };
+    static SIGHT_VIEW: std::cell::RefCell<Option<crate::camera::View>> = const { std::cell::RefCell::new(None) };
+    static TEXT_PROVIDER: std::cell::RefCell<Option<*const (dyn Fn(&SceneLayer, f32) -> Vec<crate::path::Seg> + 'static)>> = const { std::cell::RefCell::new(None) };
+}
+
+/// SeenPlacement sight view (embed children viewed through a camera).
+pub fn sight_view() -> Option<crate::camera::View> {
+    SIGHT_VIEW.with(|c| c.borrow().clone())
+}
+
+pub fn swap_sight_view(view: Option<crate::camera::View>) -> Option<crate::camera::View> {
+    SIGHT_VIEW.with(|c| std::mem::replace(&mut *c.borrow_mut(), view))
+}
+
+/// Text glyph path provider for movealongpath text sources (mirrors the
+/// C++ TextGlyphPath call in Effective; lifetime must cover the render).
+pub type TextProviderPtr = *const (dyn Fn(&SceneLayer, f32) -> Vec<crate::path::Seg> + 'static);
+
+pub fn set_text_path_provider(p: Option<&dyn Fn(&SceneLayer, f32) -> Vec<crate::path::Seg>>) -> Option<TextProviderPtr> {
+    // SAFETY: caller guarantees the provider outlives its registration
+    // (render_scene restores the previous value before returning).
+    let ptr = p.map(|f| unsafe { std::mem::transmute::<&dyn Fn(&SceneLayer, f32) -> Vec<crate::path::Seg>, TextProviderPtr>(f) });
+    TEXT_PROVIDER.with(|c| std::mem::replace(&mut *c.borrow_mut(), ptr))
+}
+
+pub fn restore_text_provider(ptr: Option<TextProviderPtr>) {
+    TEXT_PROVIDER.with(|c| *c.borrow_mut() = ptr);
+}
+
+pub fn text_path_of(l: &SceneLayer, t: f32) -> Option<Vec<crate::path::Seg>> {
+    TEXT_PROVIDER.with(|c| {
+        let guard = c.borrow();
+        guard.map(|ptr| {
+            // SAFETY: provider lifetime is scoped by render_scene's swap.
+            let f: &(dyn Fn(&SceneLayer, f32) -> Vec<crate::path::Seg> + 'static) = unsafe { &*ptr };
+            f(l, t)
+        })
+    })
 }
 
 /// ProjectSize() equivalent: current render frame size.
@@ -1050,8 +1087,7 @@ fn effective(layers: &[SceneLayer], l: &SceneLayer, time_ms: f64, depth: i32) ->
         if let Some(src) = source {
             let t = src.local_time(time_ms);
             let path = if src.kind == "text" {
-                // Text glyph paths need the app's text provider; shape only here.
-                Vec::new()
+                text_path_of(src, t).unwrap_or_default()
             } else {
                 crate::render::shape_path(src, t)
             };
@@ -1079,6 +1115,17 @@ fn effective(layers: &[SceneLayer], l: &SceneLayer, time_ms: f64, depth: i32) ->
                 let contours = crate::path::contours_of(&transformed);
                 crate::path::follow_path(l, time_ms, &contours, &mut own);
             }
+        }
+    }
+    // SeenPlacement (non-projected): sighted layers are re-projected
+    // through the sight camera (embed children viewed by parent camera).
+    if l.kind != "camera" && !l.projected {
+        if let Some(view) = sight_view() {
+            let seen = crate::camera::look(&view, &own);
+            own.location = seen.location;
+            own.scale = seen.scale;
+            own.rotation = seen.rotation;
+            own.z = 0.0;
         }
     }
     own

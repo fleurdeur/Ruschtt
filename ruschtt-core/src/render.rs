@@ -1227,6 +1227,7 @@ fn draw_videofeedback(layers: &[SceneLayer], l: &SceneLayer, e: &crate::scene::L
 
 fn render_scene_depth(layers: &[SceneLayer], time_ms: f64, w: usize, h: usize, opts: &RenderOptions, depth: i32) -> RgbaImage {
     crate::scene::set_frame_size(w as f32, h as f32);
+    let prev_text_provider = crate::scene::set_text_path_provider(opts.text_path);
     // Scene camera layer supplies the view for projected layers.
     let owned_opts: RenderOptions;
     let opts = if opts.camera.is_none() {
@@ -1283,7 +1284,10 @@ fn render_scene_depth(layers: &[SceneLayer], time_ms: f64, w: usize, h: usize, o
                 ],
                 ..opts.clone()
             };
+            // Sighted children: viewed through the parent camera.
+            let prev_sight = crate::scene::swap_sight_view(child_opts.camera);
             let off = render_scene_depth(&l.children, inner_t, iw, ih, &child_opts, depth + 1);
+            let _ = crate::scene::swap_sight_view(prev_sight);
             let m = layer_matrix(layers, l, time_ms);
             let full = m.mul(&Mat33::translate(-(iw as f32) / 2.0, -(ih as f32) / 2.0));
             let opacity = layer_opacity(l, time_ms);
@@ -1359,6 +1363,7 @@ fn render_scene_depth(layers: &[SceneLayer], time_ms: f64, w: usize, h: usize, o
         }
         draw_shape_layer(layers, l, time_ms, &mut img, opts, clip.as_ref());
     }
+    crate::scene::restore_text_provider(prev_text_provider);
     img
 }
 

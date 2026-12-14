@@ -63,7 +63,9 @@ Parity harnesses live in `ruschtt-core/examples/dump_*.rs`.
   per-triangle depth.warp pieces3d/model3d feed the same triangles)
 - Media decode/encode beyond WAV/ffmpeg-subprocess (in-process codec),
   audio playback graph device output (on the ported DSP rack)
-- ML backends behind the `ml.rs` traits (ncnn/ONNX/whisper linking)
+- ML backends behind the `ml.rs` traits (ncnn/ONNX/whisper linking;
+  probed 2026-12: ort 2.0.0-rc has no windows-gnu prebuilt and 1.x is
+  yanked on crates.io, so no backend is linked yet)
 - QuickJS linked into the Android APK (cross-compile verified with
   `--features js-bindgen`; see js_host row for the NDK env recipe)
 - Full editor UI screens (the current app is the shell: rendered preview,

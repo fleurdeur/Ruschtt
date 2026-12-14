@@ -66,6 +66,13 @@ struct App {
     model_layers: Vec<model::Layer>,
     model_scene: Option<model::Scene>,
     scrubbing: bool,
+    export_result: std::sync::Arc<std::sync::Mutex<Option<Result<(), String>>>>,
+    export_msg: Option<String>,
+}
+
+fn export_rect(w: f32, h: f32, s: f32) -> Rect {
+    let _ = s;
+    Rect { x: w - 170.0, y: timeline_rect(w, h).y - 52.0, width: 84.0, height: 40.0 }
 }
 
 /// Run a JS tool through the QuickJS host (feature `js` only; the APK
@@ -104,7 +111,36 @@ impl App {
             model_layers,
             model_scene,
             scrubbing: false,
+            export_result: std::sync::Arc::new(std::sync::Mutex::new(None)),
+            export_msg: None,
         }
+    }
+
+    fn start_export(&mut self) {
+        self.export_msg = Some("Exporting…".to_string());
+        *self.export_result.lock().unwrap() = None;
+        let layers = self.layers.clone();
+        let slot = self.export_result.clone();
+        let mut dir = std::env::temp_dir();
+        // Android sandbox path is set by android_main via TMPDIR-like env in
+        // practice temp_dir() resolves under the app cache; fall back to cwd.
+        if let Ok(p) = std::env::var("RUSCHTT_EXPORT_DIR") {
+            dir = std::path::PathBuf::from(p);
+        }
+        let out = dir.join("ruschtt-export.mp4").to_string_lossy().into_owned();
+        std::thread::spawn(move || {
+            let opts = core::render::RenderOptions::default();
+            let frames: Vec<core::image::RgbaImage> = (0..30)
+                .map(|i| core::render::render_scene(&layers, i as f64 * 1000.0 / 30.0, 270, 480, &opts))
+                .collect();
+            let r = core::media::mux_frames_to_mp4(&frames, 30.0, None, &out);
+            let msg = match &r {
+                Ok(()) => Ok(()),
+                Err(e) => Err(format!("{e}")),
+            };
+            let _ = msg;
+            *slot.lock().unwrap() = Some(r);
+        });
     }
 
     fn scrub_to(&mut self, x: f32, w: f32, h: f32) {
@@ -120,6 +156,12 @@ impl App {
     }
 
     fn tick(&mut self) {
+        if let Some(r) = self.export_result.lock().unwrap().take() {
+            self.export_msg = Some(match r {
+                Ok(()) => "Exported ruschtt-export.mp4".to_string(),
+                Err(e) => format!("Export failed: {e}"),
+            });
+        }
         let now = Instant::now();
         let dt = now.duration_since(self.last_frame).as_secs_f64();
         self.last_frame = now;
@@ -142,6 +184,10 @@ impl App {
         let speed = speed_rect(w, h, s);
         if rect_contains(speed, x, y) {
             self.speed_idx = (self.speed_idx + 1) % 8;
+            return;
+        }
+        if rect_contains(export_rect(w, h, s), x, y) {
+            self.start_export();
             return;
         }
         // Tap on preview: hit-test in scene coords (preview shows the
@@ -241,6 +287,13 @@ impl App {
         fb.rounded(speed_r, 8.0 * s, PANEL2);
         let speed_label = format!("{}x", trim_num(self.speed()));
         draw_text(&mut fb, self.font.as_ref(), &speed_label, speed_r.x + px(10.0), speed_r.y + px(10.0), px(14.0), INK);
+
+        let exp_r = export_rect(w, h, s);
+        fb.rounded(exp_r, 8.0 * s, PANEL2);
+        draw_text(&mut fb, self.font.as_ref(), "Export", exp_r.x + px(12.0), exp_r.y + px(10.0), px(14.0), INK);
+        if let Some(msg) = &self.export_msg {
+            draw_text(&mut fb, self.font.as_ref(), msg, px(14.0), play_r.y - px(26.0), px(12.0), MUTED);
+        }
 
         // Timeline.
         let tl = timeline_rect(w, h);
