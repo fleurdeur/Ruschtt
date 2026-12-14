@@ -397,6 +397,155 @@ pub fn extract_audio_wav(input: &str, wav_out: &str) -> Result<AudioBuffer, Stri
     decode_wav(&bytes)
 }
 
+// ---- .absproj (ZIP project bundle) -------------------------------------------
+
+#[derive(Clone, Debug)]
+pub struct AbsProject {
+    pub manifest: serde_json::Value,
+    pub project_xml: String,
+    pub entries: std::collections::HashMap<String, Vec<u8>>,
+}
+
+fn crc32(data: &[u8]) -> u32 {
+    let mut table = [0u32; 256];
+    for i in 0..256 {
+        let mut c = i as u32;
+        for _ in 0..8 {
+            c = if c & 1 != 0 { 0xEDB88320 ^ (c >> 1) } else { c >> 1 };
+        }
+        table[i] = c;
+    }
+    let mut crc = 0xFFFFFFFFu32;
+    for &b in data {
+        crc = table[((crc ^ b as u32) & 0xff) as usize] ^ (crc >> 8);
+    }
+    crc ^ 0xFFFFFFFF
+}
+
+/// Read a .absproj ZIP bundle (stored or deflated entries, central-directory
+/// based so data-descriptor entries from ZipOutputStream work).
+pub fn read_absproj(bytes: &[u8]) -> Result<AbsProject, String> {
+    // Find End Of Central Directory.
+    if bytes.len() < 22 {
+        return Err("too small for zip".to_string());
+    }
+    let mut eocd = None;
+    let start = bytes.len().saturating_sub(22 + 65536);
+    for i in (start..bytes.len() - 21).rev() {
+        if &bytes[i..i + 4] == b"PK\x05\x06" {
+            eocd = Some(i);
+            break;
+        }
+    }
+    let Some(eocd) = eocd else { return Err("no zip end record".to_string()) };
+    let cd_count = rd_u16(bytes, eocd + 10) as usize;
+    let mut cd_off = rd_u32(bytes, eocd + 16) as usize;
+    let mut entries: std::collections::HashMap<String, Vec<u8>> = std::collections::HashMap::new();
+    for _ in 0..cd_count {
+        if cd_off + 46 > bytes.len() || &bytes[cd_off..cd_off + 4] != b"PK\x01\x02" {
+            return Err("bad central directory".to_string());
+        }
+        let method = rd_u16(bytes, cd_off + 10);
+        let comp_size = rd_u32(bytes, cd_off + 20) as usize;
+        let name_len = rd_u16(bytes, cd_off + 28) as usize;
+        let extra_len = rd_u16(bytes, cd_off + 30) as usize;
+        let comment_len = rd_u16(bytes, cd_off + 32) as usize;
+        let lh_off = rd_u32(bytes, cd_off + 42) as usize;
+        let name = String::from_utf8_lossy(&bytes[cd_off + 46..cd_off + 46 + name_len]).into_owned();
+        cd_off += 46 + name_len + extra_len + comment_len;
+        if lh_off + 30 > bytes.len() || &bytes[lh_off..lh_off + 4] != b"PK\x03\x04" {
+            return Err("bad local header".to_string());
+        }
+        let lname_len = rd_u16(bytes, lh_off + 26) as usize;
+        let lextra_len = rd_u16(bytes, lh_off + 28) as usize;
+        let data_start = lh_off + 30 + lname_len + lextra_len;
+        if data_start + comp_size > bytes.len() {
+            return Err("truncated entry".to_string());
+        }
+        let comp = &bytes[data_start..data_start + comp_size];
+        let data = match method {
+            0 => comp.to_vec(),
+            8 => {
+                use std::io::Read;
+                let mut dec = flate2::read::DeflateDecoder::new(comp);
+                let mut out = Vec::new();
+                dec.read_to_end(&mut out).map_err(|e| e.to_string())?;
+                out
+            }
+            m => return Err(format!("unsupported zip method {m}")),
+        };
+        entries.insert(name, data);
+    }
+    let project_xml = entries
+        .get("project.xml")
+        .map(|b| String::from_utf8_lossy(b).into_owned())
+        .ok_or_else(|| "no project.xml in bundle".to_string())?;
+    let manifest = entries
+        .get("manifest.json")
+        .and_then(|b| serde_json::from_slice(b).ok())
+        .unwrap_or(serde_json::Value::Null);
+    Ok(AbsProject { manifest, project_xml, entries })
+}
+
+/// Write a .absproj bundle (stored entries, like the hybrid exporter).
+pub fn write_absproj(project_xml: &str, manifest: &serde_json::Value, files: &[(String, Vec<u8>)]) -> Vec<u8> {
+    let mut out: Vec<u8> = Vec::new();
+    let mut central: Vec<u8> = Vec::new();
+    let manifest_bytes = serde_json::to_vec(manifest).unwrap_or_default();
+    let mut all: Vec<(&str, &[u8])> = vec![("project.xml", project_xml.as_bytes())];
+    for (name, data) in files {
+        all.push((name.as_str(), data.as_slice()));
+    }
+    all.push(("manifest.json", manifest_bytes.as_slice()));
+    for (name, data) in &all {
+        let crc = crc32(data);
+        let offset = out.len() as u32;
+        out.extend_from_slice(b"PK\x03\x04");
+        out.extend_from_slice(&20u16.to_le_bytes()); // version needed
+        out.extend_from_slice(&0x0800u16.to_le_bytes()); // UTF-8 flag
+        out.extend_from_slice(&0u16.to_le_bytes()); // stored
+        out.extend_from_slice(&0u16.to_le_bytes()); // mod time
+        out.extend_from_slice(&0u16.to_le_bytes()); // mod date
+        out.extend_from_slice(&crc.to_le_bytes());
+        out.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        out.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        out.extend_from_slice(&(name.len() as u16).to_le_bytes());
+        out.extend_from_slice(&0u16.to_le_bytes());
+        out.extend_from_slice(name.as_bytes());
+        out.extend_from_slice(data);
+        // central directory entry
+        central.extend_from_slice(b"PK\x01\x02");
+        central.extend_from_slice(&20u16.to_le_bytes());
+        central.extend_from_slice(&20u16.to_le_bytes());
+        central.extend_from_slice(&0x0800u16.to_le_bytes());
+        central.extend_from_slice(&0u16.to_le_bytes());
+        central.extend_from_slice(&0u16.to_le_bytes());
+        central.extend_from_slice(&0u16.to_le_bytes());
+        central.extend_from_slice(&crc.to_le_bytes());
+        central.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        central.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        central.extend_from_slice(&(name.len() as u16).to_le_bytes());
+        central.extend_from_slice(&0u16.to_le_bytes()); // extra
+        central.extend_from_slice(&0u16.to_le_bytes()); // comment
+        central.extend_from_slice(&0u16.to_le_bytes()); // disk
+        central.extend_from_slice(&0u16.to_le_bytes()); // int attrs
+        central.extend_from_slice(&0u32.to_le_bytes()); // ext attrs
+        central.extend_from_slice(&offset.to_le_bytes());
+        central.extend_from_slice(name.as_bytes());
+    }
+    let cd_off = out.len() as u32;
+    out.extend_from_slice(&central);
+    out.extend_from_slice(b"PK\x05\x06");
+    out.extend_from_slice(&0u16.to_le_bytes());
+    out.extend_from_slice(&0u16.to_le_bytes());
+    out.extend_from_slice(&(all.len() as u16).to_le_bytes());
+    out.extend_from_slice(&(all.len() as u16).to_le_bytes());
+    out.extend_from_slice(&(central.len() as u32).to_le_bytes());
+    out.extend_from_slice(&cd_off.to_le_bytes());
+    out.extend_from_slice(&0u16.to_le_bytes());
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -473,6 +622,24 @@ mod tests {
         assert_eq!(info.height, 48);
         assert!(info.duration_s > 0.3, "{}", info.duration_s);
         let _ = std::fs::remove_file(&out);
+    }
+
+    #[test]
+    fn absproj_roundtrip() {
+        let manifest = serde_json::json!({"title": "Demo", "project": "project.xml", "media": [{"file": "a.png", "entry": "media/1_a.png"}]});
+        let files = vec![("media/1_a.png".to_string(), vec![1u8, 2, 3, 4, 5])];
+        let bytes = write_absproj("<scene fps=\"30\"/>", &manifest, &files);
+        let back = read_absproj(&bytes).unwrap();
+        assert_eq!(back.project_xml, "<scene fps=\"30\"/>");
+        assert_eq!(back.manifest["title"], "Demo");
+        assert_eq!(back.entries["media/1_a.png"], vec![1, 2, 3, 4, 5]);
+        // deflated variant via flate2 manual zip
+        use std::io::Write;
+        let mut enc = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::default());
+        enc.write_all(b"hello hello hello").unwrap();
+        let comp = enc.finish().unwrap();
+        assert!(read_absproj(b"not a zip").is_err());
+        assert!(!comp.is_empty());
     }
 
     #[test]

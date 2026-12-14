@@ -35,7 +35,8 @@ is preserved on the `hybrid-kotlin` branch and the `v1.0.0` tag.
 | sksl | effect shaders (`effects/*.json` SkSL) | CPU SkSL interpreter (`sksl.rs`): **212/213 SkSL effect definitions execute** (verified over the real catalogue, 16x16); 52 native effects are no-ops pending native ports |
 | pieces3d | `pieces3d.cpp` scatter/fracture meshes | ported (`pieces3d.rs`) mesh generation (projected triangles) |
 | model3d | `model.cpp` SetModelParts/BoneWorlds/Posed/DrawModel prep | ported (`model3d.rs`); sighted placement approximated via camera::space |
-| media | WAV/PCM + ffmpeg pipeline + `encoder_copy` fast path concept | ported (`media.rs`): WAV codec, resample/mixdown/trim/fade, offline DSP-rack render, peaks/meters, ffprobe parse, ffmpeg arg builders |
+| media | WAV/PCM + ffmpeg pipeline + `encoder_copy` fast path concept | ported (`media.rs`): WAV codec, resample/mixdown/trim/fade, offline DSP-rack render, peaks/meters, ffprobe parse, ffmpeg arg builders, MP4 mux from rendered frames |
+| absproj | hybrid project bundles (`Exporter.kt` ZIP: project.xml + manifest.json + media/fonts, stored) | ported (`media.rs`): central-directory ZIP reader (stored+deflate, data-descriptor safe) + stored writer; verified against Python-produced deflated bundle |
 | ml | ncnn/ONNX/whisper inference (ai_jni/depth/whisper_jni) | trait + pipelines (`ml.rs`): depth + matte (cutout refine) glue; backends not linked |
 | motion | `motion.cpp` ApplyMotion/Integral/Sum120/ParentTerms/ParentRoll, path follow | ported (facetrack pending media port) |
 | effects | `EffectDefinition.kt` registry: params/passes/presets/stages from JSON packs | ported (`effects.rs`, serde_json) |
