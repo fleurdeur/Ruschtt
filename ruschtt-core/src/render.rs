@@ -406,6 +406,104 @@ pub fn puppet_pins(l: &SceneLayer, e: &crate::scene::LayerEffect, t: f32, time_m
     pins
 }
 
+/// PuppetMesh (effects.cpp): grid of destination points, source positions
+/// from warp::mesh_source, textured triangle rasterization.
+fn puppet_mesh_warp(off: &mut RgbaImage, pins: &[crate::warp::Pin], falloff: f32, density: i32, expansion: f32) {
+    let (w, h) = (off.w as f32, off.h as f32);
+    let mut bounds = (-expansion - 4.0, -expansion - 4.0, w + expansion + 4.0, h + expansion + 4.0);
+    let mut move_max = 0.0f32;
+    for p in pins {
+        bounds.0 = bounds.0.min(p.x).min(p.rest_x);
+        bounds.1 = bounds.1.min(p.y).min(p.rest_y);
+        bounds.2 = bounds.2.max(p.x).max(p.rest_x);
+        bounds.3 = bounds.3.max(p.y).max(p.rest_y);
+        if p.mode == 1 && (p.rotation.abs() > 1e-4 || (p.scale - 1.0).abs() > 1e-4) {
+            let (c, s) = (p.rotation.to_radians().cos(), p.rotation.to_radians().sin());
+            for (cx, cy) in [(bounds.0, bounds.1), (bounds.2, bounds.1), (bounds.0, bounds.3), (bounds.2, bounds.3)] {
+                let (dx, dy) = ((cx - p.rest_x) * p.scale, (cy - p.rest_y) * p.scale);
+                let (px, py) = (p.x + c * dx - s * dy, p.y + s * dx + c * dy);
+                bounds.0 = bounds.0.min(px);
+                bounds.1 = bounds.1.min(py);
+                bounds.2 = bounds.2.max(px);
+                bounds.3 = bounds.3.max(py);
+            }
+        }
+        move_max = move_max.max(((p.x - p.rest_x) as f64).hypot((p.y - p.rest_y) as f64) as f32);
+    }
+    bounds.0 -= move_max + 4.0;
+    bounds.1 -= move_max + 4.0;
+    bounds.2 += move_max + 4.0;
+    bounds.3 += move_max + 4.0;
+    let (bw, bh) = (bounds.2 - bounds.0, bounds.3 - bounds.1);
+    if !(bw > 0.0 && bh > 0.0) {
+        return;
+    }
+    let longest = density.clamp(8, 48);
+    let nx = (((longest as f32) * (bw / bw.max(bh))).ceil() as i32).clamp(4, 48);
+    let ny = (((longest as f32) * (bh / bw.max(bh))).ceil() as i32).clamp(4, 48);
+    let angles = crate::warp::mesh_angles(pins);
+    // Grid vertex sources.
+    let mut src_grid: Vec<[f32; 2]> = Vec::with_capacity(((nx + 1) * (ny + 1)) as usize);
+    for j in 0..=ny {
+        for i in 0..=nx {
+            let x = bounds.0 + bw * i as f32 / nx as f32;
+            let y = bounds.1 + bh * j as f32 / ny as f32;
+            let (sx, sy) = crate::warp::mesh_source(pins, &angles, falloff, x as f64, y as f64);
+            if !sx.is_finite() || !sy.is_finite() {
+                return;
+            }
+            src_grid.push([sx as f32, sy as f32]);
+        }
+    }
+    let dst_at = |i: i32, j: i32| -> [f32; 2] {
+        [bounds.0 + bw * i as f32 / nx as f32, bounds.1 + bh * j as f32 / ny as f32]
+    };
+    let src_img = off.clone();
+    let mut out = RgbaImage::new(off.w, off.h, [0, 0, 0, 0]);
+    let tri = |out: &mut RgbaImage, a: [f32; 2], b: [f32; 2], c: [f32; 2], sa: [f32; 2], sb: [f32; 2], sc: [f32; 2]| {
+        let minx = a[0].min(b[0]).min(c[0]).floor().max(0.0) as i32;
+        let maxx = a[0].max(b[0]).max(c[0]).ceil().min(out.w as f32) as i32;
+        let miny = a[1].min(b[1]).min(c[1]).floor().max(0.0) as i32;
+        let maxy = a[1].max(b[1]).max(c[1]).ceil().min(out.h as f32) as i32;
+        let denom = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
+        if denom.abs() < 1e-12 {
+            return;
+        }
+        for y in miny..maxy {
+            for x in minx..maxx {
+                let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+                let w0 = ((b[1] - c[1]) * (px - c[0]) + (c[0] - b[0]) * (py - c[1])) / denom;
+                let w1 = ((c[1] - a[1]) * (px - c[0]) + (a[0] - c[0]) * (py - c[1])) / denom;
+                let w2 = 1.0 - w0 - w1;
+                if w0 < 0.0 || w1 < 0.0 || w2 < 0.0 {
+                    continue;
+                }
+                let (sx, sy) = (w0 * sa[0] + w1 * sb[0] + w2 * sc[0], w0 * sa[1] + w1 * sb[1] + w2 * sc[1]);
+                if sx < -0.5 || sy < -0.5 || sx > src_img.w as f32 - 0.5 || sy > src_img.h as f32 - 0.5 {
+                    continue;
+                }
+                let col = src_img.sample_f(sx - 0.5, sy - 0.5);
+                out.set(x as usize, y as usize, [
+                    col[0].round().clamp(0.0, 255.0) as u8,
+                    col[1].round().clamp(0.0, 255.0) as u8,
+                    col[2].round().clamp(0.0, 255.0) as u8,
+                    col[3].round().clamp(0.0, 255.0) as u8,
+                ]);
+            }
+        }
+    };
+    let sg = |i: i32, j: i32| src_grid[(j * (nx + 1) + i) as usize];
+    for j in 0..ny {
+        for i in 0..nx {
+            let (a, b, c, d) = (dst_at(i, j), dst_at(i + 1, j), dst_at(i + 1, j + 1), dst_at(i, j + 1));
+            let (sa, sb, sc, sd) = (sg(i, j), sg(i + 1, j), sg(i + 1, j + 1), sg(i, j + 1));
+            tri(&mut out, a, b, c, sa, sb, sc);
+            tri(&mut out, a, c, d, sa, sc, sd);
+        }
+    }
+    *off = out;
+}
+
 fn apply_native(off: &mut RgbaImage, id: &str, e: &crate::scene::LayerEffect, t: f32, layer: &SceneLayer, time_ms: f64, lm: &Mat33) {
     let v = |name: &str, fb: f32| native_param(e, t, name, fb);
     match id {
@@ -516,6 +614,13 @@ fn apply_native(off: &mut RgbaImage, id: &str, e: &crate::scene::LayerEffect, t:
                     })
                     .collect();
                 let falloff = e.value("falloff", t, 1.0);
+                let density = e.value("density", t, 0.0).round() as i32;
+                let expansion = e.value("expansion", t, 0.0);
+                let special = pins.iter().any(|p| p.mode != 0);
+                if density > 0 || expansion > 0.0 || special {
+                    puppet_mesh_warp(off, &pins, falloff, density, expansion);
+                    return;
+                }
                 let bend = crate::warp::solve(&pins, falloff);
                 let _ = &bend;
                 let src = off.clone();
@@ -1122,6 +1227,27 @@ fn draw_videofeedback(layers: &[SceneLayer], l: &SceneLayer, e: &crate::scene::L
 
 fn render_scene_depth(layers: &[SceneLayer], time_ms: f64, w: usize, h: usize, opts: &RenderOptions, depth: i32) -> RgbaImage {
     crate::scene::set_frame_size(w as f32, h as f32);
+    // Scene camera layer supplies the view for projected layers.
+    let owned_opts: RenderOptions;
+    let opts = if opts.camera.is_none() {
+        match layers.iter().find(|l| l.kind == "camera" && l.active_at(time_ms)) {
+            Some(cam) => {
+                let t = cam.local_time(time_ms);
+                let fov = cam.camera.fov.get(0, t, 50.0);
+                let mut view = crate::camera::default_view(w as i32, h as i32);
+                if fov.is_finite() && fov > 0.0 {
+                    view.focal = crate::camera::focal_length(w as i32, h as i32, fov);
+                    view.eye_z = -view.focal;
+                }
+                view.orthographic = cam.camera.orthographic;
+                owned_opts = RenderOptions { camera: Some(view), ..opts.clone() };
+                &owned_opts
+            }
+            None => opts,
+        }
+    } else {
+        opts
+    };
     let mut img = RgbaImage::new(w, h, opts.background);
     let mut clip: Option<RgbaImage> = None;
     let mut order: Vec<usize> = (0..layers.len()).collect();
@@ -1547,6 +1673,26 @@ mod tests {
         let sorted = render_scene(&layers, 0.0, 20, 20, &opts);
         // z ascending drawn first: blue (z=-5) first, red (z=5) on top
         assert_eq!(sorted.get(10, 10), [255, 0, 0, 255]);
+    }
+
+    #[test]
+    fn puppet_mesh_density_warps() {
+        let layers = scene(
+            "<scene width=\"40\" height=\"40\" fps=\"30\">\
+             <shape id=\"1\" startTime=\"0\" endTime=\"10000\" s=\".rect\">\
+             <property name=\"size\" type=\"point\" value=\"10,10\"/>\
+             <transform><location value=\"20,20,0\"/></transform>\
+             <fillColor value=\"#FFFFFFFF\"/>\
+             <effect id=\"absent.puppet\">\
+             <property name=\"pin1\" type=\"point\" value=\"25,0\"/>\
+             <property name=\"rest1\" type=\"point\" value=\"10,0\"/>\
+             <property name=\"pin2\" type=\"point\" value=\"-10,-10\"/>\
+             <property name=\"rest2\" type=\"point\" value=\"-10,-10\"/>\
+             <property name=\"falloff\" value=\"1\"/>\
+             <property name=\"density\" value=\"24\"/></effect></shape></scene>",
+        );
+        let img = render_scene(&layers, 0.0, 40, 40, &RenderOptions::default());
+        assert!(img.get(36, 20)[0] > 100, "{:?}", img.get(36, 20));
     }
 
     #[test]

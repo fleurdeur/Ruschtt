@@ -53,9 +53,9 @@ Parity harnesses live in `ruschtt-core/examples/dump_*.rs`.
   interpreter execute every SkSL effect, but at CPU speed; a GPU backend
   behind the same `render_scene` API is the remaining rendering work
 - Native effects done: blur/glow/outline/backdrop/smear, puppet warp
-  (bend path), videofeedback, repeat family (linear/grid/radial/scatter/
-  along-path/scatterfield-3D + ranged composition). Remaining: puppet
-  mesh-density path
+  (bend + mesh-density paths), videofeedback, repeat family
+  (linear/grid/radial/scatter/along-path/scatterfield-3D + ranged
+  composition, per-copy blend/tint modes)
 - Scene-graph leftovers: sight projection beyond projected-layer space
   matrices (done in renderer via camera::space), movealongpath sources
   from text layers (shape sources done), group borders/shadows
