@@ -2859,6 +2859,25 @@ impl<'a> WasmInstance<'a> {
         Ok(m)
     }
 
+    /// Exported function names (kind 0), for the JS binding's `exports`.
+    pub fn export_names(&self) -> Vec<String> {
+        self.exports
+            .iter()
+            .filter(|e| e.kind == 0)
+            .map(|e| String::from_utf8_lossy(&self.bytes[e.off as usize..e.off as usize + e.len as usize]).into_owned())
+            .collect()
+    }
+
+    /// (param types, result types) of an exported function, if present.
+    pub fn export_signature(&self, name: &str) -> Option<(Vec<u8>, Vec<u8>)> {
+        let fi = self.find_export(name)? as usize;
+        let f = &self.funcs[fi];
+        let t_off = self.types[f.typ as usize].off as usize;
+        let params = self.tbytes[t_off..t_off + f.np as usize].to_vec();
+        let results = self.tbytes[t_off + f.np as usize..t_off + (f.np + f.nr) as usize].to_vec();
+        Some((params, results))
+    }
+
     fn find_export(&self, name: &str) -> Option<u32> {
         for e in &self.exports {
             if e.kind == 0

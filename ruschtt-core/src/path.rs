@@ -280,6 +280,59 @@ pub fn follow_path(l: &SceneLayer, time_ms: f64, contours: &[Contour], p: &mut P
     p.rotation += turn as f32;
 }
 
+/// Port of SkPathMeasure::getSegment over all contours for a length window
+/// given as fractions of total length (drawing.cpp DrawingProgressPath).
+/// Output is polyline-sampled (32 subdivisions per cubic).
+pub fn trim_path(path: &[Seg], start_frac: f64, end_frac: f64) -> Vec<Seg> {
+    let contours = contours_of(path);
+    let lengths: Vec<f64> = contours.iter().map(|c| contour_length(c)).collect();
+    let total: f64 = lengths.iter().sum();
+    let mut out: Vec<Seg> = Vec::new();
+    if !(total > 0.0) || end_frac <= start_frac {
+        return out;
+    }
+    let (win_start, win_end) = (start_frac * total, end_frac * total);
+    let mut at = 0.0f64;
+    for (ci, contour) in contours.iter().enumerate() {
+        let len = lengths[ci];
+        let lo = (win_start - at).max(0.0);
+        let hi = (win_end - at).min(len);
+        if hi > lo {
+            let pts = contour_points(contour);
+            // Emit sampled points whose arc position falls in [lo, hi].
+            let mut acc = 0.0f64;
+            let mut started = false;
+            let emit = |out: &mut Vec<Seg>, p: [f32; 2], started: &mut bool| {
+                if *started {
+                    out.push(Seg::LineTo(p));
+                } else {
+                    out.push(Seg::MoveTo(p));
+                    *started = true;
+                }
+            };
+            if let Some((p, _)) = pos_tan(contour, lo) {
+                emit(&mut out, p, &mut started);
+            }
+            for w in pts.windows(2) {
+                let seg_len = ((w[1][0] - w[0][0]) as f64).hypot((w[1][1] - w[0][1]) as f64);
+                let mid = acc + seg_len / 2.0;
+                if mid > lo && mid <= hi {
+                    emit(&mut out, w[1], &mut started);
+                }
+                acc += seg_len;
+            }
+            if let Some((p, _)) = pos_tan(contour, hi) {
+                emit(&mut out, p, &mut started);
+            }
+            if lo <= 0.0 && hi >= len && contour_closed(contour) {
+                out.push(Seg::Close);
+            }
+        }
+        at += len;
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -366,7 +366,7 @@ pub fn slugify(name: &str) -> String {
     out
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct EffectDefinition {
     pub id: String,
     pub key: String,

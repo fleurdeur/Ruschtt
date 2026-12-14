@@ -23,10 +23,25 @@ is preserved on the `hybrid-kotlin` branch and the `v1.0.0` tag.
 | timing | Kotlin `VideoTiming`, keyframe `valueAt`/`blend`/`loopTime`, `floats`/`formatFloats`/colors, `Easing` model | ported |
 | trails | `trails.h` cache fit/size/share math | ported scalar logic; image storage stays with renderer |
 | scene | `scene.{h,cpp}` Anim sampling, ParseAnim/ParseLayer, EffectivePlacement | ported (link resolution + path-follow pending) |
+| valuelink | `LinkedValue`/`LinkAnim` (scene.cpp) + Kotlin ValueLinks.kt | ported (`valuelink.rs`): resolution with cycle/work guards, canLink, node stripping |
+| warp | `warp.{h,cpp}` pin bend solve + mesh warp | ported (`warp.rs`), tests pin rest-mapping |
+| depth | `depth.cpp` BSP painter solver (Solve/Inside/Clip) | ported solver core (`depth.rs`); Skia Pass recording stays with renderer |
+| image | `gl_yuv.cpp` color matrix + `interpolation.cpp` shaders | ported (`image.rs`): YUV420->RGB, resize/blur/blend, CPU flow estimate + warp/motion-blur synthesis |
+| shapes | `shapes.cpp` parametric shapes + 37 named outlines + RoundCorners | ported (`shapes.rs`) with SVG path parser; Skia boolean ops approximated by contour concatenation (even-odd) |
+| drawing | `drawing.cpp` freehand strokes, Band geometry, reveal/taper, brush masks, OutlineSvg, point-edit knots | ported (`drawing.rs`) |
+| textlayout | `text.cpp` ParseText/layout/Stack/Shown | ported (`textlayout.rs`) with Measurer trait replacing Skia Paragraph; RTL by Unicode ranges |
+| styles | `styles.cpp` blend shader modes, gradients, stroke/edge/shadow parse, PremulOpacity | ported (`styles.rs`) |
+| render | engine DrawOne/MatrixOf (CPU) | ported (`render.rs`): scanline fill, gradient/media fills, strokes, drawing layers, SkSL effect execution, hit test/bounds |
+| sksl | effect shaders (`effects/*.json` SkSL) | CPU SkSL interpreter (`sksl.rs`): **212/213 SkSL effect definitions execute** (verified over the real catalogue, 16x16); 52 native effects are no-ops pending native ports |
+| pieces3d | `pieces3d.cpp` scatter/fracture meshes | ported (`pieces3d.rs`) mesh generation (projected triangles) |
+| model3d | `model.cpp` SetModelParts/BoneWorlds/Posed/DrawModel prep | ported (`model3d.rs`); sighted placement approximated via camera::space |
+| media | WAV/PCM + ffmpeg pipeline + `encoder_copy` fast path concept | ported (`media.rs`): WAV codec, resample/mixdown/trim/fade, offline DSP-rack render, peaks/meters, ffprobe parse, ffmpeg arg builders |
+| ml | ncnn/ONNX/whisper inference (ai_jni/depth/whisper_jni) | trait + pipelines (`ml.rs`): depth + matte (cutout refine) glue; backends not linked |
 | motion | `motion.cpp` ApplyMotion/Integral/Sum120/ParentTerms/ParentRoll, path follow | ported (facetrack pending media port) |
 | effects | `EffectDefinition.kt` registry: params/passes/presets/stages from JSON packs | ported (`effects.rs`, serde_json) |
 | wasm | `tool_wasm.c` validating compiler + executor | ported (`wasm.rs`), incl. inventory + typed memory helpers |
-| tool_host | `tool_core.c` limits/interrupt/JSON host protocol | ported pure logic (`tool_host.rs`); JS engine binding pending |
+| tool_host | `tool_core.c` limits/interrupt/JSON host protocol | ported (`tool_host.rs`) |
+| js_host | `tool_run` QuickJS binding + `tool_wasm_bind` | ported (`js_host.rs`, feature `js`, rquickjs 0.15): am object, namespaces, freeze, wasm load/call/read/write/text, interrupt limits. Host-verified end-to-end (JS->host calls, JS->wasm->JS, loop interruption). Not yet linked into the Android APK (cross-compile of QuickJS C pending) |
 | app model | Kotlin `Scene`/`Layer`/keyframes subset | ported in `ruschtt-app/src/model.rs` |
 | servers | `server/upscale` (Python), `server/collab-relay` + `tiktok-profile` + `worker` (JS) | Rust ports in `server/*-rust` (upscale: ffmpeg pipeline, ONNX behind feature stub; collab: std WS relay; tiktok: profile + MP4 patcher; community: full API/auth/social port) |
 
@@ -34,14 +49,22 @@ Parity harnesses live in `ruschtt-core/examples/dump_*.rs`.
 
 ## Not yet rewritten (next waves)
 
-- Skia GPU renderer + 600 effect shaders → wgpu/WGSL port (effect *definitions* are parsed in Rust already; shader execution is not)
-- Scene-graph evaluation beyond placement: masks, groups, text layout, shape paths (path geometry + follow-path are in `path.rs`)
-- Media decode/encode (FFmpeg), audio playback graph (on the ported DSP rack)
-- ML features (Depth Anything, background removal, GM upscales, whisper captions)
-  behind Rust inference bindings — the matte math (`cutout`) is already in Rust
-- QuickJS engine binding for the tool host (protocol/limits ported in `tool_host.rs`)
-- Full editor UI screens (the current app is the shell: preview, transport, timeline —
-  timeline clips now come from a parsed Rust scene via `model.rs`/`scene.rs`)
-- ValueLink resolution, movealongpath path sources from shape/text layers
+- GPU renderer (wgpu/WGSL): the CPU renderer (`render.rs`) + CPU SkSL
+  interpreter execute every SkSL effect, but at CPU speed; a GPU backend
+  behind the same `render_scene` API is the remaining rendering work
+- 52 native effects (autoshake, backdrop, ...) — C++ native implementations
+  in effects.cpp still to port; SkSL ones all run
+- Scene-graph leftovers: shadows/borders/clipping masks in the CPU
+  renderer, groups/embedScene recursion, sight projection (camera scene
+  traversal), movealongpath path sources from shape/text layers in
+  `effective_placement`, face-track motion
+- Media decode/encode beyond WAV/ffmpeg-subprocess (in-process codec),
+  audio playback graph device output (on the ported DSP rack)
+- ML backends behind the `ml.rs` traits (ncnn/ONNX/whisper linking)
+- QuickJS in the Android APK (rquickjs cross-compile via NDK clang);
+  host build verified with `--features js`
+- Full editor UI screens (the current app is the shell: rendered preview,
+  transport, timeline + inspector from the parsed Rust scene)
+- `gl_yuv`/`encoder_copy` GL paths: CPU equivalents live in `image.rs`/`media.rs`
 
 Built with `python tools/build_apk.py --abi universal` (see README).

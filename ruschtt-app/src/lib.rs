@@ -40,11 +40,15 @@ const CLIP_NAMES: [&str; 6] = ["Clip A", "Clip B", "Overlay", "Text", "Audio", "
 
 const DEMO_SCENE_XML: &str = concat!(
     "<scene width=\"1080\" height=\"1920\" fps=\"30\" totalTime=\"30000\">",
-    "<shape id=\"1\" startTime=\"0\" endTime=\"30000\" fillType=\"media\">",
-    "<transform><location value=\"120,300,0\"/><scale value=\"2,1\"/></transform></shape>",
-    "<text id=\"2\" startTime=\"4000\" endTime=\"20000\" parent=\"1\">",
-    "<transform><location value=\"40,80,0\"><kf t=\"0\" v=\"40,80,0\"/><kf t=\"1\" v=\"220,80,0\"/></location>",
-    "<scale value=\"1,1\"/></transform></text>",
+    "<shape id=\"1\" startTime=\"0\" endTime=\"30000\">",
+    "<property name=\"size\" type=\"point\" value=\"700,700\"/>",
+    "<transform><location value=\"540,760,0\"/><scale value=\"1,1\"/></transform>",
+    "<fillColor value=\"#FFE0524D\"/></shape>",
+    "<text id=\"2\" startTime=\"4000\" endTime=\"20000\" parent=\"1\" size=\"90\">",
+    "<content>Ruschtt</content>",
+    "<transform><location value=\"-260,-40,0\"><kf t=\"0\" v=\"-260,-40,0\"/><kf t=\"1\" v=\"-60,-40,0\"/></location>",
+    "<scale value=\"1,1\"/></transform>",
+    "<fillColor value=\"#FFFFFFFF\"/></text>",
     "<audio id=\"3\" startTime=\"0\" endTime=\"30000\"/>",
     "</scene>",
 );
@@ -59,6 +63,8 @@ struct App {
     last_h: f32,
     font: Option<fontdue::Font>,
     layers: Vec<core::scene::SceneLayer>,
+    model_layers: Vec<model::Layer>,
+    model_scene: Option<model::Scene>,
 }
 
 impl App {
@@ -67,6 +73,8 @@ impl App {
         let layers = core::xml::parse_xml(DEMO_SCENE_XML)
             .map(|root| core::scene::parse_scene_layers(&root, 30, false))
             .unwrap_or_default();
+        let model_scene = model::Scene::parse(DEMO_SCENE_XML).ok();
+        let model_layers = model_scene.as_ref().map(|s| s.layers()).unwrap_or_default();
         App {
             playing: true,
             time: 0.0,
@@ -77,6 +85,8 @@ impl App {
             last_h: 0.0,
             font,
             layers,
+            model_layers,
+            model_scene,
         }
     }
 
@@ -139,22 +149,43 @@ impl App {
         let subtitle = format!("100% Rust  •  {}", core::CORE_VERSION.split('(').next().unwrap_or("").trim());
         draw_text(&mut fb, self.font.as_ref(), &subtitle, px(14.0), px(36.0), px(11.0), MUTED);
 
-        // Preview area.
+        // Preview area: CPU-rendered scene (ruschtt-core render.rs) at
+        // quarter resolution, blitted into the preview rect.
         let pv = preview_rect(w, h);
         fb.rect(pv.x, pv.y, pv.width, pv.height, Rgb(8, 11, 16));
         fb.border(pv.x, pv.y, pv.width, pv.height, PANEL2);
-        // Bouncing ball driven by the ported easing engine.
-        let cycle = (self.time % 2.4) / 2.4;
-        let ping = if cycle < 0.5 { cycle * 2.0 } else { 2.0 - cycle * 2.0 };
-        let eased = core::easing::ease(&core::easing::parse_easing("cubicBezier 0.42 0 0.58 1"), ping as f32);
-        let ball_x = pv.x + 24.0 + eased * (pv.width - 48.0 - 34.0);
-        let ball_y = pv.y + pv.height * 0.42 - (eased * pv.height * 0.22);
-        fb.circle(ball_x + 17.0, ball_y + 17.0, 17.0 * s.max(0.8), GREEN);
+        if !self.layers.is_empty() {
+            let font_ref = self.font.as_ref();
+            let text_provider = |l: &core::scene::SceneLayer, t: f32| -> Vec<core::path::Seg> {
+                match (font_ref, &l.text) {
+                    (Some(font), Some(layout)) => text_glyph_rects(font, l, layout, t),
+                    _ => Vec::new(),
+                }
+            };
+            let opts = core::render::RenderOptions {
+                background: [8, 11, 16, 255],
+                text_path: Some(&text_provider),
+                ..Default::default()
+            };
+            let frame = core::render::render_scene(&self.layers, self.time * 1000.0, 270, 480, &opts);
+            fb.blit(&frame, pv);
+        }
         draw_text(&mut fb, self.font.as_ref(), "Preview", pv.x + 12.0, pv.y + 10.0, px(13.0), MUTED);
-        let clip_label = CLIP_NAMES[self.selected];
-        draw_text(&mut fb, self.font.as_ref(), clip_label, pv.x + 12.0, pv.y + pv.height - px(26.0), px(14.0), INK);
         if self.playing {
             draw_text(&mut fb, self.font.as_ref(), "PLAYING", pv.x + pv.width - px(86.0), pv.y + 10.0, px(12.0), GREEN);
+        }
+        // Inspector: selected model layer's evaluated transform.
+        if let Some(l) = self.model_layers.get(self.selected) {
+            let at = l.at((self.time * 1000.0) as i32, 30);
+            let loc = at.location();
+            let info = format!(
+                "{} loc {:.0},{:.0} op {:.2}",
+                at.label(),
+                loc.first().cloned().unwrap_or(0.0),
+                loc.get(1).cloned().unwrap_or(0.0),
+                at.opacity()
+            );
+            draw_text(&mut fb, self.font.as_ref(), &info, pv.x + 12.0, pv.y + pv.height - px(26.0), px(13.0), INK);
         }
 
         // Controls row.
@@ -184,11 +215,11 @@ impl App {
             fb.rect(tl.x, y + lane_h - 8.0, tl.width, 1.0, PANEL2);
             for i in 0..2 {
                 let idx = row * 2 + i;
-                let (cx, cw) = match self.layers.get(idx) {
+                let (cx, cw) = match self.model_layers.get(idx) {
                     Some(layer) => {
-                        let p = core::scene::effective_placement(&self.layers, layer, self.time * 1000.0);
-                        let cx = tl.x + (p.location[0] / 1080.0).clamp(0.0, 0.92) * tl.width;
-                        let cw = (160.0 * p.scale[0].abs() / 1080.0 * tl.width).clamp(28.0, tl.width * 0.45);
+                        let total = self.model_scene.as_ref().map(|s| s.total_time()).unwrap_or(30000).max(1) as f32;
+                        let cx = tl.x + (layer.start_time() as f32 / total) * tl.width;
+                        let cw = ((layer.end_time() - layer.start_time()) as f32 / total * tl.width).max(24.0);
                         (cx, cw)
                     }
                     None => (
@@ -204,7 +235,15 @@ impl App {
                 if idx == self.selected {
                     fb.border(cx, y + 3.0, cw, lane_h - 9.0, INK);
                 }
-                draw_text(&mut fb, self.font.as_ref(), CLIP_NAMES[idx], cx + 8.0 * s, y + 8.0 * s, px(12.0), Rgb(10, 12, 16));
+                let label = self
+                    .model_layers
+                    .get(idx)
+                    .map(|l| {
+                        let t = l.label();
+                        if t.is_empty() { l.kind().to_string() } else { t }
+                    })
+                    .unwrap_or_else(|| CLIP_NAMES[idx].to_string());
+                draw_text(&mut fb, self.font.as_ref(), &label, cx + 8.0 * s, y + 8.0 * s, px(12.0), Rgb(10, 12, 16));
             }
         }
         // Playhead.
@@ -225,6 +264,71 @@ impl App {
             MUTED,
         );
     }
+}
+
+/// fontdue-backed measurer for textlayout (advances at the layout size).
+struct FontMeasurer<'a> {
+    font: &'a fontdue::Font,
+}
+
+impl core::textlayout::Measurer for FontMeasurer<'_> {
+    fn natural_width(&self, text: &core::textlayout::TextLayout, content: &str, _rtl: bool) -> f32 {
+        let mut w = 0.0f32;
+        for ch in content.chars() {
+            let (m, _) = self.font.rasterize(ch, text.size);
+            w += m.advance_width;
+        }
+        w + text.letter_spacing * text.size * content.chars().count() as f32
+    }
+    fn metrics(&self, text: &core::textlayout::TextLayout) -> core::textlayout::FontMetrics {
+        match self.font.horizontal_line_metrics(text.size) {
+            Some(m) => core::textlayout::FontMetrics {
+                ascent: -m.ascent,
+                descent: -m.descent,
+                top: -m.ascent,
+                bottom: -m.descent,
+                leading: m.line_gap,
+            },
+            None => core::textlayout::FontMetrics {
+                ascent: -0.8 * text.size,
+                descent: 0.2 * text.size,
+                top: -0.9 * text.size,
+                bottom: 0.3 * text.size,
+                leading: 0.0,
+            },
+        }
+    }
+}
+
+/// TextPath provider: laid-out glyphs as per-character rects (the CPU
+/// preview approximation of glyph outlines).
+fn text_glyph_rects(
+    font: &fontdue::Font,
+    layer: &core::scene::SceneLayer,
+    layout_in: &core::textlayout::TextLayout,
+    t: f32,
+) -> Vec<core::path::Seg> {
+    let mut layout = layout_in.clone();
+    let (shown_text, _) = core::textlayout::shown(layer, t, 30, &layout.all_lines());
+    layout.content = shown_text;
+    layout.lines.clear();
+    let measurer = FontMeasurer { font };
+    core::textlayout::layout(&mut layout, &measurer);
+    let mut out = Vec::new();
+    for (i, line) in layout.lines.iter().enumerate() {
+        let mut x = layout.line_x(&measurer, line);
+        let baseline = layout.baseline_offset(i);
+        let top = baseline - layout.size * 0.8;
+        for ch in line.content.chars() {
+            let (m, _) = font.rasterize(ch, layout.size);
+            let adv = m.advance_width + layout.letter_spacing * layout.size;
+            if ch != ' ' {
+                out.extend(core::shapes::rect_path(x, top, x + adv, baseline + layout.size * 0.2));
+            }
+            x += adv;
+        }
+    }
+    out
 }
 
 fn trim_num(v: f32) -> String {
@@ -318,6 +422,27 @@ impl Framebuffer<'_> {
     fn rounded(&mut self, r: Rect, radius: f32, c: Rgb) {
         self.rect(r.x + radius, r.y, r.width - 2.0 * radius, r.height, c);
         self.rect(r.x, r.y + radius, r.width, r.height - 2.0 * radius, c);
+    }
+    /// Nearest-neighbour blit of an RGBA image into dst rect.
+    fn blit(&mut self, img: &core::image::RgbaImage, dst: Rect) {
+        if img.w == 0 || img.h == 0 || dst.width <= 0.0 || dst.height <= 0.0 {
+            return;
+        }
+        let x0 = (dst.x.max(0.0)) as i32;
+        let y0 = (dst.y.max(0.0)) as i32;
+        let x1 = ((dst.x + dst.width).ceil() as i32).min(self.w as i32);
+        let y1 = ((dst.y + dst.height).ceil() as i32).min(self.h as i32);
+        for y in y0..y1 {
+            let v = ((y as f32 - dst.y) / dst.height).clamp(0.0, 0.9999);
+            let sy = (v * img.h as f32) as usize;
+            for x in x0..x1 {
+                let u = ((x as f32 - dst.x) / dst.width).clamp(0.0, 0.9999);
+                let sx = (u * img.w as f32) as usize;
+                let c = img.get(sx.min(img.w - 1), sy.min(img.h - 1));
+                let idx = y as usize * self.w + x as usize;
+                self.buf[idx] = 0xFF00_0000 | ((c[0] as u32) << 16) | ((c[1] as u32) << 8) | (c[2] as u32);
+            }
+        }
     }
     fn circle(&mut self, cx: f32, cy: f32, rad: f32, c: Rgb) {
         let (x0, y0) = ((cx - rad).floor() as i32, (cy - rad).floor() as i32);

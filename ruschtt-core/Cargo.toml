@@ -9,8 +9,13 @@ description = "Ruschtt Rust core: engine logic ported from Elysium/Schnitt, used
 name = "ruschtt_core"
 crate-type = ["rlib"]
 
+[features]
+default = []
+js = ["dep:rquickjs"]
+
 [dependencies]
 serde_json = "1"
+rquickjs = { version = "0.15", optional = true }
 
 [profile.release]
 opt-level = 3

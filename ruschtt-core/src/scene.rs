@@ -536,6 +536,17 @@ pub struct SceneLayer {
     pub frame: Anim,
     // embedScene retiming scalars used by placement consumers
     pub retime_speed: f32,
+    pub outline_shape: String,
+    pub outline_edited: bool,
+    pub premul_blend: bool,
+    pub strokes: Vec<crate::drawing::FreehandStroke>,
+    pub paint_strokes: Vec<crate::drawing::FreehandStroke>,
+    pub brush_mask: crate::drawing::BrushMask,
+    pub gradient: crate::styles::Gradient,
+    pub stroke: crate::styles::StrokeStyle,
+    pub borders: Vec<crate::styles::Edge>,
+    pub shadow: Option<crate::styles::Edge>,
+    pub text: Option<crate::textlayout::TextLayout>,
 }
 
 impl Default for SceneLayer {
@@ -577,6 +588,17 @@ impl Default for SceneLayer {
             projected: false,
             frame: Anim::default(),
             retime_speed: 1.0,
+            outline_shape: String::new(),
+            outline_edited: false,
+            premul_blend: false,
+            strokes: Vec::new(),
+            paint_strokes: Vec::new(),
+            brush_mask: crate::drawing::BrushMask::default(),
+            gradient: crate::styles::Gradient::default(),
+            stroke: crate::styles::StrokeStyle::default(),
+            borders: Vec::new(),
+            shadow: None,
+            text: None,
         }
     }
 }
@@ -708,6 +730,22 @@ pub fn parse_layer(node: &XmlNode, fps: i32, shutter_any_time: bool) -> Option<S
         l.tilt = parse_anim(t.child("tilt"));
         l.skew = parse_anim(t.child("skew"));
         l.opacity = parse_anim(t.child("opacity"));
+    }
+    l.outline_shape = str_attr(node, "outlineShape").to_string();
+    l.premul_blend = str_attr(node, "blendSource") == "premul";
+    l.gradient = crate::styles::parse_gradient(node);
+    l.stroke = crate::styles::parse_stroke(node);
+    let (borders, shadow) = crate::styles::parse_edges(node);
+    l.borders = borders;
+    l.shadow = shadow;
+    if l.kind == "drawing" {
+        l.strokes = crate::drawing::parse_strokes(node);
+    }
+    let (paint, mask) = crate::drawing::parse_paint(node);
+    l.paint_strokes = paint;
+    l.brush_mask = mask;
+    if l.kind == "text" {
+        l.text = Some(crate::textlayout::parse_text(node));
     }
     l.fill_color = parse_anim(node.child("fillColor"));
     if l.kind == "camera" {
