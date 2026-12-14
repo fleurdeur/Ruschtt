@@ -14,10 +14,13 @@ default = []
 js = ["dep:rquickjs"]
 # Android cross-builds: rquickjs-sys ships no pregenerated Android bindings.
 js-bindgen = ["js", "rquickjs/bindgen"]
+gpu = ["dep:wgpu", "dep:futures-lite"]
 
 [dependencies]
 serde_json = "1"
 rquickjs = { version = "0.15", optional = true }
+wgpu = { version = "24", optional = true }
+futures-lite = { version = "2", optional = true }
 
 [profile.release]
 opt-level = 3

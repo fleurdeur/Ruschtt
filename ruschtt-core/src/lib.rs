@@ -12,6 +12,8 @@ pub mod effects;
 pub mod ffamp_clock;
 pub mod frames;
 pub mod image;
+#[cfg(feature = "gpu")]
+pub mod gpu;
 #[cfg(feature = "js")]
 pub mod js_host;
 pub mod media;
