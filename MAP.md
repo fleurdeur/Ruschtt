@@ -42,8 +42,10 @@ is preserved on the `hybrid-kotlin` branch and the `v1.0.0` tag.
 | effects | `EffectDefinition.kt` registry: params/passes/presets/stages from JSON packs | ported (`effects.rs`, serde_json) |
 | wasm | `tool_wasm.c` validating compiler + executor | ported (`wasm.rs`), incl. inventory + typed memory helpers |
 | tool_host | `tool_core.c` limits/interrupt/JSON host protocol | ported (`tool_host.rs`) |
-| js_host | `tool_run` QuickJS binding + `tool_wasm_bind` | ported (`js_host.rs`, feature `js`, rquickjs 0.15): am object, namespaces, freeze, wasm load/call/read/write/text, interrupt limits. Host-verified end-to-end (JS->host calls, JS->wasm->JS, loop interruption). Android cross-compile verified with `--features js-bindgen` (NDK clang + LIBCLANG_PATH + BINDGEN_EXTRA_CLANG_ARGS with target/sysroot/resource-dir); not yet linked into the APK |
+| js_host | `tool_run` QuickJS binding + `tool_wasm_bind` | ported (`js_host.rs`, feature `js`, rquickjs 0.15): am object, namespaces, freeze, wasm load/call/read/write/text, interrupt limits. Host-verified end-to-end (JS->host calls, JS->wasm->JS, loop interruption). Android cross-compile verified with `--features js-bindgen` (NDK clang + LIBCLANG_PATH + BINDGEN_EXTRA_CLANG_ARGS with target/sysroot/resource-dir); linked into the APK since v0.2.0 via `tools/build_apk.py --js` |
 | app model | Kotlin `Scene`/`Layer`/keyframes subset | ported in `ruschtt-app/src/model.rs` |
+| updates | GitHub latest-release check | ported (`updates.rs`): `fleurdeur/Ruschtt` latest API, universal-APK asset preferred; app Update button via ureq/rustls |
+| icon | adaptive launcher icon | Ruschtt-drawn vector icon (`ruschtt-app/res/`): continuous-stroke R + rust-orange slash on warm dark gradient |
 | servers | `server/upscale` (Python), `server/collab-relay` + `tiktok-profile` + `worker` (JS) | Rust ports in `server/*-rust` (upscale: ffmpeg pipeline, ONNX behind feature stub; collab: std WS relay; tiktok: profile + MP4 patcher; community: full API/auth/social port) |
 
 Parity harnesses live in `ruschtt-core/examples/dump_*.rs`.
@@ -71,10 +73,10 @@ Parity harnesses live in `ruschtt-core/examples/dump_*.rs`.
 - ML backends behind the `ml.rs` traits (ncnn/ONNX/whisper linking;
   probed 2026-12: ort 2.0.0-rc has no windows-gnu prebuilt and 1.x is
   yanked on crates.io, so no backend is linked yet)
-- QuickJS linked into the Android APK (cross-compile verified with
-  `--features js-bindgen`; see js_host row for the NDK env recipe)
+- Device/emulator verification of the v0.2.0 APK (icon on launcher, Update
+  button network check) pending a real device pass
 - Full editor UI screens (the current app is the shell: rendered preview,
   transport, timeline + inspector from the parsed Rust scene)
 - `gl_yuv`/`encoder_copy` GL paths: CPU equivalents live in `image.rs`/`media.rs`
 
-Built with `python tools/build_apk.py --abi universal` (see README).
+Built with `python tools/build_apk.py --abi universal --js` (v0.2.0 release, QuickJS linked; see README).
