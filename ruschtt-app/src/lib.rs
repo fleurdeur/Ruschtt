@@ -275,6 +275,52 @@ impl App {
             };
             let frame = core::render::render_scene(&self.layers, self.time * 1000.0, 540, 960, &opts);
             fb.blit(&frame, pv);
+            // Glyph-accurate text overlay (rects from the render are under
+            // it; bitmaps drawn axis-aligned at mapped glyph origins).
+            if let Some(font) = self.font.as_ref() {
+                let measurer = FontMeasurer { font };
+                for l in &self.layers {
+                    if l.kind != "text" || !l.active_at(self.time * 1000.0) {
+                        continue;
+                    }
+                    let Some(layout_in) = &l.text else { continue };
+                    let t = l.local_time(self.time * 1000.0);
+                    let mut layout = layout_in.clone();
+                    let (shown_text, _) = core::textlayout::shown(l, t, 30, &layout.all_lines());
+                    layout.content = shown_text;
+                    layout.lines.clear();
+                    core::textlayout::layout(&mut layout, &measurer);
+                    let m = core::render::layer_matrix(&self.layers, l, self.time * 1000.0);
+                    let col_anim = styles_color_of(l, t);
+                    let col = Rgb(
+                        (col_anim[0].clamp(0.0, 1.0) * 255.0) as u8,
+                        (col_anim[1].clamp(0.0, 1.0) * 255.0) as u8,
+                        (col_anim[2].clamp(0.0, 1.0) * 255.0) as u8,
+                    );
+                    let scale_avg = ((m.m[0] * m.m[0] + m.m[3] * m.m[3]).sqrt() + (m.m[1] * m.m[1] + m.m[4] * m.m[4]).sqrt()) / 2.0;
+                    let font_px = (layout.size * scale_avg * (pv.width / 1080.0)).clamp(4.0, 200.0);
+                    for (li, line) in layout.lines.iter().enumerate() {
+                        let mut lx = layout.line_x(&measurer, line);
+                        let baseline = layout.baseline_offset(li);
+                        for ch in line.content.chars() {
+                            let (metrics, bitmap) = font.rasterize(ch, font_px);
+                            let origin = m.map_point(lx, baseline);
+                            let gx = pv.x + origin[0] / 540.0 * pv.width + metrics.xmin as f32;
+                            let gy = pv.y + origin[1] / 960.0 * pv.height + font_px - metrics.height as f32 - metrics.ymin as f32;
+                            for row in 0..metrics.height {
+                                for col_i in 0..metrics.width {
+                                    let a = bitmap[row * metrics.width + col_i];
+                                    if a > 0 {
+                                        fb.blend(gx as i32 + col_i as i32, gy as i32 + row as i32, col, a);
+                                    }
+                                }
+                            }
+                            let k = (scale_avg * (pv.width / 1080.0)).max(1e-6);
+                            lx += metrics.advance_width / k + layout.letter_spacing * layout.size;
+                        }
+                    }
+                }
+            }
         }
         draw_text(&mut fb, self.font.as_ref(), "Preview", pv.x + 12.0, pv.y + 10.0, px(13.0), MUTED);
         if self.playing {
@@ -377,6 +423,11 @@ impl App {
             MUTED,
         );
     }
+}
+
+fn styles_color_of(l: &core::scene::SceneLayer, t: f32) -> [f32; 3] {
+    let c = core::styles::color_at(&l.fill_color, t, [1.0, 1.0, 1.0, 1.0], 1.0);
+    [c[0], c[1], c[2]]
 }
 
 /// fontdue-backed measurer for textlayout (advances at the layout size).
