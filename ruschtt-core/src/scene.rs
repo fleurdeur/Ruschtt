@@ -302,8 +302,12 @@ fn strtof_prefix(s: &[u8]) -> Option<(f32, usize)> {
             j = save;
         }
     }
-    let cleaned = format!("0{}", &text[..j.min(text.len())]);
-    let v: f32 = cleaned.parse().ok()?;
+    let slice = &text[..j.min(text.len())];
+    let v: f32 = if slice.starts_with('.') || slice.starts_with("+.") || slice.starts_with("-.") {
+        format!("0{slice}").parse().ok()?
+    } else {
+        slice.parse().ok()?
+    };
     Some((v, i + j))
 }
 
@@ -1080,7 +1084,7 @@ fn effective(layers: &[SceneLayer], l: &SceneLayer, time_ms: f64, depth: i32) ->
     own
 }
 
-fn path_source<'a>(layers: &'a [SceneLayer], l: &SceneLayer) -> Option<&'a SceneLayer> {
+pub fn path_source<'a>(layers: &'a [SceneLayer], l: &SceneLayer) -> Option<&'a SceneLayer> {
     if l.path_layer != 0 {
         if let Some(s) = layers.iter().find(|s| s.id == l.path_layer && s.id != l.id) {
             return Some(s);
@@ -1127,6 +1131,8 @@ mod tests {
         assert_eq!(parse_value(Some("true")), vec![1.0]);
         assert_eq!(parse_value(Some("#FF8000FF")), vec![1.0, 128.0 / 255.0, 0.0, 1.0]);
         assert_eq!(parse_value(Some("1, 2 3")), vec![1.0, 2.0, 3.0]);
+        assert_eq!(parse_value(Some("-10,-20")), vec![-10.0, -20.0]);
+        assert_eq!(parse_value(Some("+5,.5")), vec![5.0, 0.5]);
         assert_eq!(parse_value(Some("abc")), Vec::<f32>::new());
     }
 

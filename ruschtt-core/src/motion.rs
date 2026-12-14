@@ -595,6 +595,422 @@ pub fn shutter_blur_of(l: &SceneLayer, time_ms: f64) -> Option<ShutterBlur> {
     None
 }
 
+// ---- repeat copies (motion.cpp RepeatCopies family) ---------------------------
+
+#[derive(Clone, Copy, Debug)]
+pub struct RepeatCopy {
+    pub outer: crate::camera::Mat33,
+    pub local: crate::camera::Mat33,
+    pub shift_ms: f64,
+    pub alpha: f32,
+    pub tint: [f32; 4],
+    pub tinted: f32,
+}
+
+impl Default for RepeatCopy {
+    fn default() -> Self {
+        RepeatCopy {
+            outer: crate::camera::Mat33::identity(),
+            local: crate::camera::Mat33::identity(),
+            shift_ms: 0.0,
+            alpha: 1.0,
+            tint: [1.0, 1.0, 1.0, 1.0],
+            tinted: 0.0,
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct RepeatSpace {
+    pub pivot: [f32; 2],
+    pub layer: crate::camera::Mat33,
+    pub anchor: [f32; 2],
+    pub width: f32,
+    pub height: f32,
+    pub radius: f32,
+    pub below: Vec<crate::path::Seg>,
+}
+
+pub fn has_repeat(l: &SceneLayer) -> bool {
+    l.effects.iter().any(|e| !e.hidden && repeat_effect(&e.id))
+}
+
+pub fn repeats_along_path(l: &SceneLayer) -> bool {
+    l.effects.iter().any(|e| !e.hidden && e.id == "absent.repeatalongpath")
+}
+
+#[derive(Clone, Copy, Default)]
+struct Spot {
+    at: [f32; 2],
+    turn: f32,
+    size: f32,
+    u: f32,
+    grows: bool,
+    outer: Option<crate::camera::Mat33>,
+}
+
+fn count_of(e: &LayerEffect, t: f32, fallback: f32, most: f32) -> i32 {
+    let c = param(e, "count", t, fallback);
+    if c.is_finite() {
+        c.clamp(0.0, most).round() as i32
+    } else {
+        0
+    }
+}
+
+fn along(i: i32, n: i32) -> f32 {
+    if n > 1 { i as f32 / (n - 1) as f32 } else { 0.5 }
+}
+
+fn eased(kind: i32, x: f32) -> f32 {
+    match kind {
+        1 => x * x,
+        2 => 1.0 - (1.0 - x) * (1.0 - x),
+        3 => x * x * (3.0 - 2.0 * x),
+        _ => x,
+    }
+}
+
+fn lerp(a: f32, b: f32, u: f32) -> f32 {
+    a + (b - a) * u
+}
+
+fn colour_of(e: &LayerEffect, name: &str, t: f32, fallback: [f32; 4]) -> [f32; 4] {
+    match find(e, name) {
+        Some(a) => [a.get(1, t, fallback[0]), a.get(2, t, fallback[1]), a.get(3, t, fallback[2]), a.get(0, t, fallback[3])],
+        None => fallback,
+    }
+}
+
+fn basic_repeat(e: &LayerEffect, t: f32, out: &mut Vec<RepeatCopy>) {
+    use crate::camera::Mat33;
+    let n = count_of(e, t, 10.0, 9999.0);
+    let mut each = Mat33::translate(param_at(e, "offset", 0, t, 0.0), param_at(e, "offset", 1, t, 0.0));
+    let rot = Mat33 { m: [param(e, "angle", t, 0.0).to_radians().cos(), -param(e, "angle", t, 0.0).to_radians().sin(), 0.0, param(e, "angle", t, 0.0).to_radians().sin(), param(e, "angle", t, 0.0).to_radians().cos(), 0.0, 0.0, 0.0, 1.0] };
+    each = each.mul(&rot);
+    let scale = param(e, "scale", t, 1.0).max(0.0);
+    each = each.mul(&Mat33 { m: [scale, 0.0, 0.0, 0.0, scale, 0.0, 0.0, 0.0, 1.0] });
+    let alpha = param(e, "alpha", t, 1.0).clamp(0.0, 1.0);
+    let step = (param(e, "time", t, 0.0).max(0.0) * 1000.0) as f64;
+    let mut copies: Vec<RepeatCopy> = Vec::new();
+    let mut m = Mat33::identity();
+    for i in 0..n {
+        if !m.m.iter().all(|v| v.is_finite()) {
+            break;
+        }
+        copies.push(RepeatCopy {
+            local: m,
+            shift_ms: -step * i as f64,
+            alpha: if n > 1 { lerp(1.0, alpha, i as f32 / (n - 1) as f32) } else { 1.0 },
+            ..Default::default()
+        });
+        m = m.mul(&each);
+    }
+    if param(e, "style", t, 0.0) >= 0.5 {
+        out.extend(copies);
+    } else {
+        out.extend(copies.into_iter().rev());
+    }
+}
+
+fn linear_repeat(e: &LayerEffect, t: f32, spots: &mut Vec<Spot>) {
+    let n = count_of(e, t, 5.0, 150.0);
+    let span = [param_at(e, "position", 0, t, 500.0), param_at(e, "position", 1, t, 0.0)];
+    let alight = param(e, "alight", t, 0.0) >= 0.5;
+    for i in 0..n {
+        let mut s = Spot { size: 1.0, ..Default::default() };
+        s.u = along(i, n);
+        let from = if param(e, "style", t, 0.0) >= 0.5 { if n > 1 { s.u } else { 0.0 } } else { s.u - 0.5 };
+        s.at = [from * span[0], from * span[1]];
+        if n == 1 {
+            s.u = 0.0;
+        }
+        if alight {
+            s.u = (i as f32 + 1.5) / (n as f32 + 1.0);
+        }
+        spots.push(s);
+    }
+}
+
+fn grid_repeat(e: &LayerEffect, t: f32, spots: &mut Vec<Spot>, most: i32) {
+    let n = count_of(e, t, 5.0, most as f32);
+    let span = [param_at(e, "position", 0, t, 500.0), param_at(e, "position", 1, t, 500.0)];
+    let stagger = param(e, "stagger", t, 0.0);
+    let corner = param(e, "style", t, 0.0) >= 0.5;
+    let alight = param(e, "alight", t, 0.0) >= 0.5;
+    let total = n * n;
+    for row in 0..n {
+        for col in 0..n {
+            let mut s = Spot { size: 1.0, ..Default::default() };
+            let x = if corner { col as f32 / n as f32 } else { along(col, n) - 0.5 };
+            let y = if corner { row as f32 / n as f32 } else { along(row, n) - 0.5 };
+            s.at = [x * span[0] + if row % 2 == 1 { stagger } else { 0.0 }, y * span[1]];
+            s.u = if alight {
+                (row * n + col) as f32 + 1.5
+            } else if total > 1 {
+                (row * n + col) as f32 / (total - 1) as f32
+            } else {
+                0.0
+            };
+            if alight {
+                s.u /= (total + 1) as f32;
+            }
+            spots.push(s);
+        }
+    }
+    let _ = most;
+}
+
+fn radial_repeat(e: &LayerEffect, t: f32, spots: &mut Vec<Spot>) {
+    let n = count_of(e, t, 8.0, 150.0);
+    let radius = param(e, "radius", t, 300.0);
+    let orientation = param(e, "orientation", t, 0.0);
+    let angle = param(e, "angle", t, 0.0);
+    let sweep = param(e, "sweep", t, 360.0);
+    let size = param(e, "scale", t, 1.0).max(0.0);
+    let round = sweep.abs() >= 360.0 - 1e-3;
+    let alight = param(e, "alight", t, 0.0) >= 0.5;
+    for i in 0..n {
+        let a = if alight {
+            angle + (360.0 - sweep) / 2.0 + sweep * i as f32 / n as f32
+        } else {
+            angle + if n > 1 { sweep * i as f32 / if round { n as f32 } else { (n - 1) as f32 } } else { 0.0 }
+        };
+        let r = a as f64 * TAU / 360.0;
+        let mut s = Spot { size: 1.0, ..Default::default() };
+        s.at = [(r.sin() as f32) * radius, (-(r.cos() as f32)) * radius];
+        s.turn = a + orientation + if param(e, "style", t, 0.0) >= 0.5 { 180.0 } else { 0.0 };
+        s.size = size;
+        s.u = if alight { (i as f32 + 1.5) / (n as f32 + 1.0) } else if n > 1 { i as f32 / (n - 1) as f32 } else { 0.0 };
+        s.grows = alight;
+        spots.push(s);
+    }
+}
+
+fn scattered_repeat(l: &SceneLayer, e: &LayerEffect, t: f32, spots: &mut Vec<Spot>) {
+    let n = count_of(e, t, 20.0, 150.0);
+    let radius = param(e, "radius", t, 300.0).max(0.0);
+    let evolution = param(e, "evolution", t, 0.0);
+    let base = mix(mix((if l.noise_id != 0 { l.noise_id } else { l.id }) as u64) ^ mix((param(e, "scatterSeed", t, 0.0) as f64 * 1000.0).round() as u64 ^ 0x5ca7));
+    for i in 0..n {
+        let a = TAU * (unit(base, (i * 3) as i64) + evolution as f64 * (unit(base, (i * 3 + 1) as i64) * 2.0 - 1.0));
+        let r = radius as f64 * unit(base, (i * 3 + 2) as i64).sqrt();
+        let mut s = Spot { size: 1.0, ..Default::default() };
+        s.at = [(a.cos() * r) as f32, (a.sin() * r) as f32];
+        s.u = if n > 1 { i as f32 / (n - 1) as f32 } else { 0.0 };
+        spots.push(s);
+    }
+}
+
+fn on_path_repeat(e: &LayerEffect, t: f32, space: &RepeatSpace, spots: &mut Vec<Spot>) {
+    use crate::camera::Mat33;
+    let n = count_of(e, t, 25.0, 150.0);
+    if n == 0 {
+        return;
+    }
+    let contours = crate::path::contours_of(&space.below);
+    let lengths: Vec<f64> = contours.iter().map(|c| crate::path::contour_length(c)).collect();
+    let total: f64 = lengths.iter().sum();
+    if !(total > 0.0) {
+        spots.push(Spot { size: 1.0, ..Default::default() });
+        return;
+    }
+    let closed = contours.len() == 1 && crate::path::contour_closed(&contours[0]);
+    let start = param(e, "start", t, 0.0).clamp(0.0, 1.0);
+    let end = param(e, "end", t, 1.0).clamp(0.0, 1.0);
+    let phase = param(e, "phase", t, 0.0);
+    let span = end - start;
+    let ends = param(e, "style", t, 0.0) >= 0.5;
+    let spacing = if n > 1 {
+        span / if closed && span >= 1.0 - 1e-4 && !ends { n as f32 } else { (n - 1) as f32 }
+    } else {
+        0.0
+    };
+    let tangent = param(e, "tangent", t, 0.0) >= 0.5;
+    let mut placed: Vec<(f64, f32)> = Vec::new();
+    for i in 0..n {
+        let mut f = start + phase + spacing * i as f32;
+        if closed {
+            f -= f.floor();
+        } else if f < -1e-4 || f > 1.0 + 1e-4 {
+            continue;
+        }
+        placed.push((f.clamp(0.0, 1.0) as f64 * total, if n > 1 { i as f32 / (n - 1) as f32 } else { 0.0 }));
+    }
+    placed.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+    for &(d, u) in &placed {
+        let mut rem = d;
+        let mut found: Option<([f32; 2], [f32; 2])> = None;
+        for (ci, contour) in contours.iter().enumerate() {
+            let clen = lengths[ci];
+            if rem <= clen || ci == contours.len() - 1 {
+                found = crate::path::pos_tan(contour, rem);
+                break;
+            }
+            rem -= clen;
+        }
+        if let Some((pos, tan)) = found {
+            let mut outer = Mat33::translate(pos[0], pos[1]);
+            if tangent {
+                let deg = (tan[1] as f64).atan2(tan[0] as f64) * 360.0 / TAU + if ends { -90.0 } else { 0.0 };
+                let rot = Mat33 { m: [(deg as f32).to_radians().cos(), -(deg as f32).to_radians().sin(), 0.0, (deg as f32).to_radians().sin(), (deg as f32).to_radians().cos(), 0.0, 0.0, 0.0, 1.0] };
+                outer = outer.mul(&rot);
+            }
+            outer = outer.mul(&Mat33::translate(-space.anchor[0], -space.anchor[1]));
+            spots.push(Spot { u, outer: Some(outer), size: 1.0, ..Default::default() });
+        }
+    }
+}
+
+fn ranged(l: &SceneLayer, e: &LayerEffect, t: f32, spots: Vec<Spot>, out: &mut Vec<RepeatCopy>) {
+    use crate::camera::Mat33;
+    let shift = [param_at(e, "rangePosition", 0, t, 0.0), param_at(e, "rangePosition", 1, t, 0.0)];
+    let scale = param(e, "rangeScale", t, 1.0).max(0.0);
+    let turn = param(e, "rangeRotation", t, 0.0);
+    let opacity = param(e, "rangeOpacity", t, 1.0).clamp(0.0, 1.0);
+    let fill = colour_of(e, "fillColor", t, [1.0, 1.0, 1.0, 1.0]);
+    let fill_amount = param(e, "fillAmount", t, 0.0).clamp(0.0, 1.0);
+    let offset = param(e, "rangeOffset", t, 0.0);
+    let start = param(e, "rangeStart", t, 0.0) + offset;
+    let end = param(e, "rangeEnd", t, 1.0) + offset;
+    let easing = param(e, "easing", t, 0.0).round() as i32;
+    let mut spots = spots;
+    if param(e, "randomOrder", t, 0.0) >= 0.5 && spots.len() > 1 {
+        let seed = seed_of(l, e, t, 9);
+        let mut order: Vec<usize> = (0..spots.len()).collect();
+        order.sort_by(|&a, &b| unit(seed, a as i64).partial_cmp(&unit(seed, b as i64)).unwrap_or(std::cmp::Ordering::Equal));
+        for (k, &idx) in order.iter().enumerate() {
+            spots[idx].u = k as f32 / (spots.len() - 1) as f32;
+        }
+    }
+    let delay = param(e, "copyDelay", t, 0.0).clamp(-60.0, 60.0);
+    let random_x = param_at(e, "randomPosition", 0, t, 0.0).clamp(0.0, 99999.0);
+    let random_y = param_at(e, "randomPosition", 1, t, 0.0).clamp(0.0, 99999.0);
+    let random_turn = param(e, "randomRotation", t, 0.0).clamp(0.0, 3600.0);
+    let random_scale = param(e, "randomScale", t, 0.0).clamp(0.0, 10.0);
+    let random_alpha = param(e, "randomOpacity", t, 0.0).clamp(0.0, 1.0);
+    let seed = seed_of(l, e, t, 21);
+    if (delay != 0.0 || random_x != 0.0 || random_y != 0.0 || random_turn != 0.0 || random_scale != 0.0 || random_alpha != 0.0) && spots.len() > 256 {
+        spots.truncate(256);
+    }
+    let last_on_top = param(e, "style", t, 0.0) >= 0.5;
+    for at in 0..spots.len() {
+        let index = if last_on_top { at } else { spots.len() - 1 - at };
+        let s = &spots[index];
+        let x = if end - start > 1e-6 {
+            ((s.u - start) / (end - start)).clamp(0.0, 1.0)
+        } else if s.u >= start {
+            1.0
+        } else {
+            0.0
+        };
+        let w = eased(easing, x);
+        let random = |ch: i64| (unit(seed, index as i64 * 5 + ch) * 2.0 - 1.0) as f32;
+        let grow = if s.grows { lerp(1.0, scale, w) } else { 1.0 };
+        let rot_deg = s.turn + turn * w + random_turn * random(2);
+        let rot = Mat33 { m: [rot_deg.to_radians().cos(), -rot_deg.to_radians().sin(), 0.0, rot_deg.to_radians().sin(), rot_deg.to_radians().cos(), 0.0, 0.0, 0.0, 1.0] };
+        let k = s.size * lerp(1.0, scale, w) * (1.0 + random_scale * random(3)).max(0.0);
+        let local = Mat33::translate(s.at[0] * grow + shift[0] * w + random_x * random(0), s.at[1] * grow + shift[1] * w + random_y * random(1))
+            .mul(&rot)
+            .mul(&Mat33 { m: [k, 0.0, 0.0, 0.0, k, 0.0, 0.0, 0.0, 1.0] });
+        out.push(RepeatCopy {
+            outer: s.outer.unwrap_or_else(Mat33::identity),
+            local,
+            shift_ms: -delay as f64 * 1000.0 * index as f64,
+            alpha: (lerp(1.0, opacity, w) + random_alpha * random(4)).clamp(0.0, 1.0),
+            tint: fill,
+            tinted: fill_amount * w,
+        });
+    }
+}
+
+/// RepeatCopies from motion.cpp (scatterfield 3D field omitted: falls back
+/// to a single copy, documented in MAP.md).
+pub fn repeat_copies(l: &SceneLayer, time_ms: f64, space: &RepeatSpace) -> Vec<RepeatCopy> {
+    use crate::camera::Mat33;
+    let t = l.local_time(time_ms);
+    let s = seconds(l, time_ms, false);
+    let mut result: Vec<RepeatCopy> = vec![RepeatCopy::default()];
+    let mut repeated = false;
+    let mut limit: usize = 25000;
+    for e in &l.effects {
+        if e.hidden {
+            continue;
+        }
+        if e.id == "absent.randomdisplace" {
+            if !repeated {
+                continue;
+            }
+            let drift = integral(e, "speed", l, s, 1.0);
+            for c in result.iter_mut() {
+                let m = c.outer.mul(&space.layer).mul(&c.local);
+                let at = m.map_point(space.pivot[0], space.pivot[1]);
+                let d = displacement(e, t, drift, at);
+                c.outer = Mat33::translate(d[0], d[1]).mul(&c.outer);
+            }
+            continue;
+        }
+        if !repeat_effect(&e.id) {
+            continue;
+        }
+        repeated = true;
+        for key in ["copyDelay", "randomRotation", "randomScale", "randomOpacity"] {
+            if param(e, key, t, 0.0) != 0.0 {
+                limit = 256;
+            }
+        }
+        if param_at(e, "randomPosition", 0, t, 0.0) != 0.0 || param_at(e, "randomPosition", 1, t, 0.0) != 0.0 {
+            limit = 256;
+        }
+        let id = &e.id[7..];
+        let mut made: Vec<RepeatCopy> = Vec::new();
+        match id {
+            "repeat" => basic_repeat(e, t, &mut made),
+            "scatterfield" => {
+                // 3D scatter field not ported; single identity copy.
+                made.push(RepeatCopy::default());
+            }
+            _ => {
+                let mut spots: Vec<Spot> = Vec::new();
+                match id {
+                    "linearrepeat" => linear_repeat(e, t, &mut spots),
+                    "gridrepeat" => grid_repeat(e, t, &mut spots, if limit == 256 { 16 } else { 150 }),
+                    "radialrepeat" => radial_repeat(e, t, &mut spots),
+                    "scatterrepeat" => scattered_repeat(l, e, t, &mut spots),
+                    _ => on_path_repeat(e, t, space, &mut spots),
+                }
+                ranged(l, e, t, spots, &mut made);
+            }
+        }
+        let mut next: Vec<RepeatCopy> = Vec::new();
+        'outer: for m in &made {
+            if next.len() >= limit {
+                break;
+            }
+            for r in &result {
+                if next.len() >= limit {
+                    break 'outer;
+                }
+                let mut c = r.clone();
+                c.outer = m.outer.mul(&r.outer);
+                c.local = m.local.mul(&r.local);
+                if !c.outer.m.iter().all(|v| v.is_finite()) || !c.local.m.iter().all(|v| v.is_finite()) {
+                    continue;
+                }
+                c.shift_ms = r.shift_ms + m.shift_ms;
+                c.alpha = r.alpha * m.alpha;
+                if m.tinted > r.tinted {
+                    c.tint = m.tint;
+                    c.tinted = m.tinted;
+                }
+                next.push(c);
+            }
+        }
+        result = next;
+    }
+    result
+}
+
 fn parent_helper(l: &SceneLayer) -> Option<&LayerEffect> {
     if l.placed {
         return None;

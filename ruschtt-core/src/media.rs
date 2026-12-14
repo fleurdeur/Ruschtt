@@ -351,6 +351,46 @@ pub fn run_ffmpeg(args: &[String]) -> Result<(), String> {
     if status.success() { Ok(()) } else { Err(format!("ffmpeg failed ({status})")) }
 }
 
+/// Mux rendered RGBA frames (+optional audio) to MP4 via ffmpeg pipe.
+pub fn mux_frames_to_mp4(frames: &[crate::image::RgbaImage], fps: f64, audio: Option<&AudioBuffer>, out: &str) -> Result<(), String> {
+    if frames.is_empty() {
+        return Err("no frames".to_string());
+    }
+    let (w, h) = (frames[0].w, frames[0].h);
+    let mut cmd = Command::new("ffmpeg");
+    cmd.args(["-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", &format!("{w}x{h}"), "-r", &format!("{fps}"), "-i", "-"]);
+    let mut tmp_wav: Option<std::path::PathBuf> = None;
+    if let Some(a) = audio {
+        let p = std::env::temp_dir().join(format!("ruschtt-mux-{}.wav", std::process::id()));
+        std::fs::write(&p, encode_wav16(a)).map_err(|e| e.to_string())?;
+        tmp_wav = Some(p.clone());
+        cmd.args(["-i"]).arg(&p);
+    }
+    cmd.args(["-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "veryfast"]);
+    if audio.is_some() {
+        cmd.args(["-c:a", "aac", "-shortest"]);
+    }
+    cmd.arg(out);
+    cmd.stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+    let mut child = cmd.spawn().map_err(|e| format!("ffmpeg unavailable: {e}"))?;
+    {
+        let mut stdin = child.stdin.take().ok_or_else(|| "no stdin".to_string())?;
+        for f in frames {
+            use std::io::Write;
+            stdin.write_all(&f.px).map_err(|e| e.to_string())?;
+        }
+    }
+    let status = child.wait().map_err(|e| e.to_string())?;
+    if let Some(p) = &tmp_wav {
+        let _ = std::fs::remove_file(p);
+    }
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!("ffmpeg mux failed ({status})"))
+    }
+}
+
 pub fn extract_audio_wav(input: &str, wav_out: &str) -> Result<AudioBuffer, String> {
     run_ffmpeg(&extract_audio_args(input, wav_out))?;
     let bytes = std::fs::read(wav_out).map_err(|e| e.to_string())?;
@@ -414,6 +454,25 @@ mod tests {
         assert_eq!(out.channels, 2);
         mono.gain(0.0);
         assert_eq!(out.frames(), 4800);
+    }
+
+    #[test]
+    fn mux_frames_with_ffmpeg() {
+        if Command::new("ffmpeg").arg("-version").stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status().map(|s| !s.success()).unwrap_or(true) {
+            eprintln!("skipping mux test: ffmpeg unavailable");
+            return;
+        }
+        let frames: Vec<crate::image::RgbaImage> = (0..15)
+            .map(|i| crate::image::RgbaImage::new(64, 48, [(i * 16) as u8, 100, 150, 255]))
+            .collect();
+        let out = std::env::temp_dir().join("ruschtt-mux-test.mp4");
+        let out_s = out.to_string_lossy().into_owned();
+        mux_frames_to_mp4(&frames, 30.0, Some(&sine_buf(48000, 0.5, 440.0)), &out_s).unwrap();
+        let info = ffprobe(&out_s).unwrap();
+        assert_eq!(info.width, 64);
+        assert_eq!(info.height, 48);
+        assert!(info.duration_s > 0.3, "{}", info.duration_s);
+        let _ = std::fs::remove_file(&out);
     }
 
     #[test]

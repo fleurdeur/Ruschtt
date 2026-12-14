@@ -52,13 +52,15 @@ Parity harnesses live in `ruschtt-core/examples/dump_*.rs`.
 - GPU renderer (wgpu/WGSL): the CPU renderer (`render.rs`) + CPU SkSL
   interpreter execute every SkSL effect, but at CPU speed; a GPU backend
   behind the same `render_scene` API is the remaining rendering work
-- Native effects beyond blur/glow/outline/backdrop/smear (done):
-  puppet warp, videofeedback, repeat-family tiling (grid/linear/radial/
-  path repeats are engine-level draws), scatterfield
-- Scene-graph leftovers: sight projection (camera scene traversal),
-  movealongpath sources from text layers (shape sources done), group
-  borders/shadows interplay, depth-ordered 3D pass compositing
-  (depth solver ported; pass recording pending GPU/CPU unified draw)
+- Native effects done: blur/glow/outline/backdrop/smear, puppet warp
+  (bend path), videofeedback, repeat family (linear/grid/radial/scatter/
+  along-path + ranged composition). Remaining: puppet mesh-density path,
+  scatterfield 3D, repeat tint modes beyond src-in approximation
+- Scene-graph leftovers: sight projection beyond projected-layer space
+  matrices (done in renderer via camera::space), movealongpath sources
+  from text layers (shape sources done), group borders/shadows
+  interplay, depth-sorted Pass recording (depth_order option sorts by z;
+  per-triangle depth.warp pieces3d/model3d feed the same triangles)
 - Media decode/encode beyond WAV/ffmpeg-subprocess (in-process codec),
   audio playback graph device output (on the ported DSP rack)
 - ML backends behind the `ml.rs` traits (ncnn/ONNX/whisper linking)

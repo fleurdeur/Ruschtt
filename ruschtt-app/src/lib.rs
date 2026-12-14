@@ -120,6 +120,19 @@ impl App {
             self.speed_idx = (self.speed_idx + 1) % 8;
             return;
         }
+        // Tap on preview: hit-test in scene coords (preview shows the
+        // 540x960 render = scene/2 blitted into the preview rect).
+        let pv = preview_rect(w, h);
+        if rect_contains(pv, x, y) && !self.layers.is_empty() {
+            let sx = (x - pv.x) / pv.width * 1080.0;
+            let sy = (y - pv.y) / pv.height * 1920.0;
+            if let Some(id) = core::render::hit_test(&self.layers, sx, sy, self.time * 1000.0, &core::render::RenderOptions::default()) {
+                if let Some(pos) = self.model_layers.iter().position(|l| l.id() == id) {
+                    self.selected = pos;
+                }
+            }
+            return;
+        }
         let tl = timeline_rect(w, h);
         if rect_contains(tl, x, y) {
             let lane_h = tl.height / 3.0;
@@ -167,7 +180,7 @@ impl App {
                 text_path: Some(&text_provider),
                 ..Default::default()
             };
-            let frame = core::render::render_scene(&self.layers, self.time * 1000.0, 270, 480, &opts);
+            let frame = core::render::render_scene(&self.layers, self.time * 1000.0, 540, 960, &opts);
             fb.blit(&frame, pv);
         }
         draw_text(&mut fb, self.font.as_ref(), "Preview", pv.x + 12.0, pv.y + 10.0, px(13.0), MUTED);

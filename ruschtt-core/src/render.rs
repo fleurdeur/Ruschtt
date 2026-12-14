@@ -26,11 +26,15 @@ pub struct RenderOptions<'a> {
     /// executed on CPU (SkSL passes) over an offscreen layer render.
     pub effects: Option<&'a std::collections::HashMap<String, crate::effects::EffectDefinition>>,
     pub fps: i32,
+    /// Draw siblings far-to-near by placement z (depthOrder scenes).
+    pub depth_order: bool,
+    /// Camera view for projected (3D) layers.
+    pub camera: Option<crate::camera::View>,
 }
 
 impl<'a> Default for RenderOptions<'a> {
     fn default() -> Self {
-        RenderOptions { background: [0, 0, 0, 255], media: None, text_path: None, effects: None, fps: 30 }
+        RenderOptions { background: [0, 0, 0, 255], media: None, text_path: None, effects: None, fps: 30, depth_order: false, camera: None }
     }
 }
 
@@ -181,7 +185,7 @@ fn contours_bounds(contours: &[Vec<Pt>]) -> Option<(f32, f32, f32, f32)> {
 fn fill_contours<F: FnMut(f32, f32, f32, f32) -> [f32; 4]>(
     img: &mut RgbaImage,
     contours: &[Vec<Pt>],
-    inv: Option<&Mat33>,
+    inv: Option<&dyn Fn(f32, f32) -> [f32; 2]>,
     opacity: f32,
     blend: &str,
     again: f32,
@@ -215,8 +219,8 @@ fn fill_contours<F: FnMut(f32, f32, f32, f32) -> [f32; 4]>(
             let (sx0, sx1) = (span[0].ceil() as i32, span[1].floor() as i32);
             for x in sx0.max(ix0)..sx1.min(ix1) {
                 let (lx, ly) = match inv {
-                    Some(im) => {
-                        let q = im.map_point(x as f32 + 0.5, py);
+                    Some(f) => {
+                        let q = f(x as f32 + 0.5, py);
                         (q[0], q[1])
                     }
                     None => (x as f32 + 0.5, py),
@@ -342,12 +346,67 @@ fn shadow_offset(direction: &str, size: f32) -> (i32, i32) {
 }
 
 const NATIVE_BLUR_IDS: [&str; 6] = ["absent.blur", "absent.boxblur", "absent.gaussianblur", "absent.glow", "absent.outline", "absent.smear"];
+const NATIVE_ALL: [&str; 7] = ["absent.blur", "absent.boxblur", "absent.gaussianblur", "absent.glow", "absent.outline", "absent.smear", "absent.puppet"];
 
 fn native_param(e: &crate::scene::LayerEffect, t: f32, name: &str, fb: f32) -> f32 {
     e.value(name, t, fb)
 }
 
-fn apply_native(off: &mut RgbaImage, id: &str, e: &crate::scene::LayerEffect, t: f32) {
+/// PuppetPins from effects.cpp: pin{N}/rest{N} point props + sway.
+pub fn puppet_pins(l: &SceneLayer, e: &crate::scene::LayerEffect, t: f32, time_ms: f64) -> Vec<crate::warp::Pin> {
+    let sway = e.value("sway", t, 0.0) >= 0.5;
+    let amount = e.value("swayAmount", t, 15.0).clamp(0.0, 500.0);
+    let speed = e.value("swaySpeed", t, 1.0).clamp(0.0, 10.0);
+    let angle = e.value("swayAngle", t, 0.0) * 0.01745329252;
+    let seed = e.value("swaySeed", t, 0.0).clamp(0.0, 1000.0);
+    let random = e.value("swayDirection", t, 0.0) >= 0.5;
+    let selected = e.value("swayPins", t, 0.0) >= 0.5;
+    let mut pins = Vec::new();
+    for p in &e.props {
+        if std::env::var("PUPPET_DEBUG").is_ok() {
+            let _ = &p.anim.value;
+        }
+        if p.name.len() < 4 || p.name.len() > 12 || !p.name.starts_with("pin") || p.name.as_bytes()[3] == b'0' || !p.name[3..].bytes().all(|c| c.is_ascii_digit()) {
+            continue;
+        }
+        let num = &p.name[3..];
+        let Some(r) = e.prop(&format!("rest{num}")) else { continue };
+        let mut pin = crate::warp::Pin {
+            x: p.anim.get(0, t, f32::NAN),
+            y: p.anim.get(1, t, f32::NAN),
+            rest_x: r.anim.get(0, t, f32::NAN),
+            rest_y: r.anim.get(1, t, f32::NAN),
+            mode: e.value(&format!("pinMode{num}"), t, 0.0).round() as i32,
+            rotation: e.value(&format!("pinRotation{num}"), t, 0.0),
+            scale: e.value(&format!("pinScale{num}"), t, 1.0),
+            ..Default::default()
+        };
+        if !pin.x.is_finite() || !pin.y.is_finite() || !pin.rest_x.is_finite() || !pin.rest_y.is_finite() {
+            continue;
+        }
+        pin.mode = pin.mode.clamp(0, 2);
+        pin.scale = pin.scale.clamp(0.05, 10.0);
+        if pin.mode == 2 {
+            pin.x = pin.rest_x;
+            pin.y = pin.rest_y;
+        }
+        if pin.mode != 2 && sway && amount > 0.0 && (!selected || e.value(&format!("swayPin{num}"), t, 0.0) >= 0.5) {
+            let id: f64 = num.parse().unwrap_or(0.0);
+            let phase = ((time_ms * 0.001 * speed as f64) % 100000.0) * 6.283185307179586 + id * 2.3999632297 + seed as f64;
+            let direction = if random { id * 2.3999632297 + seed as f64 * 0.6180339887 } else { angle as f64 };
+            let d = amount as f64 * phase.sin();
+            pin.x += (d * direction.cos()) as f32;
+            pin.y += (d * direction.sin()) as f32;
+        }
+        pins.push(pin);
+        if pins.len() == crate::warp::K_MAX_PINS {
+            break;
+        }
+    }
+    pins
+}
+
+fn apply_native(off: &mut RgbaImage, id: &str, e: &crate::scene::LayerEffect, t: f32, layer: &SceneLayer, time_ms: f64, lm: &Mat33) {
     let v = |name: &str, fb: f32| native_param(e, t, name, fb);
     match id {
         "absent.blur" => {
@@ -441,6 +500,44 @@ fn apply_native(off: &mut RgbaImage, id: &str, e: &crate::scene::LayerEffect, t:
                 *off = out;
             }
         }
+        "absent.puppet" => {
+            let pins_local = puppet_pins(layer, e, t, time_ms);
+            let changed = !crate::warp::at_rest(&pins_local)
+                || pins_local.iter().any(|p| p.mode == 1 && (p.rotation.abs() > 1e-4 || (p.scale - 1.0).abs() > 1e-4));
+            if changed && !pins_local.is_empty() {
+                let pins: Vec<crate::warp::Pin> = pins_local
+                    .iter()
+                    .map(|p| {
+                        let xy = lm.map_point(p.x, p.y);
+                        let (x, y) = (xy[0], xy[1]);
+                        let rxy = lm.map_point(p.rest_x, p.rest_y);
+                        let (rx, ry) = (rxy[0], rxy[1]);
+                        crate::warp::Pin { x, y, rest_x: rx, rest_y: ry, ..*p }
+                    })
+                    .collect();
+                let falloff = e.value("falloff", t, 1.0);
+                let bend = crate::warp::solve(&pins, falloff);
+                let _ = &bend;
+                let src = off.clone();
+                let mut out = RgbaImage::new(off.w, off.h, [0, 0, 0, 0]);
+                for yy in 0..off.h {
+                    for xx in 0..off.w {
+                        let (sx, sy) = crate::warp::source(&bend, xx as f64 + 0.5, yy as f64 + 0.5);
+                        if sx < -0.5 || sy < -0.5 || sx > off.w as f64 - 0.5 || sy > off.h as f64 - 0.5 {
+                            continue;
+                        }
+                        let c = src.sample_f(sx as f32 - 0.5, sy as f32 - 0.5);
+                        out.set(xx, yy, [
+                            c[0].round().clamp(0.0, 255.0) as u8,
+                            c[1].round().clamp(0.0, 255.0) as u8,
+                            c[2].round().clamp(0.0, 255.0) as u8,
+                            c[3].round().clamp(0.0, 255.0) as u8,
+                        ]);
+                    }
+                }
+                *off = out;
+            }
+        }
         "absent.smear" => {
             let length = v("length", 40.0).max(0.0);
             let angle = v("angle", 0.0);
@@ -458,7 +555,7 @@ fn draw_shape_layer(layers: &[SceneLayer], l: &SceneLayer, time_ms: f64, img: &m
     let blend = if l.blending.is_empty() { "normal" } else { l.blending.as_str() };
     let again = if l.premul_blend { opacity } else { 1.0 };
 
-    let has_native = l.effects.iter().any(|e| !e.hidden && NATIVE_BLUR_IDS.contains(&e.id.as_str()));
+    let has_native = l.effects.iter().any(|e| !e.hidden && NATIVE_ALL.contains(&e.id.as_str()));
     let has_backdrop = l.effects.iter().any(|e| !e.hidden && e.id == "absent.backdrop");
     let sksl_defs: Vec<&crate::effects::EffectDefinition> = match opts.effects {
         Some(defs) => l
@@ -528,12 +625,13 @@ fn draw_shape_layer(layers: &[SceneLayer], l: &SceneLayer, time_ms: f64, img: &m
     }
 
     // Native effects in instance order.
+    let lm = layer_matrix(layers, l, time_ms);
     for e in &l.effects {
         if e.hidden {
             continue;
         }
-        if NATIVE_BLUR_IDS.contains(&e.id.as_str()) {
-            apply_native(&mut off, &e.id, e, t);
+        if NATIVE_BLUR_IDS.contains(&e.id.as_str()) || e.id == "absent.puppet" {
+            apply_native(&mut off, &e.id, e, t, l, time_ms, &lm);
         }
     }
     // SkSL effects.
@@ -607,10 +705,95 @@ fn draw_shape_layer(layers: &[SceneLayer], l: &SceneLayer, time_ms: f64, img: &m
     }
 }
 
+fn invert44(m: &crate::camera::Mat44) -> Option<crate::camera::Mat44> {
+    // Gauss-Jordan on 4x4 augmented matrix.
+    let mut a = [[0.0f32; 8]; 4];
+    for r in 0..4 {
+        for c in 0..4 {
+            a[r][c] = m.rc(r, c);
+        }
+        a[r][4 + r] = 1.0;
+    }
+    for col in 0..4 {
+        let mut piv = col;
+        for r in col + 1..4 {
+            if a[r][col].abs() > a[piv][col].abs() {
+                piv = r;
+            }
+        }
+        if a[piv][col].abs() < 1e-12 {
+            return None;
+        }
+        a.swap(col, piv);
+        let d = a[col][col];
+        for c in 0..8 {
+            a[col][c] /= d;
+        }
+        for r in 0..4 {
+            if r != col {
+                let f = a[r][col];
+                for c in 0..8 {
+                    let v = a[col][c] * f;
+                    a[r][c] -= v;
+                }
+            }
+        }
+    }
+    let mut out = [0.0f32; 16];
+    for r in 0..4 {
+        for c in 0..4 {
+            out[r * 4 + c] = a[r][4 + c];
+        }
+    }
+    Some(crate::camera::Mat44::from_rows(out))
+}
+
 fn draw_shape_layer_direct(layers: &[SceneLayer], l: &SceneLayer, time_ms: f64, img: &mut RgbaImage, opts: &RenderOptions, clip: Option<&RgbaImage>) {
     let t = l.local_time(time_ms);
     let m = layer_matrix(layers, l, time_ms);
-    let inv = invert33(&m);
+    // Projected layers: full 3D space transform with perspective divide.
+    let proj44: Option<crate::camera::Mat44> = if l.projected {
+        opts.camera.as_ref().map(|view| {
+            let p = effective_placement(layers, l, time_ms);
+            let space = crate::camera::space(view, &p);
+            let skew = Mat33 { m: [1.0, l.skew.get(0, t, 0.0).tan(), 0.0, l.skew.get(1, t, 0.0).tan(), 1.0, 0.0, 0.0, 0.0, 1.0] };
+            let _ = skew;
+            space
+                .mul(&crate::camera::Mat44::from_rows([
+                    1.0, l.skew.get(0, t, 0.0).tan(), 0.0, 0.0,
+                    l.skew.get(1, t, 0.0).tan(), 1.0, 0.0, 0.0,
+                    0.0, 0.0, 1.0, 0.0,
+                    0.0, 0.0, 0.0, 1.0,
+                ]))
+                .mul(&crate::camera::Mat44::scale(p.scale[0], p.scale[1], 1.0))
+                .mul(&crate::camera::Mat44::translate(-p.pivot[0], -p.pivot[1], 0.0))
+        })
+    } else {
+        None
+    };
+    let inv33m = invert33(&m);
+    let inv44m = proj44.as_ref().and_then(invert44);
+    let inv_fn: &dyn Fn(f32, f32) -> [f32; 2] = match (&inv44m, &inv33m) {
+        (Some(im), _) => &move |x: f32, y: f32| {
+            let q = im.map4(x, y, 0.0, 1.0);
+            if q[3].abs() > 1e-12 { [q[0] / q[3], q[1] / q[3]] } else { [x, y] }
+        },
+        (None, Some(im)) => &move |x: f32, y: f32| im.map_point(x, y),
+        (None, None) => &|x: f32, y: f32| [x, y],
+    };
+    let inv: Option<&dyn Fn(f32, f32) -> [f32; 2]> = Some(inv_fn);
+    let xform = |pts: &[Pt]| -> Vec<Pt> {
+        match &proj44 {
+            Some(m44) => pts
+                .iter()
+                .map(|p| {
+                    let q = m44.map4(p[0], p[1], 0.0, 1.0);
+                    if q[3].abs() > 1e-12 { [q[0] / q[3], q[1] / q[3]] } else { [0.0, 0.0] }
+                })
+                .collect(),
+            None => xform_pts(&m, pts),
+        }
+    };
     let opacity = layer_opacity(l, time_ms);
     let blend = if l.blending.is_empty() { "normal" } else { l.blending.as_str() };
     let again = if l.premul_blend { opacity } else { 1.0 };
@@ -621,9 +804,9 @@ fn draw_shape_layer_direct(layers: &[SceneLayer], l: &SceneLayer, time_ms: f64, 
         });
         let recolor = l.effect("absent.strokecolor").and_then(|e| e.prop("color")).map(|p| p.anim.clone());
         for (_idx, piece) in each_piece(&l.strokes, &reveal) {
-            let contours: Vec<Vec<Pt>> = flatten(&piece.geometry).iter().map(|c| xform_pts(&m, c)).collect();
+            let contours: Vec<Vec<Pt>> = flatten(&piece.geometry).iter().map(|c| xform(c)).collect();
             let col = piece_color(l, &l.strokes, _idx, &recolor, t);
-            fill_contours(img, &contours, inv.as_ref(), opacity, blend, again, clip, |_, _, _, _| col);
+            fill_contours(img, &contours, inv, opacity, blend, again, clip, |_, _, _, _| col);
         }
         return;
     }
@@ -640,7 +823,7 @@ fn draw_shape_layer_direct(layers: &[SceneLayer], l: &SceneLayer, time_ms: f64, 
         return;
     }
     let local_contours = flatten(&path);
-    let contours: Vec<Vec<Pt>> = local_contours.iter().map(|c| xform_pts(&m, c)).collect();
+    let contours: Vec<Vec<Pt>> = local_contours.iter().map(|c| xform(c)).collect();
     let local_bounds = contours_bounds(&local_contours).unwrap_or((0.0, 0.0, 0.0, 0.0));
 
     if l.stroke.present && l.stroke.enabled {
@@ -652,10 +835,10 @@ fn draw_shape_layer_direct(layers: &[SceneLayer], l: &SceneLayer, time_ms: f64, 
                 let radii = vec![width / 2.0; c.len()];
                 let band = crate::drawing::band(c, &radii);
                 for bc in flatten(&band) {
-                    band_paths.push(xform_pts(&m, &bc));
+                    band_paths.push(xform(&bc));
                 }
             }
-            fill_contours(img, &band_paths, inv.as_ref(), opacity, blend, again, clip, |_, _, _, _| col);
+            fill_contours(img, &band_paths, inv, opacity, blend, again, clip, |_, _, _, _| col);
         }
     }
 
@@ -664,7 +847,7 @@ fn draw_shape_layer_direct(layers: &[SceneLayer], l: &SceneLayer, time_ms: f64, 
             let Some(provider) = opts.media else { return };
             let Some(media) = provider(l) else { return };
             let (bw, bh) = ((local_bounds.2 - local_bounds.0).max(1e-6), (local_bounds.3 - local_bounds.1).max(1e-6));
-            fill_contours(img, &contours, inv.as_ref(), opacity, blend, again, clip, |_, _, lx, ly| {
+            fill_contours(img, &contours, inv, opacity, blend, again, clip, |_, _, lx, ly| {
                 let u = ((lx - local_bounds.0) / bw).clamp(0.0, 1.0);
                 let v = ((ly - local_bounds.1) / bh).clamp(0.0, 1.0);
                 let px = u * (media.w as f32 - 1.0);
@@ -676,7 +859,7 @@ fn draw_shape_layer_direct(layers: &[SceneLayer], l: &SceneLayer, time_ms: f64, 
         "gradient" if l.gradient.present => {
             let g = l.gradient.clone();
             let (bw, bh) = ((local_bounds.2 - local_bounds.0).max(1e-6), (local_bounds.3 - local_bounds.1).max(1e-6));
-            fill_contours(img, &contours, inv.as_ref(), opacity, blend, again, clip, |_, _, lx, ly| {
+            fill_contours(img, &contours, inv, opacity, blend, again, clip, |_, _, lx, ly| {
                 let st = [(lx - local_bounds.0) / bw, (ly - local_bounds.1) / bh];
                 styles::gradient_sample(&g, st, 1.0)
             });
@@ -684,7 +867,7 @@ fn draw_shape_layer_direct(layers: &[SceneLayer], l: &SceneLayer, time_ms: f64, 
         "none" => {}
         _ => {
             let col = styles::color_at(&l.fill_color, t, [1.0, 1.0, 1.0, 1.0], 1.0);
-            fill_contours(img, &contours, inv.as_ref(), opacity, blend, again, clip, |_, _, _, _| col);
+            fill_contours(img, &contours, inv, opacity, blend, again, clip, |_, _, _, _| col);
         }
     }
 }
@@ -736,11 +919,187 @@ fn blit_transformed(img: &mut RgbaImage, off: &RgbaImage, mat: &Mat33, opacity: 
     }
 }
 
+/// Render a layer alone in local coordinates (identity placement at canvas
+/// center) for repeat/feedback stamping.
+fn render_local_offscreen(layers: &[SceneLayer], l: &SceneLayer, time_ms: f64, w: usize, h: usize, opts: &RenderOptions) -> RgbaImage {
+    let mut clone = l.clone();
+    clone.parent = 0;
+    clone.effects = Vec::new();
+    clone.opacity = crate::scene::Anim { value: vec![1.0], ..Default::default() };
+    clone.location = crate::scene::Anim { value: vec![w as f32 / 2.0, h as f32 / 2.0, 0.0], ..Default::default() };
+    clone.pivot = crate::scene::Anim::default();
+    clone.scale = crate::scene::Anim { value: vec![1.0, 1.0], ..Default::default() };
+    clone.rotation = crate::scene::Anim::default();
+    clone.skew = crate::scene::Anim::default();
+    clone.tilt = crate::scene::Anim::default();
+    clone.placed = false;
+    let mut off = RgbaImage::new(w, h, [0, 0, 0, 0]);
+    let plain = RenderOptions { effects: None, ..opts.clone() };
+    let slice = [clone];
+    let _ = layers;
+    draw_shape_layer_direct(&slice, &slice[0], time_ms, &mut off, &plain, None);
+    off
+}
+
+fn draw_repeated(layers: &[SceneLayer], l: &SceneLayer, time_ms: f64, img: &mut RgbaImage, opts: &RenderOptions, clip: Option<&RgbaImage>, w: usize, h: usize) {
+    let t = l.local_time(time_ms);
+    let m_now = layer_matrix(layers, l, time_ms);
+    let pivot = [l.pivot.get(0, t, 0.0), l.pivot.get(1, t, 0.0)];
+    let anchor = m_now.map_point(pivot[0], pivot[1]);
+    let local_path = if l.kind == "drawing" {
+        crate::drawing::drawing_bounds(&l.strokes).map(|b| shapes::rect_path(b.0, b.1, b.2, b.3)).unwrap_or_default()
+    } else {
+        shape_path(l, t)
+    };
+    let dev_contours: Vec<Vec<Pt>> = flatten(&local_path).iter().map(|c| xform_pts(&m_now, c)).collect();
+    let radius = contours_bounds(&dev_contours)
+        .map(|b| {
+            ((b.0 - anchor[0]).abs())
+                .max((b.2 - anchor[0]).abs())
+                .max((b.1 - anchor[1]).abs())
+                .max((b.3 - anchor[1]).abs())
+                * 1.415
+        })
+        .unwrap_or(0.0);
+    let mut below: Vec<Seg> = Vec::new();
+    if crate::motion::repeats_along_path(l) {
+        if let Some(src) = crate::scene::path_source(layers, l) {
+            if !matches!(src.kind.as_str(), "nullobj" | "camera" | "light") {
+                let tb = src.local_time(time_ms);
+                let sp = if src.kind == "text" {
+                    match opts.text_path {
+                        Some(f) => f(src, tb),
+                        None => Vec::new(),
+                    }
+                } else {
+                    shape_path(src, tb)
+                };
+                let sm = layer_matrix(layers, src, time_ms);
+                below = sp
+                    .iter()
+                    .map(|s| match *s {
+                        Seg::MoveTo(p) => Seg::MoveTo(sm.map_point(p[0], p[1])),
+                        Seg::LineTo(p) => Seg::LineTo(sm.map_point(p[0], p[1])),
+                        Seg::CubicTo { c1, c2, p } => Seg::CubicTo { c1: sm.map_point(c1[0], c1[1]), c2: sm.map_point(c2[0], c2[1]), p: sm.map_point(p[0], p[1]) },
+                        Seg::Close => Seg::Close,
+                    })
+                    .collect();
+            }
+        }
+    }
+    let space = crate::motion::RepeatSpace {
+        pivot,
+        layer: m_now,
+        anchor,
+        width: w as f32,
+        height: h as f32,
+        radius,
+        below,
+    };
+    let copies = crate::motion::repeat_copies(l, time_ms, &space);
+    if copies.is_empty() {
+        draw_shape_layer(layers, l, time_ms, img, opts, clip);
+        return;
+    }
+    let opacity = layer_opacity(l, time_ms);
+    let blend = if l.blending.is_empty() { "normal" } else { l.blending.as_str() };
+    let again = if l.premul_blend { opacity } else { 1.0 };
+    for copy in &copies {
+        let when = (time_ms + copy.shift_ms).clamp(l.start_time as f64, l.end_time as f64);
+        let m_when = layer_matrix(layers, l, when);
+        // Final = outer * M(when) * local (C++ CopiesOf scene applied to the
+        // placed path); our offscreen is in local coords centered, so
+        // compose with T(-w/2,-h/2) to un-center.
+        let scene = copy.outer.mul(&m_when).mul(&copy.local);
+        let full = scene.mul(&Mat33::translate(-(w as f32) / 2.0, -(h as f32) / 2.0));
+        let mut off = render_local_offscreen(layers, l, when, w, h, opts);
+        if copy.tinted > 0.0 {
+            for px in off.px.chunks_mut(4) {
+                for i in 0..3 {
+                    let mixv = px[i] as f32 / 255.0 * (1.0 - copy.tinted) + copy.tint[i] * copy.tinted;
+                    px[i] = (mixv.clamp(0.0, 1.0) * 255.0).round() as u8;
+                }
+            }
+        }
+        blit_transformed(img, &off, &full, opacity * copy.alpha, blend, again, clip);
+    }
+}
+
+fn draw_videofeedback(layers: &[SceneLayer], l: &SceneLayer, e: &crate::scene::LayerEffect, time_ms: f64, img: &mut RgbaImage, opts: &RenderOptions, clip: Option<&RgbaImage>) {
+    let (jw, jh) = (img.w, img.h);
+    let count = (e.value("copies", l.local_time(time_ms), 24.0).round() as i32).clamp(1, 64);
+    let fade = e.value("fade", l.local_time(time_ms), 0.9).clamp(0.0, 1.0);
+    let trails = e.value("trails", l.local_time(time_ms), 0.0) >= 0.5;
+    let delay = e.value("delay", l.local_time(time_ms), 0.0).clamp(0.0, 1.0);
+    let fps = if opts.fps > 0 { opts.fps as f64 } else { 30.0 };
+    let spacing = if trails {
+        if delay > 0.0 { 1000.0 * delay as f64 } else { 1000.0 / fps }
+    } else {
+        1000.0 * delay as f64
+    };
+    let step_at = |when: f64| -> Mat33 {
+        let u = l.local_time(when);
+        let center = [e.value("center", u, 0.0), 0.0];
+        let _ = center;
+        let cpoint = [crate::motion::param_at(e, "center", 0, u, 0.0), crate::motion::param_at(e, "center", 1, u, 0.0)];
+        let mw = layer_matrix(layers, l, when);
+        let middle = mw.map_point(cpoint[0], cpoint[1]);
+        let mut sx = e.value("zoom", u, 0.85).clamp(0.1, 1.5);
+        let mut sy = sx;
+        let mut turn = e.value("rotation", u, 0.0);
+        let mut offset = [crate::motion::param_at(e, "offset", 0, u, 0.0), crate::motion::param_at(e, "offset", 1, u, 0.0)];
+        if e.value("useLayerTransform", u, 1.0) >= 0.5 {
+            let p = crate::scene::effective_placement(layers, l, when);
+            sx *= p.scale[0];
+            sy *= p.scale[1];
+            turn += p.rotation;
+            offset[0] += p.location[0] - jw as f32 / 2.0;
+            offset[1] += p.location[1] - jh as f32 / 2.0;
+        }
+        let rad = turn.to_radians();
+        let rot = Mat33 { m: [rad.cos(), -rad.sin(), 0.0, rad.sin(), rad.cos(), 0.0, 0.0, 0.0, 1.0] };
+        Mat33::translate(middle[0] + offset[0], middle[1] + offset[1])
+            .mul(&rot)
+            .mul(&Mat33 { m: [sx, 0.0, 0.0, 0.0, sy, 0.0, 0.0, 0.0, 1.0] })
+            .mul(&Mat33::translate(-middle[0], -middle[1]))
+    };
+    let opacity = layer_opacity(l, time_ms);
+    let blend = if l.blending.is_empty() { "normal" } else { l.blending.as_str() };
+    let mut current = Mat33::identity();
+    let mut alpha = 1.0f32;
+    for i in 1..=count {
+        alpha *= fade;
+        if alpha < 1.0 / 255.0 {
+            break;
+        }
+        let when = if trails { time_ms - spacing * (i as f64 - 1.0) } else { time_ms };
+        let step_i = if trails { step_at(when) } else { step_at(time_ms) };
+        current = if trails { step_i.mul(&current) } else { step_at(time_ms).mul(&current) };
+        let mut off = RgbaImage::new(jw, jh, [0, 0, 0, 0]);
+        let plain = RenderOptions { effects: None, ..opts.clone() };
+        let mut l_full = l.clone();
+        l_full.opacity = crate::scene::Anim { value: vec![1.0], ..Default::default() };
+        draw_shape_layer_direct(layers, &l_full, when, &mut off, &plain, None);
+        blit_transformed(img, &off, &current, opacity * alpha, blend, 1.0, clip);
+    }
+    // Final sharp layer on top.
+    render_layer_at(layers, l, time_ms, img, opts, clip, 1.0);
+}
+
 fn render_scene_depth(layers: &[SceneLayer], time_ms: f64, w: usize, h: usize, opts: &RenderOptions, depth: i32) -> RgbaImage {
     crate::scene::set_frame_size(w as f32, h as f32);
     let mut img = RgbaImage::new(w, h, opts.background);
     let mut clip: Option<RgbaImage> = None;
-    for l in layers {
+    let mut order: Vec<usize> = (0..layers.len()).collect();
+    if opts.depth_order {
+        order.sort_by(|&a, &b| {
+            let za = crate::scene::effective_placement(layers, &layers[a], time_ms).z;
+            let zb = crate::scene::effective_placement(layers, &layers[b], time_ms).z;
+            za.partial_cmp(&zb).unwrap_or(std::cmp::Ordering::Equal)
+        });
+    }
+    for li in order {
+        let l = &layers[li];
         if !l.active_at(time_ms) {
             continue;
         }
@@ -783,6 +1142,14 @@ fn render_scene_depth(layers: &[SceneLayer], time_ms: f64, w: usize, h: usize, o
             let opacity = layer_opacity(l, time_ms);
             composite_off(&mut img, &off, opacity, "normal", 1.0, clip.as_ref());
             clip = Some(off);
+            continue;
+        }
+        if crate::motion::has_repeat(l) {
+            draw_repeated(layers, l, time_ms, &mut img, opts, clip.as_ref(), w, h);
+            continue;
+        }
+        if let Some(e) = l.effects.iter().find(|e| !e.hidden && e.id == "absent.videofeedback") {
+            draw_videofeedback(layers, l, e, time_ms, &mut img, opts, clip.as_ref());
             continue;
         }
         if let Some(echo) = crate::motion::echo_of(l, time_ms) {
@@ -1088,6 +1455,80 @@ mod tests {
         let p = crate::scene::effective_placement(&layers, &layers[1], 0.0);
         assert!((p.location[0] - 50.0).abs() < 2.0, "{:?}", p.location);
         assert!((p.location[1] - 50.0).abs() < 2.0, "{:?}", p.location);
+    }
+
+    #[test]
+    fn linear_repeat_stamps_copies() {
+        let layers = scene(
+            "<scene width=\"100\" height=\"20\" fps=\"30\">\
+             <shape id=\"1\" startTime=\"0\" endTime=\"10000\" s=\".rect\">\
+             <property name=\"size\" type=\"point\" value=\"4,4\"/>\
+             <transform><location value=\"10,10,0\"/></transform>\
+             <fillColor value=\"#FFFF0000\"/>\
+             <effect id=\"absent.linearrepeat\">\
+             <property name=\"count\" value=\"3\"/><property name=\"position\" type=\"point\" value=\"60,0\"/></effect></shape></scene>",
+        );
+        let img = render_scene(&layers, 0.0, 100, 20, &RenderOptions::default());
+        // copies at x offsets -30,0,+30 around 10 -> 40 renders red at center copy... first copy at -20 (clipped), middle at 10, last at 40
+        assert_eq!(img.get(40, 10), [255, 0, 0, 255], "{:?}", img.get(40, 10));
+        assert_eq!(img.get(10, 10), [255, 0, 0, 255]);
+    }
+
+    #[test]
+    fn puppet_warps_pins() {
+        let layers = scene(
+            "<scene width=\"40\" height=\"40\" fps=\"30\">\
+             <shape id=\"1\" startTime=\"0\" endTime=\"10000\" s=\".rect\">\
+             <property name=\"size\" type=\"point\" value=\"10,10\"/>\
+             <transform><location value=\"20,20,0\"/></transform>\
+             <fillColor value=\"#FFFFFFFF\"/>\
+             <effect id=\"absent.puppet\">\
+             <property name=\"pin1\" type=\"point\" value=\"25,0\"/>\
+             <property name=\"rest1\" type=\"point\" value=\"10,0\"/>\
+             <property name=\"pin2\" type=\"point\" value=\"-10,-10\"/>\
+             <property name=\"rest2\" type=\"point\" value=\"-10,-10\"/>\
+             <property name=\"falloff\" value=\"1\"/></effect></shape></scene>",
+        );
+        let img = render_scene(&layers, 0.0, 40, 40, &RenderOptions::default());
+        // right edge pulled right: pixel at x=36 (was outside rect 10..30) now covered
+        assert!(img.get(36, 20)[0] > 100, "{:?}", img.get(36, 20));
+        assert_eq!(img.get(20, 20), [255, 255, 255, 255]);
+    }
+
+    #[test]
+    fn depth_order_reorders() {
+        let xml = "<scene width=\"20\" height=\"20\" fps=\"30\">\
+             <shape id=\"1\" startTime=\"0\" endTime=\"10000\" s=\".rect\">\
+             <property name=\"size\" type=\"point\" value=\"10,10\"/>\
+             <transform><location value=\"10,10,5\"/></transform>\
+             <fillColor value=\"#FFFF0000\"/></shape>\
+             <shape id=\"2\" startTime=\"0\" endTime=\"10000\" s=\".rect\">\
+             <property name=\"size\" type=\"point\" value=\"10,10\"/>\
+             <transform><location value=\"10,10,-5\"/></transform>\
+             <fillColor value=\"#FF0000FF\"/></shape></scene>";
+        let layers = scene(xml);
+        let plain = render_scene(&layers, 0.0, 20, 20, &RenderOptions::default());
+        assert_eq!(plain.get(10, 10), [0, 0, 255, 255]);
+        let opts = RenderOptions { depth_order: true, ..Default::default() };
+        let sorted = render_scene(&layers, 0.0, 20, 20, &opts);
+        // z ascending drawn first: blue (z=-5) first, red (z=5) on top
+        assert_eq!(sorted.get(10, 10), [255, 0, 0, 255]);
+    }
+
+    #[test]
+    fn projected_layer_renders() {
+        let layers = scene(
+            "<scene width=\"100\" height=\"100\" fps=\"30\">\
+             <shape id=\"1\" startTime=\"0\" endTime=\"10000\" s=\".rect\" projected=\"true\">\
+             <property name=\"size\" type=\"point\" value=\"40,40\"/>\
+             <transform><location value=\"50,50,0\"/></transform>\
+             <fillColor value=\"#FFFF0000\"/></shape></scene>",
+        );
+        let view = crate::camera::default_view(100, 100);
+        let opts = RenderOptions { camera: Some(view), ..Default::default() };
+        let img = render_scene(&layers, 0.0, 100, 100, &opts);
+        let filled = (0..100).step_by(5).flat_map(|y| (0..100).step_by(5).map(move |x| (x, y))).filter(|&(x, y)| img.get(x as usize, y as usize) == [255, 0, 0, 255]).count();
+        assert!(filled > 20, "filled={filled}");
     }
 
     #[test]
