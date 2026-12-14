@@ -1014,14 +1014,48 @@ fn draw_repeated(layers: &[SceneLayer], l: &SceneLayer, time_ms: f64, img: &mut 
         let full = scene.mul(&Mat33::translate(-(w as f32) / 2.0, -(h as f32) / 2.0));
         let mut off = render_local_offscreen(layers, l, when, w, h, opts);
         if copy.tinted > 0.0 {
+            let lum = |c: [f32; 3]| c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
             for px in off.px.chunks_mut(4) {
+                if px[3] == 0 {
+                    continue;
+                }
+                let u = [px[0] as f32 / 255.0, px[1] as f32 / 255.0, px[2] as f32 / 255.0];
+                let s = [copy.tint[0], copy.tint[1], copy.tint[2]];
+                let blended = match copy.tint_mode {
+                    1 => {
+                        // color: source hue/sat at tint luminance
+                        let d = lum(u) - lum(s);
+                        [s[0] + d, s[1] + d, s[2] + d]
+                    }
+                    2 => {
+                        // hue: tint hue shaped onto source range (approx)
+                        let (n, x) = (s.iter().cloned().fold(f32::INFINITY, f32::min), s.iter().cloned().fold(f32::NEG_INFINITY, f32::max));
+                        if x > n {
+                            let k = (x - n) / (u.iter().cloned().fold(f32::NEG_INFINITY, f32::max) - u.iter().cloned().fold(f32::INFINITY, f32::min)).max(1e-6);
+                            [(s[0] - n) * k + n, (s[1] - n) * k + n, (s[2] - n) * k + n]
+                        } else {
+                            [0.0, 0.0, 0.0]
+                        }
+                    }
+                    _ => s,
+                };
                 for i in 0..3 {
-                    let mixv = px[i] as f32 / 255.0 * (1.0 - copy.tinted) + copy.tint[i] * copy.tinted;
+                    let mixv = u[i] * (1.0 - copy.tinted) + blended[i].clamp(0.0, 1.0) * copy.tinted;
                     px[i] = (mixv.clamp(0.0, 1.0) * 255.0).round() as u8;
                 }
             }
         }
-        blit_transformed(img, &off, &full, opacity * copy.alpha, blend, again, clip);
+        let copy_blend = match copy.mode {
+            1 => "linear-dodge",
+            2 => "screen",
+            3 => "multiply",
+            4 => "lighten",
+            5 => "darken",
+            6 => "overlay",
+            7 => "diff",
+            _ => blend,
+        };
+        blit_transformed(img, &off, &full, opacity * copy.alpha, copy_blend, again, clip);
     }
 }
 

@@ -54,8 +54,8 @@ Parity harnesses live in `ruschtt-core/examples/dump_*.rs`.
   behind the same `render_scene` API is the remaining rendering work
 - Native effects done: blur/glow/outline/backdrop/smear, puppet warp
   (bend path), videofeedback, repeat family (linear/grid/radial/scatter/
-  along-path + ranged composition). Remaining: puppet mesh-density path,
-  scatterfield 3D, repeat tint modes beyond src-in approximation
+  along-path/scatterfield-3D + ranged composition). Remaining: puppet
+  mesh-density path
 - Scene-graph leftovers: sight projection beyond projected-layer space
   matrices (done in renderer via camera::space), movealongpath sources
   from text layers (shape sources done), group borders/shadows

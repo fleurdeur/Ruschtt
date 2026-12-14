@@ -9,6 +9,10 @@ description = "Ruschtt — completely-Rust Android video editor (no Kotlin, no C
 name = "ruschtt_app"
 crate-type = ["cdylib"]
 
+[features]
+default = []
+js = ["ruschtt-core/js-bindgen"]
+
 [dependencies]
 ruschtt-core = { path = "../ruschtt-core" }
 android-activity = { version = "0.6", features = ["native-activity"] }

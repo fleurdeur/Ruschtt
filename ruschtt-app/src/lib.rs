@@ -65,6 +65,22 @@ struct App {
     layers: Vec<core::scene::SceneLayer>,
     model_layers: Vec<model::Layer>,
     model_scene: Option<model::Scene>,
+    scrubbing: bool,
+}
+
+/// Run a JS tool through the QuickJS host (feature `js` only; the APK
+/// build enables it via ruschtt-core's js-bindgen feature + NDK env).
+#[cfg(feature = "js")]
+pub fn run_tool(
+    source: &str,
+    args_json: &str,
+    function: &str,
+    calls: &[&str],
+    limits: core::tool_host::ToolLimits,
+    host: &mut dyn core::tool_host::ToolHost,
+) -> Vec<u8> {
+    let req = core::js_host::ToolRequest { source, args_json, function, calls, limits };
+    core::js_host::tool_run(&req, host)
 }
 
 impl App {
@@ -87,7 +103,15 @@ impl App {
             layers,
             model_layers,
             model_scene,
+            scrubbing: false,
         }
+    }
+
+    fn scrub_to(&mut self, x: f32, w: f32, h: f32) {
+        let tl = timeline_rect(w, h);
+        let frac = ((x - tl.x) / tl.width).clamp(0.0, 1.0);
+        let total_s = self.model_scene.as_ref().map(|s| s.total_time()).unwrap_or(30000) as f64 / 1000.0;
+        self.time = frac as f64 * total_s;
     }
 
     fn speed(&self) -> f32 {
@@ -135,6 +159,8 @@ impl App {
         }
         let tl = timeline_rect(w, h);
         if rect_contains(tl, x, y) {
+            self.scrubbing = true;
+            self.scrub_to(x, w, h);
             let lane_h = tl.height / 3.0;
             let row = ((y - tl.y) / lane_h).floor() as i32;
             if (0..3).contains(&row) {
@@ -560,6 +586,16 @@ fn android_main(app: AndroidApp) {
                             android_activity::input::InputEvent::MotionEvent(ev) => {
                                 use android_activity::input::MotionAction;
                                 match ev.action() {
+                                    MotionAction::Move => {
+                                        if state.scrubbing {
+                                            if let Some(p) = ev.pointers().next() {
+                                                state.scrub_to(p.x(), state.last_w, state.last_h);
+                                            }
+                                        }
+                                    }
+                                    MotionAction::Up | MotionAction::PointerUp | MotionAction::Cancel => {
+                                        state.scrubbing = false;
+                                    }
                                     MotionAction::Down | MotionAction::PointerDown => {
                                         if let Some(p) = ev.pointers().next() {
                                             if let Some(w) = app.native_window() {

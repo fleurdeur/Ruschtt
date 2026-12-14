@@ -605,6 +605,10 @@ pub struct RepeatCopy {
     pub alpha: f32,
     pub tint: [f32; 4],
     pub tinted: f32,
+    /// Blend mode index (scatterfield modes[] order; 0 = src-over).
+    pub mode: i32,
+    /// Tint mode: 0=src-in, 1=color, 2=hue.
+    pub tint_mode: i32,
 }
 
 impl Default for RepeatCopy {
@@ -616,8 +620,173 @@ impl Default for RepeatCopy {
             alpha: 1.0,
             tint: [1.0, 1.0, 1.0, 1.0],
             tinted: 0.0,
+            mode: 0,
+            tint_mode: 0,
         }
     }
+}
+
+fn rgb_to_hsv(c: [f32; 3]) -> [f32; 3] {
+    let (r, g, b) = (c[0], c[1], c[2]);
+    let max = r.max(g).max(b);
+    let min = r.min(g).min(b);
+    let d = max - min;
+    let h = if d == 0.0 {
+        0.0
+    } else if max == r {
+        (60.0 * (((g - b) / d) % 6.0) + 360.0) % 360.0
+    } else if max == g {
+        60.0 * ((b - r) / d + 2.0)
+    } else {
+        60.0 * ((r - g) / d + 4.0)
+    };
+    let s = if max == 0.0 { 0.0 } else { d / max };
+    [h, s, max]
+}
+
+fn hsv_to_rgb(hsv: [f32; 3]) -> [f32; 3] {
+    let (h, s, v) = (hsv[0], hsv[1], hsv[2]);
+    let c = v * s;
+    let x = c * (1.0 - ((h / 60.0) % 2.0 - 1.0).abs());
+    let m = v - c;
+    let (r, g, b) = if h < 60.0 {
+        (c, x, 0.0)
+    } else if h < 120.0 {
+        (x, c, 0.0)
+    } else if h < 180.0 {
+        (0.0, c, x)
+    } else if h < 240.0 {
+        (0.0, x, c)
+    } else if h < 300.0 {
+        (x, 0.0, c)
+    } else {
+        (c, 0.0, x)
+    };
+    [r + m, g + m, b + m]
+}
+
+fn gradient3(c: [[f32; 4]; 3], u_in: f32, hue: bool) -> [f32; 4] {
+    let u = (u_in.clamp(0.0, 1.0)) * 2.0;
+    let i = (u as i32).min(1) as usize;
+    let f = u - i as f32;
+    let (a, b) = (c[i], c[i + 1]);
+    if !hue {
+        return [lerp(a[0], b[0], f), lerp(a[1], b[1], f), lerp(a[2], b[2], f), 1.0];
+    }
+    let ha = rgb_to_hsv([a[0], a[1], a[2]]);
+    let hb = rgb_to_hsv([b[0], b[1], b[2]]);
+    let mut dh = hb[0] - ha[0];
+    if dh > 180.0 {
+        dh -= 360.0;
+    }
+    if dh < -180.0 {
+        dh += 360.0;
+    }
+    let mixed = [(ha[0] + dh * f + 360.0) % 360.0, lerp(ha[1], hb[1], f), lerp(ha[2], hb[2], f)];
+    let rgb = hsv_to_rgb(mixed);
+    [rgb[0], rgb[1], rgb[2], 1.0]
+}
+
+/// Scatter field (motion.cpp Scatter): 3D lattice of copies sorted far-to-near.
+fn scatterfield(l: &SceneLayer, e: &LayerEffect, t: f32, space: &RepeatSpace, out: &mut Vec<RepeatCopy>) {
+    use crate::camera::Mat33;
+    let w = space.width.max(1.0);
+    let h = space.height.max(1.0);
+    let focal = w.max(h);
+    let cell = focal * 0.2 * param(e, "scale", t, 1.0).clamp(0.05, 20.0);
+    let density = param(e, "density", t, 0.3).clamp(0.0, 1.0);
+    let near_z = cell;
+    let far_z = (param(e, "amount", t, 15.0).clamp(0.0, 40.0) * cell).max(near_z + 1.0);
+    let shift = [param_at(e, "position", 0, t, 0.0), param_at(e, "position", 1, t, 0.0)];
+    let depth = param(e, "z", t, 0.0);
+    let evolution = param(e, "evolution", t, 0.0);
+    let slack = param(e, "slack", t, 1.0).clamp(0.0, 1.0);
+    let size = param(e, "size", t, 0.5).max(0.0);
+    let size_variance = param(e, "sizeVariance", t, 0.5).clamp(0.0, 1.0);
+    let angle = param(e, "angle", t, 0.0);
+    let angle_variance = param(e, "angleVariance", t, 0.0).clamp(0.0, 1.0);
+    let fade = param(e, "fade", t, 1.0).clamp(0.0, 1.0);
+    let alpha_p = param(e, "alpha", t, 1.0).clamp(0.0, 1.0);
+    let mode = param(e, "blending", t, 0.0).round().clamp(0.0, 7.0) as i32;
+    let coloring = param(e, "coloring", t, 0.0).round() as i32;
+    let colours = [
+        colour_of(e, "color1", t, [1.0, 0.333, 0.667, 1.0]),
+        colour_of(e, "color2", t, [0.333, 0.667, 1.0, 1.0]),
+        colour_of(e, "color3", t, [1.0, 0.667, 0.333, 1.0]),
+    ];
+    let lock_luma = param(e, "lockLuminance", t, 1.0) >= 0.5;
+    let lock_sat = param(e, "lockSaturation", t, 0.0) >= 0.5;
+    let hue = param(e, "interpolateHue", t, 0.0) >= 0.5;
+    let tint_mode = if lock_sat { 2 } else if lock_luma { 1 } else { 0 };
+    if !(density > 0.0) || !(alpha_p > 0.0) || !(size > 0.0) {
+        return;
+    }
+    let seed = seed_of(l, e, t, 11);
+    let mut found: Vec<(f32, RepeatCopy)> = Vec::new();
+    let mut visited = 0usize;
+    let z0 = ((near_z + depth) / cell).floor() as i32 - 1;
+    let z1 = ((far_z + depth) / cell).ceil() as i32 + 1;
+    let margin = (cell + space.radius).min(cell * (1.5 + size * (1.0 + size_variance) * 0.5));
+    let mut iz = z0;
+    while iz <= z1 && found.len() < 25000 && visited < 1_000_000 {
+        let reach = ((iz as f32 + 1.5) * cell - depth) / focal;
+        if reach > 0.0 {
+            let (hx, hy) = (w / 2.0 * reach + margin, h / 2.0 * reach + margin);
+            let x0 = ((shift[0] - hx) / cell).floor() as i32;
+            let x1 = ((shift[0] + hx) / cell).ceil() as i32;
+            let y0 = ((shift[1] - hy) / cell).floor() as i32;
+            let y1 = ((shift[1] + hy) / cell).ceil() as i32;
+            let mut iy = y0;
+            'iyloop: while iy <= y1 {
+                let mut ix = x0;
+                while ix <= x1 {
+                    visited += 1;
+                    if found.len() >= 25000 || visited >= 1_000_000 {
+                        break 'iyloop;
+                    }
+                    let k = mix(seed ^ mix((ix as i64).wrapping_mul(0x9e37) as u64) ^ mix((iy as i64).wrapping_mul(0x85eb) as u64).wrapping_add(7) ^ mix((iz as i64).wrapping_mul(0xc2b2) as u64).wrapping_add(13));
+                    if unit(k, 0) < density as f64 {
+                        let jitter = |ch: i64| -> f32 {
+                            (slack as f64 * (unit(k, ch) - 0.5 + 0.35 * crate::easing::simplex_noise2(evolution as f64 * 0.5 + unit(k, ch + 10) * 97.0, ch as f64 * 3.7, false))) as f32
+                        };
+                        let z = (iz as f32 + 0.5 + jitter(3)) * cell - depth;
+                        if z > near_z && z < far_z {
+                            let k3 = focal / z;
+                            let world = [(ix as f32 + 0.5 + jitter(1)) * cell - shift[0], (iy as f32 + 0.5 + jitter(2)) * cell - shift[1]];
+                            let at = [w / 2.0 + world[0] * k3, h / 2.0 + world[1] * k3];
+                            let scale = size * (1.0 + size_variance * (2.0 * unit(k, 4) as f32 - 1.0)).max(0.0) * k3 * cell * 0.5 / space.radius.max(1.0);
+                            let reach_out = space.radius * scale;
+                            if scale > 0.0 && !(at[0] + reach_out < 0.0 || at[0] - reach_out > w || at[1] + reach_out < 0.0 || at[1] - reach_out > h) {
+                                let depth_u = (z - near_z) / (far_z - near_z);
+                                let rot_deg = angle + angle_variance * 180.0 * (2.0 * unit(k, 5) as f32 - 1.0);
+                                let rot = Mat33 { m: [rot_deg.to_radians().cos(), -rot_deg.to_radians().sin(), 0.0, rot_deg.to_radians().sin(), rot_deg.to_radians().cos(), 0.0, 0.0, 0.0, 1.0] };
+                                let outer = Mat33::translate(at[0], at[1])
+                                    .mul(&rot)
+                                    .mul(&Mat33 { m: [scale, 0.0, 0.0, 0.0, scale, 0.0, 0.0, 0.0, 1.0] })
+                                    .mul(&Mat33::translate(-space.anchor[0], -space.anchor[1]));
+                                let near_fade = ((z - near_z) / cell).clamp(0.0, 1.0);
+                                let a = alpha_p * (1.0 - fade * depth_u) * near_fade * near_fade * (3.0 - 2.0 * near_fade);
+                                if a > 0.002 {
+                                    let mut c = RepeatCopy { outer, alpha: a, mode, tint_mode, ..Default::default() };
+                                    if coloring > 0 {
+                                        c.tint = gradient3(colours, if coloring == 1 { unit(k, 6) as f32 } else { depth_u }, hue);
+                                        c.tinted = 1.0;
+                                        c.tint_mode = tint_mode;
+                                    }
+                                    found.push((z, c));
+                                }
+                            }
+                        }
+                    }
+                    ix += 1;
+                }
+                iy += 1;
+            }
+        }
+        iz += 1;
+    }
+    found.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
+    out.extend(found.into_iter().map(|(_, c)| c));
 }
 
 #[derive(Clone, Debug)]
@@ -920,6 +1089,8 @@ fn ranged(l: &SceneLayer, e: &LayerEffect, t: f32, spots: Vec<Spot>, out: &mut V
             alpha: (lerp(1.0, opacity, w) + random_alpha * random(4)).clamp(0.0, 1.0),
             tint: fill,
             tinted: fill_amount * w,
+            mode: 0,
+            tint_mode: 0,
         });
     }
 }
@@ -967,8 +1138,7 @@ pub fn repeat_copies(l: &SceneLayer, time_ms: f64, space: &RepeatSpace) -> Vec<R
         match id {
             "repeat" => basic_repeat(e, t, &mut made),
             "scatterfield" => {
-                // 3D scatter field not ported; single identity copy.
-                made.push(RepeatCopy::default());
+                scatterfield(l, e, t, &space.clone(), &mut made);
             }
             _ => {
                 let mut spots: Vec<Spot> = Vec::new();
@@ -1002,6 +1172,10 @@ pub fn repeat_copies(l: &SceneLayer, time_ms: f64, space: &RepeatSpace) -> Vec<R
                 if m.tinted > r.tinted {
                     c.tint = m.tint;
                     c.tinted = m.tinted;
+                    c.tint_mode = m.tint_mode;
+                }
+                if m.mode != 0 {
+                    c.mode = m.mode;
                 }
                 next.push(c);
             }
