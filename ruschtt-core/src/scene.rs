@@ -564,6 +564,9 @@ pub struct SceneLayer {
     pub retime_host_fps: i32,
     pub retime_cut: i32,
     pub retime_clock: i32,
+    pub media_crop: [f32; 4],
+    pub sprite: Option<SpriteController>,
+    pub live_bones: Option<LiveBoneDynamics>,
 }
 
 pub fn to_last_frame_middle(length: f64, fps: f64) -> f64 {
@@ -695,6 +698,9 @@ impl Default for SceneLayer {
             retime_host_fps: 30,
             retime_cut: 0,
             retime_clock: -1,
+            media_crop: [0.0, 0.0, 1.0, 1.0],
+            sprite: None,
+            live_bones: None,
         }
     }
 }
@@ -744,16 +750,333 @@ impl SceneLayer {
 
 /// Port of scene.cpp MediaRect: fit/fill/stretch media into bounds.
 pub fn media_rect(layer: &SceneLayer, bounds: (f32, f32, f32, f32), width: i32, height: i32) -> (f32, f32, f32, f32) {
-    if layer.media_fill_mode == "stretch" || width <= 0 || height <= 0 {
+    media_rect_f(layer, bounds, width as f32, height as f32)
+}
+
+pub fn media_rect_f(layer: &SceneLayer, bounds: (f32, f32, f32, f32), width: f32, height: f32) -> (f32, f32, f32, f32) {
+    if layer.media_fill_mode == "stretch" || width <= 0.0 || height <= 0.0 {
         return bounds;
     }
     let (bw, bh) = (bounds.2 - bounds.0, bounds.3 - bounds.1);
-    let (sx, sy) = (bw / width as f32, bh / height as f32);
+    let (w0, h0) = (width.max(1e-3), height.max(1e-3));
+    let (sx, sy) = (bw / w0, bh / h0);
     let scale = if layer.media_fill_mode == "fit" { sx.min(sy) } else { sx.max(sy) };
-    let (w, h) = (width as f32 * scale, height as f32 * scale);
+    let (w, h) = (w0 * scale, h0 * scale);
     let cx = (bounds.0 + bounds.2) / 2.0;
     let cy = (bounds.1 + bounds.3) / 2.0;
     (cx - w / 2.0, cy - h / 2.0, cx + w / 2.0, cy + h / 2.0)
+}
+
+/// MediaSourceRect: layer mediaCrop applied to source pixel dims.
+pub fn media_source_rect(layer: &SceneLayer, width: i32, height: i32) -> (f32, f32, f32, f32) {
+    let l = layer.media_crop[0].clamp(0.0, 1.0);
+    let t = layer.media_crop[1].clamp(0.0, 1.0);
+    let r = layer.media_crop[2].clamp(l, 1.0);
+    let b = layer.media_crop[3].clamp(t, 1.0);
+    (l * width as f32, t * height as f32, r * width as f32, b * height as f32)
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct LiveBoneDynamics {
+    pub stiffness: f32,
+    pub damping: f32,
+    pub delay_ms: i32,
+}
+
+#[derive(Clone, Debug)]
+pub struct SpriteFrame {
+    pub uri: String,
+    pub crop: [f32; 4],
+    pub has_crop: bool,
+}
+
+#[derive(Clone, Debug)]
+pub struct SpriteState {
+    pub id: String,
+    pub name: String,
+    pub trigger: String,
+    pub fps: f32,
+    pub loop_: bool,
+    pub flip_x: bool,
+    pub frames: Vec<SpriteFrame>,
+}
+
+#[derive(Clone, Debug)]
+pub struct SpriteController {
+    pub mode: String,
+    pub threshold: f32,
+    pub idle_mode: String,
+    pub pixel_art: bool,
+    pub states: Vec<SpriteState>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct ResolvedSprite {
+    pub active: bool,
+    pub uri: String,
+    pub crop: [f32; 4],
+    pub has_crop: bool,
+    pub flip_x: bool,
+    pub pixel_art: bool,
+    pub state_index: i32,
+    pub frame_index: i32,
+}
+
+fn find_sprite_state_by_trigger(sc: &SpriteController, trigger: &str) -> i32 {
+    for (i, s) in sc.states.iter().enumerate() {
+        if s.trigger == trigger && !s.frames.is_empty() {
+            return i as i32;
+        }
+    }
+    -1
+}
+
+fn find_sprite_state_for_dir(sc: &SpriteController, dir: &str, auto_flip: &mut bool) -> i32 {
+    *auto_flip = false;
+    let idx = find_sprite_state_by_trigger(sc, dir);
+    if idx >= 0 {
+        return idx;
+    }
+    if dir == "left" {
+        let idx = find_sprite_state_by_trigger(sc, "right");
+        if idx >= 0 {
+            *auto_flip = true;
+            return idx;
+        }
+    } else if dir == "right" {
+        let idx = find_sprite_state_by_trigger(sc, "left");
+        if idx >= 0 {
+            *auto_flip = true;
+            return idx;
+        }
+    }
+    -1
+}
+
+fn find_fallback_sprite_state(sc: &SpriteController) -> i32 {
+    let idx = find_sprite_state_by_trigger(sc, "idle");
+    if idx >= 0 {
+        return idx;
+    }
+    let idx = find_sprite_state_by_trigger(sc, "down");
+    if idx >= 0 {
+        return idx;
+    }
+    for (i, s) in sc.states.iter().enumerate() {
+        if !s.frames.is_empty() {
+            return i as i32;
+        }
+    }
+    -1
+}
+
+fn sprite_pos_at(siblings: &[SceneLayer], layer: &SceneLayer, ms: f64) -> [f32; 2] {
+    if !siblings.is_empty() {
+        return effective_placement(siblings, layer, ms).location;
+    }
+    let u = layer.local_time(ms);
+    [layer.location.get(0, u, 0.0), layer.location.get(1, u, 0.0)]
+}
+
+fn sprite_velocity_at(siblings: &[SceneLayer], layer: &SceneLayer, ms: f64) -> [f32; 2] {
+    let span = ((layer.end_time - layer.start_time) as f64).max(1.0);
+    let eps = (span * 0.25).min(4.0);
+    let t0 = (layer.start_time as f64).max(ms - eps * 0.5);
+    let t1 = (layer.end_time as f64).min(ms + eps * 0.5);
+    if t1 - t0 < 0.1 {
+        return [0.0, 0.0];
+    }
+    let p0 = sprite_pos_at(siblings, layer, t0);
+    let p1 = sprite_pos_at(siblings, layer, t1);
+    let dt = (t1 - t0) / 1000.0;
+    [((p1[0] - p0[0]) as f64 / dt) as f32, ((p1[1] - p0[1]) as f64 / dt) as f32]
+}
+
+fn sprite_dir_of(v: [f32; 2], sc: &SpriteController) -> String {
+    let speed = (v[0] * v[0] + v[1] * v[1]).sqrt();
+    if !speed.is_finite() || speed < sc.threshold {
+        return String::new();
+    }
+    if sc.mode == "auto2" {
+        if v[1].abs() > v[0].abs() * 1.25 {
+            if v[1] < 0.0 && find_sprite_state_by_trigger(sc, "up") >= 0 {
+                return "up".to_string();
+            }
+            if v[1] > 0.0 && find_sprite_state_by_trigger(sc, "down") >= 0 {
+                return "down".to_string();
+            }
+        }
+        return if v[0] < 0.0 { "left".to_string() } else { "right".to_string() };
+    }
+    if v[1].abs() > v[0].abs() * 1.25 {
+        return if v[1] < 0.0 { "up".to_string() } else { "down".to_string() };
+    }
+    if v[0] < 0.0 { "left".to_string() } else { "right".to_string() }
+}
+
+/// ResolveSprite from scene.cpp.
+pub fn resolve_sprite(siblings: &[SceneLayer], layer: &SceneLayer, time_ms: f64) -> ResolvedSprite {
+    let mut out = ResolvedSprite::default();
+    let Some(sc) = &layer.sprite else { return out };
+    if sc.states.is_empty() {
+        return out;
+    }
+    out.pixel_art = sc.pixel_art;
+    let (mut chosen, mut auto_flip, mut hold_first) = (-1i32, false, false);
+    let mut elapsed_sec = 0.0f64;
+    if time_ms < 0.0 {
+        chosen = find_fallback_sprite_state(sc);
+        hold_first = true;
+    } else {
+        let mut manual = 0i32;
+        let mut manual_start_ms = layer.start_time as f64;
+        if let Some(p) = layer.prop("spriteState") {
+            let u = layer.local_time(time_ms);
+            if p.anim.keys.is_empty() {
+                let mv = p.anim.get(0, u, 0.0);
+                manual = if mv.is_finite() { mv.clamp(-1000.0, 1000.0).round() as i32 } else { 0 };
+                manual_start_ms = layer.start_time as f64;
+            } else {
+                let mut active = &p.anim.keys[0];
+                for k in &p.anim.keys {
+                    if k.t <= u + 1e-5 {
+                        active = k;
+                    } else {
+                        break;
+                    }
+                }
+                manual = if active.v.is_empty() || !active.v[0].is_finite() {
+                    0
+                } else {
+                    active.v[0].clamp(-1000.0, 1000.0).round() as i32
+                };
+                manual_start_ms = layer.start_time as f64 + active.t as f64 * (layer.end_time - layer.start_time) as f64;
+            }
+        }
+        if manual > 0 && manual <= sc.states.len() as i32 && !sc.states[(manual - 1) as usize].frames.is_empty() {
+            chosen = manual - 1;
+            elapsed_sec = ((time_ms - manual_start_ms) / 1000.0).max(0.0);
+        } else if sc.mode == "manual" {
+            chosen = find_fallback_sprite_state(sc);
+            elapsed_sec = ((time_ms - layer.start_time as f64) / 1000.0).max(0.0);
+        } else {
+            let cur_dir = sprite_dir_of(sprite_velocity_at(siblings, layer, time_ms), sc);
+            if !cur_dir.is_empty() {
+                chosen = find_sprite_state_for_dir(sc, &cur_dir, &mut auto_flip);
+                if chosen < 0 {
+                    chosen = find_fallback_sprite_state(sc);
+                }
+                let mut run_start = layer.start_time as f64;
+                let limit = (layer.start_time as f64).max(time_ms - 10000.0);
+                let mut probe = time_ms - 40.0;
+                let mut found_edge = false;
+                while probe >= limit {
+                    if sprite_dir_of(sprite_velocity_at(siblings, layer, probe), sc) != cur_dir {
+                        let (mut lo, mut hi) = (probe, (probe + 40.0).min(time_ms));
+                        for _ in 0..6 {
+                            let mid = (lo + hi) * 0.5;
+                            if sprite_dir_of(sprite_velocity_at(siblings, layer, mid), sc) == cur_dir {
+                                hi = mid;
+                            } else {
+                                lo = mid;
+                            }
+                        }
+                        run_start = hi;
+                        found_edge = true;
+                        break;
+                    }
+                    probe -= 40.0;
+                }
+                let mut coarse = limit - 400.0;
+                while !found_edge && coarse >= layer.start_time as f64 {
+                    if sprite_dir_of(sprite_velocity_at(siblings, layer, coarse), sc) != cur_dir {
+                        let (mut lo, mut hi) = (coarse, coarse + 400.0);
+                        for _ in 0..9 {
+                            let mid = (lo + hi) * 0.5;
+                            if sprite_dir_of(sprite_velocity_at(siblings, layer, mid), sc) == cur_dir {
+                                hi = mid;
+                            } else {
+                                lo = mid;
+                            }
+                        }
+                        run_start = hi;
+                        found_edge = true;
+                    }
+                    coarse -= 400.0;
+                }
+                if !found_edge {
+                    run_start = layer.start_time as f64;
+                }
+                elapsed_sec = ((time_ms - run_start) / 1000.0).max(0.0);
+            } else {
+                let mut last_dir = String::new();
+                if sc.idle_mode == "lastDir" {
+                    let limit = (layer.start_time as f64).max(time_ms - 10000.0);
+                    let mut probe = time_ms - 25.0;
+                    while probe >= limit {
+                        let d = sprite_dir_of(sprite_velocity_at(siblings, layer, probe), sc);
+                        if !d.is_empty() {
+                            last_dir = d;
+                            break;
+                        }
+                        probe -= 50.0;
+                    }
+                    if last_dir.is_empty() && !layer.location.keys.is_empty() && layer.end_time > layer.start_time {
+                        let cur_t = layer.local_time(time_ms);
+                        for k in (1..layer.location.keys.len()).rev() {
+                            let (ta, tb) = (layer.location.keys[k - 1].t, layer.location.keys[k].t);
+                            if ta >= cur_t {
+                                continue;
+                            }
+                            let mid_ms = layer.start_time as f64 + ((ta + tb.min(cur_t)) * 0.5) as f64 * (layer.end_time - layer.start_time) as f64;
+                            let d = sprite_dir_of(sprite_velocity_at(siblings, layer, mid_ms), sc);
+                            if !d.is_empty() {
+                                last_dir = d;
+                                break;
+                            }
+                        }
+                    }
+                }
+                if !last_dir.is_empty() {
+                    let dir_idle = find_sprite_state_by_trigger(sc, &format!("idle_{last_dir}"));
+                    if dir_idle >= 0 {
+                        chosen = dir_idle;
+                        elapsed_sec = ((time_ms - layer.start_time as f64) / 1000.0).max(0.0);
+                    } else {
+                        chosen = find_sprite_state_for_dir(sc, &last_dir, &mut auto_flip);
+                        hold_first = true;
+                    }
+                }
+                if chosen < 0 {
+                    chosen = find_fallback_sprite_state(sc);
+                    if chosen >= 0 && sc.states[chosen as usize].trigger != "idle" {
+                        hold_first = true;
+                    }
+                    elapsed_sec = ((time_ms - layer.start_time as f64) / 1000.0).max(0.0);
+                }
+            }
+        }
+    }
+    if chosen < 0 || chosen as usize >= sc.states.len() || sc.states[chosen as usize].frames.is_empty() {
+        return out;
+    }
+    let st = &sc.states[chosen as usize];
+    let count = st.frames.len() as i64;
+    let mut frame_idx = 0i64;
+    if !hold_first && count > 1 {
+        let raw = (elapsed_sec * (st.fps.max(0.1) as f64)).floor() as i64;
+        frame_idx = if st.loop_ { (raw % count + count) % count } else { raw.clamp(0, count - 1) };
+    }
+    let fr = &st.frames[frame_idx as usize];
+    out.active = true;
+    out.uri = fr.uri.clone();
+    out.crop = fr.crop;
+    out.has_crop = fr.has_crop;
+    out.flip_x = st.flip_x != auto_flip;
+    out.pixel_art = sc.pixel_art;
+    out.state_index = chosen;
+    out.frame_index = frame_idx as i32;
+    out
 }
 
 thread_local! {
@@ -897,6 +1220,18 @@ pub fn parse_layer(node: &XmlNode, fps: i32, shutter_any_time: bool) -> Option<S
     }
     l.video = l.fill_type == "media" && str_attr(node, "fillImage").is_empty() && !l.media_uri.is_empty();
     l.media_fill_mode = str_attr(node, "mediaFillMode").to_string();
+    {
+        let crop = parse_value(node.attr("mediaCrop"));
+        if crop.len() == 4 {
+            let left = crop[0].clamp(0.0, 0.999);
+            let top = crop[1].clamp(0.0, 0.999);
+            let right = crop[2].clamp(left + 0.001, 1.0);
+            let bottom = crop[3].clamp(top + 0.001, 1.0);
+            if [left, top, right, bottom].iter().all(|v| v.is_finite()) {
+                l.media_crop = [left, top, right, bottom];
+            }
+        }
+    }
     l.start_time = int_attr(node, "startTime", 0);
     l.end_time = int_attr(node, "endTime", 0).max(l.start_time);
     l.hidden = str_attr(node, "hidden") == "true";
@@ -969,6 +1304,66 @@ pub fn parse_layer(node: &XmlNode, fps: i32, shutter_any_time: bool) -> Option<S
                     text,
                 });
             }
+            if effect.id == "absent.spritecontroller" && !effect.hidden && l.sprite.is_none() {
+                let setting = |name: &str| effect.props.iter().find(|p| p.name == name).map(|p| p.text.clone());
+                let number = |name: &str, fb: f32| -> f32 {
+                    let v = setting(name).and_then(|t| t.trim().parse::<f32>().ok()).unwrap_or(fb);
+                    if v.is_finite() { v } else { fb }
+                };
+                let directions = number("directions", 0.0).clamp(-8.0, 8.0).round() as i32;
+                let mut sc = SpriteController {
+                    mode: if directions == 1 { "auto2".to_string() } else if directions == 2 { "manual".to_string() } else { "auto4".to_string() },
+                    idle_mode: if number("stopped", 0.0).clamp(-8.0, 8.0).round() as i32 == 1 { "idle".to_string() } else { "lastDir".to_string() },
+                    threshold: number("moveFrom", 20.0).max(0.0),
+                    pixel_art: setting("pixelArt").map(|t| t != "false").unwrap_or(true),
+                    states: Vec::new(),
+                };
+                for s in &c.children {
+                    if s.name != "spriteState" {
+                        continue;
+                    }
+                    let mut st = SpriteState {
+                        id: str_attr(s, "id").to_string(),
+                        name: str_attr(s, "name").to_string(),
+                        trigger: str_attr(s, "trigger").to_string(),
+                        fps: 8.0,
+                        loop_: str_attr(s, "loop") != "false",
+                        flip_x: str_attr(s, "flipX") == "true",
+                        frames: Vec::new(),
+                    };
+                    if let Some(f) = s.attr("fps").and_then(|v| v.parse::<f32>().ok()) {
+                        if f.is_finite() && f > 0.0 {
+                            st.fps = f.clamp(0.25, 120.0);
+                        }
+                    }
+                    for fr in &s.children {
+                        if fr.name != "spriteFrame" {
+                            continue;
+                        }
+                        let uri = str_attr(fr, "uri").to_string();
+                        if uri.is_empty() {
+                            continue;
+                        }
+                        let mut frame = SpriteFrame { uri, crop: [0.0, 0.0, 1.0, 1.0], has_crop: false };
+                        let crop = parse_value(fr.attr("crop"));
+                        if crop.len() == 4 {
+                            let left = crop[0].clamp(0.0, 0.999);
+                            let top = crop[1].clamp(0.0, 0.999);
+                            let right = crop[2].clamp(left + 0.001, 1.0);
+                            let bottom = crop[3].clamp(top + 0.001, 1.0);
+                            if [left, top, right, bottom].iter().all(|v| v.is_finite()) {
+                                frame.crop = [left, top, right, bottom];
+                                frame.has_crop = true;
+                            }
+                        }
+                        st.frames.push(frame);
+                    }
+                    sc.states.push(st);
+                }
+                if !sc.states.is_empty() {
+                    l.sprite = Some(sc);
+                }
+            }
             l.effects.push(effect);
         }
         if c.name == "property" {
@@ -977,6 +1372,18 @@ pub fn parse_layer(node: &XmlNode, fps: i32, shutter_any_time: bool) -> Option<S
                 typ: str_attr(c, "type").to_string(),
                 anim: parse_anim(Some(c)),
                 text: String::new(),
+            });
+        }
+    }
+    // Live bone dynamics settings from model.dynamics* props (BoneDynamics.kt).
+    {
+        let dyn_on = l.props.iter().find(|p| p.name == "model.dynamics").map(|p| p.anim.get(0, 0.0, 0.0)).unwrap_or(0.0);
+        if dyn_on > 0.5 {
+            let get = |name: &str, fb: f32| l.props.iter().find(|p| p.name == name).map(|p| p.anim.get(0, 0.0, fb)).unwrap_or(fb);
+            l.live_bones = Some(LiveBoneDynamics {
+                stiffness: get("model.dynamics.stiffness", 80.0).clamp(5.0, 300.0),
+                damping: get("model.dynamics.damping", 8.0).clamp(1.0, 40.0),
+                delay_ms: get("model.dynamics.delay", 80.0).round().clamp(0.0, 500.0) as i32,
             });
         }
     }

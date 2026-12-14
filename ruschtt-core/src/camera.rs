@@ -207,6 +207,51 @@ pub fn look(v: &View, p: &Placement) -> Seen {
     }
 }
 
+impl Mat44 {
+    /// General 4x4 inverse (Gauss-Jordan); None when singular.
+    pub fn invert(&self) -> Option<Mat44> {
+        let mut a = [[0.0f32; 8]; 4];
+        for r in 0..4 {
+            for c in 0..4 {
+                a[r][c] = self.rc(r, c);
+            }
+            a[r][4 + r] = 1.0;
+        }
+        for col in 0..4 {
+            let mut piv = col;
+            for r in col + 1..4 {
+                if a[r][col].abs() > a[piv][col].abs() {
+                    piv = r;
+                }
+            }
+            if a[piv][col].abs() < 1e-12 {
+                return None;
+            }
+            a.swap(col, piv);
+            let d = a[col][col];
+            for c in 0..8 {
+                a[col][c] /= d;
+            }
+            for r in 0..4 {
+                if r != col {
+                    let f = a[r][col];
+                    for c in 0..8 {
+                        let v = a[col][c] * f;
+                        a[r][c] -= v;
+                    }
+                }
+            }
+        }
+        let mut out = [0.0f32; 16];
+        for r in 0..4 {
+            for c in 0..4 {
+                out[r * 4 + c] = a[r][4 + c];
+            }
+        }
+        Some(Mat44::from_rows(out))
+    }
+}
+
 pub fn lens(v: &View) -> Mat44 {
     let (mx, my, f) = (v.middle[0], v.middle[1], v.focal);
     let c = (-v.eye_z).max(K_NEAREST);

@@ -4,7 +4,10 @@
 cargo-ndk builds libruschtt_app.so per ABI, aapt2 links the manifest,
 zipalign aligns, apksigner signs with signing.properties (local, gitignored).
 
-Usage: python tools/build_apk.py [--abi arm64-v8a|armeabi-v7a|x86_64|universal]
+Usage: python tools/build_apk.py [--abi arm64-v8a|armeabi-v7a|x86_64|universal] [--js]
+
+--js links the QuickJS tool host (ruschtt-core/js-bindgen) into the app,
+setting up the NDK clang/bindgen environment rquickjs-sys needs.
 """
 import argparse
 import os
@@ -23,7 +26,7 @@ ABI_TO_TRIPLE = {
     "armeabi-v7a": "armv7-linux-androideabi",
     "x86_64": "x86_64-linux-android",
 }
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 
 def run(cmd, **kw):
@@ -54,6 +57,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--abi", default="arm64-v8a", choices=list(ABI_TO_TRIPLE) + ["universal"])
     ap.add_argument("--skip-cargo", action="store_true", help="reuse staged .so files")
+    ap.add_argument("--js", action="store_true", help="link the QuickJS tool host (feature js)")
     args = ap.parse_args()
 
     sdk = find_sdk()
@@ -68,11 +72,37 @@ def main():
     abis = ["arm64-v8a", "armeabi-v7a"] if args.abi == "universal" else [args.abi]
     os.makedirs(STAGE, exist_ok=True)
 
+    if args.js:
+        # rquickjs-sys bindgen setup for Android targets (see MAP.md).
+        llvm_bin = os.path.join(ndk_home, "toolchains", "llvm", "prebuilt", "windows-x86_64", "bin")
+        sysroot = os.path.join(ndk_home, "toolchains", "llvm", "prebuilt", "windows-x86_64", "sysroot")
+        clang_inc = os.path.join(ndk_home, "toolchains", "llvm", "prebuilt", "windows-x86_64", "lib", "clang", "21", "include")
+
+        def clang(triple_prefix):
+            return os.path.join(llvm_bin, triple_prefix + "-clang.cmd")
+
+        def clangxx(triple_prefix):
+            return os.path.join(llvm_bin, triple_prefix + "-clang++.cmd")
+
+        targets = {
+            "aarch64-linux-android": ("aarch64-linux-android26", "aarch64-linux-android26"),
+            "armv7-linux-androideabi": ("armv7a-linux-androideabi26", "armv7a-linux-androideabi26"),
+            "x86_64-linux-android": ("x86_64-linux-android26", "x86_64-linux-android26"),
+        }
+        for triple, (wrap, bt_target) in targets.items():
+            env[f"CC_{triple}"] = clang(wrap)
+            env[f"CXX_{triple}"] = clangxx(wrap)
+            env[f"AR_{triple}"] = os.path.join(llvm_bin, "llvm-ar.exe")
+            env[f"BINDGEN_EXTRA_CLANG_ARGS_{triple}"] = f"--target={bt_target} --sysroot={sysroot.replace(os.sep, '/')} -I{clang_inc.replace(os.sep, '/')}"
+        env["LIBCLANG_PATH"] = llvm_bin
+
     if not args.skip_cargo:
         cmd = ["cargo", "ndk"]
         for abi in abis:
             cmd += ["-t", ABI_TO_TRIPLE[abi]]
         cmd += ["-o", STAGE, "build", "--release"]
+        if args.js:
+            cmd += ["--features", "js"]
         run(cmd, cwd=APP, env=env)
 
     unsigned = os.path.join(DIST, "ruschtt-unsigned.apk")

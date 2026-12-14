@@ -4,6 +4,7 @@
 
 pub mod audio_dsp;
 pub mod camera;
+pub mod clouds_shaders;
 pub mod cutout;
 pub mod depth;
 pub mod drawing;

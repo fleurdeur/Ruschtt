@@ -743,6 +743,184 @@ pub fn motion_blur(image: &RgbaImage, flow: &FlowField, t: f32, length: f32, div
     out
 }
 
+/// PixelSortKey from effects.cpp (sortBy: 0 luminance, 1 hue, 2 saturation, 3/4/5 = r/g/b).
+pub fn pixel_sort_key(r: i32, g: i32, b: i32, sort_by: i32) -> u16 {
+    if sort_by == 0 {
+        return (((54 * r + 183 * g + 19 * b) as u32 * 65535 + 32640) / 65280) as u16;
+    }
+    if sort_by == 3 {
+        return (r as u32 * 257) as u16;
+    }
+    if sort_by == 4 {
+        return (g as u32 * 257) as u16;
+    }
+    if sort_by == 5 {
+        return (b as u32 * 257) as u16;
+    }
+    let mx = r.max(g).max(b);
+    let mn = r.min(g).min(b);
+    let d = mx - mn;
+    if sort_by == 2 {
+        return if mx == 0 { 0 } else { (((d as u32) * 65535 + (mx / 2) as u32) / mx as u32) as u16 };
+    }
+    if d == 0 {
+        return 0;
+    }
+    let h = if mx == r {
+        (g - b) as f32 / d as f32 + if g < b { 6.0 } else { 0.0 }
+    } else if mx == g {
+        (b - r) as f32 / d as f32 + 2.0
+    } else {
+        (r - g) as f32 / d as f32 + 4.0
+    };
+    (h * (65535.0_f32 / 6.0)).round().clamp(0.0, 65535.0) as u16
+}
+
+fn row_jitter_hash(line: i32, seed: f32) -> f32 {
+    let mut x = (line as u32 as u64) ^ ((seed * 1000.0).round() as u64).wrapping_mul(0x9e3779b97f4a7c15);
+    x = x.wrapping_add(0x9e3779b97f4a7c15);
+    x = (x ^ (x >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+    x = (x ^ (x >> 27)).wrapping_mul(0x94d049bb133111eb);
+    x ^= x >> 31;
+    (((x >> 40) & 0xffffff) as f32) / 16777215.0 - 0.5
+}
+
+fn sort_span(a: &mut [u64], tmp: &mut [u64]) {
+    let n = a.len();
+    if n <= 1 {
+        return;
+    }
+    if n <= 48 {
+        for i in 1..n {
+            let v = a[i];
+            let k = v >> 32;
+            let mut j = i as i32 - 1;
+            while j >= 0 && (a[j as usize] >> 32) > k {
+                a[(j + 1) as usize] = a[j as usize];
+                j -= 1;
+            }
+            a[(j + 1) as usize] = v;
+        }
+        return;
+    }
+    let (mut c0, mut c1) = ([0u32; 256], [0u32; 256]);
+    for i in 0..n {
+        let k = (a[i] >> 32) as u32;
+        c0[(k & 255) as usize] += 1;
+        c1[((k >> 8) & 255) as usize] += 1;
+    }
+    let (mut s0, mut s1) = (0u32, 0u32);
+    for i in 0..256 {
+        let t0 = c0[i];
+        c0[i] = s0;
+        s0 += t0;
+        let t1 = c1[i];
+        c1[i] = s1;
+        s1 += t1;
+    }
+    for i in 0..n {
+        let k = (a[i] >> 32) as u32;
+        tmp[c0[(k & 255) as usize] as usize] = a[i];
+        c0[(k & 255) as usize] += 1;
+    }
+    for i in 0..n {
+        let k = (tmp[i] >> 32) as u32;
+        a[c1[((k >> 8) & 255) as usize] as usize] = tmp[i];
+        c1[((k >> 8) & 255) as usize] += 1;
+    }
+}
+
+/// PixelSort from effects.cpp, operating in place on RGBA pixels.
+pub fn pixel_sort(img: &mut RgbaImage, vertical: bool, sort_by: i32, descending: bool, lower: f32, upper: f32, outside: bool, max_span: i32, jitter: f32, amount: f32, show_mask: bool, seed: f32) {
+    let (w, h) = (img.w as i32, img.h as i32);
+    if w <= 0 || h <= 0 {
+        return;
+    }
+    if !show_mask && amount <= 0.0001 {
+        return;
+    }
+    let lines = if vertical { w } else { h };
+    let len = if vertical { h } else { w };
+    let span_cap = max_span.clamp(2, len.max(2));
+    let blend = !show_mask && amount < 0.9999;
+    let mut line_px = vec![0u32; len as usize];
+    let mut keys = vec![0u16; len as usize];
+    let mut masked = vec![0u8; len as usize];
+    let mut span = vec![0u64; len as usize];
+    let mut tmp = vec![0u64; len as usize];
+    let off_at = |i: i32, l: i32| -> usize {
+        if vertical {
+            (i * w + l) as usize * 4
+        } else {
+            (l * w + i) as usize * 4
+        }
+    };
+    for l in 0..lines {
+        let j = if jitter > 0.0 { row_jitter_hash(l, seed) * jitter } else { 0.0 };
+        let lo_f = (lower + j).clamp(0.0, 1.0);
+        let hi_f = (upper + j).clamp(0.0, 1.0);
+        let k_lo = (lo_f.min(hi_f) * 65535.0).round() as u16;
+        let k_hi = (lo_f.max(hi_f) * 65535.0).round() as u16;
+        for i in 0..len {
+            let off = off_at(i, l);
+            let px = [img.px[off], img.px[off + 1], img.px[off + 2], img.px[off + 3]];
+            line_px[i as usize] = u32::from_le_bytes(px);
+            let a = px[3] as i32;
+            if a == 0 {
+                keys[i as usize] = 0;
+                masked[i as usize] = 0;
+            } else {
+                let k = pixel_sort_key(px[0] as i32, px[1] as i32, px[2] as i32, sort_by);
+                keys[i as usize] = k;
+                let inside = k >= k_lo && k <= k_hi;
+                masked[i as usize] = if if outside { !inside } else { inside } { 1 } else { 0 };
+            }
+        }
+        if show_mask {
+            for i in 0..len {
+                let off = off_at(i, l);
+                let v = if masked[i as usize] != 0 { 255 } else { 0 };
+                img.px[off] = v;
+                img.px[off + 1] = v;
+                img.px[off + 2] = v;
+            }
+            continue;
+        }
+        let mut i = 0i32;
+        while i < len {
+            if masked[i as usize] == 0 {
+                i += 1;
+                continue;
+            }
+            let mut end = i + 1;
+            while end < len && masked[end as usize] != 0 && end - i < span_cap {
+                end += 1;
+            }
+            let n = (end - i) as usize;
+            if n > 1 {
+                for m in 0..n {
+                    let k = if descending { 65535u32 - keys[(i as usize) + m] as u32 } else { keys[(i as usize) + m] as u32 };
+                    span[m] = ((k as u64) << 32) | line_px[(i as usize) + m] as u64;
+                }
+                sort_span(&mut span[..n], &mut tmp[..n]);
+                for m in 0..n {
+                    let off = off_at(i + m as i32, l);
+                    let spx = (span[m] & 0xffffffff) as u32;
+                    let sb = spx.to_le_bytes();
+                    if !blend {
+                        img.px[off..off + 4].copy_from_slice(&sb);
+                    } else {
+                        for c in 0..4 {
+                            img.px[off + c] = (img.px[off + c] as f32 + (sb[c] as f32 - img.px[off + c] as f32) * amount + 0.5) as u8;
+                        }
+                    }
+                }
+            }
+            i = end;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1,6 +1,6 @@
 [package]
 name = "ruschtt-app"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 license = "GPL-3.0-only"
 description = "Ruschtt — completely-Rust Android video editor (no Kotlin, no C++, no Gradle)"
@@ -19,6 +19,7 @@ android-activity = { version = "0.6", features = ["native-activity"] }
 softbuffer = "0.4"
 raw-window-handle = "0.6"
 fontdue = "0.9"
+serde_json = "1"
 
 [profile.release]
 opt-level = 3

@@ -20,7 +20,7 @@ pub type Pt = [f32; 2];
 #[derive(Clone)]
 pub struct RenderOptions<'a> {
     pub background: [u8; 4],
-    pub media: Option<&'a dyn Fn(&SceneLayer) -> Option<RgbaImage>>,
+    pub media: Option<&'a dyn Fn(&SceneLayer, Option<&str>) -> Option<RgbaImage>>,
     pub text_path: Option<&'a dyn Fn(&SceneLayer, f32) -> Vec<Seg>>,
     /// Effect definitions by id; matching layer effect instances are
     /// executed on CPU (SkSL passes) over an offscreen layer render.
@@ -346,7 +346,17 @@ fn shadow_offset(direction: &str, size: f32) -> (i32, i32) {
 }
 
 const NATIVE_BLUR_IDS: [&str; 6] = ["absent.blur", "absent.boxblur", "absent.gaussianblur", "absent.glow", "absent.outline", "absent.smear"];
-const NATIVE_ALL: [&str; 7] = ["absent.blur", "absent.boxblur", "absent.gaussianblur", "absent.glow", "absent.outline", "absent.smear", "absent.puppet"];
+const NATIVE_ALL: [&str; 9] = [
+    "absent.blur",
+    "absent.boxblur",
+    "absent.gaussianblur",
+    "absent.glow",
+    "absent.outline",
+    "absent.smear",
+    "absent.puppet",
+    "absent.pixelsort",
+    "absent.volumetricclouds",
+];
 
 fn native_param(e: &crate::scene::LayerEffect, t: f32, name: &str, fb: f32) -> f32 {
     e.value(name, t, fb)
@@ -641,6 +651,105 @@ fn apply_native(off: &mut RgbaImage, id: &str, e: &crate::scene::LayerEffect, t:
                     }
                 }
                 *off = out;
+            }
+        }
+        "absent.pixelsort" => {
+            let dir = (v("direction", 0.0).round() as i32).clamp(0, 2);
+            let mut sort_vert = false;
+            let mut sort_desc = v("order", 0.0) > 0.5;
+            let mut sort_angle = 0.0f32;
+            if dir == 1 {
+                sort_vert = true;
+            } else if dir == 2 {
+                let mut a = v("angle", 0.0) % 360.0;
+                if a < -180.0 {
+                    a += 360.0;
+                }
+                if a > 180.0 {
+                    a -= 360.0;
+                }
+                if a.abs() < 0.01 {
+                } else if (a.abs() - 180.0).abs() < 0.01 {
+                    sort_desc = !sort_desc;
+                } else if (a - 90.0).abs() < 0.01 {
+                    sort_vert = true;
+                } else if (a + 90.0).abs() < 0.01 {
+                    sort_vert = true;
+                    sort_desc = !sort_desc;
+                } else {
+                    sort_angle = a;
+                }
+            }
+            let sort_by = (v("sortBy", 0.0).round() as i32).clamp(0, 5);
+            let lower = v("lower", 0.25).clamp(0.0, 1.0);
+            let upper = v("upper", 0.8).clamp(0.0, 1.0);
+            let outside = v("maskMode", 0.0) > 0.5;
+            let max_span = (v("maxSpan", 256.0).round() as i32).max(2);
+            let jitter = v("jitter", 0.0).clamp(0.0, 0.5);
+            let amount = v("amount", 1.0).clamp(0.0, 1.0);
+            let show_mask = v("showMask", 0.0) > 0.5;
+            let seed = v("seed", 0.0);
+            if sort_angle.abs() > 0.01 {
+                let turned = off.rotate_deg(-sort_angle);
+                let mut work = turned;
+                crate::image::pixel_sort(&mut work, sort_vert, sort_by, sort_desc, lower, upper, outside, max_span, jitter, amount, show_mask, seed);
+                *off = work.rotate_deg(sort_angle);
+            } else {
+                crate::image::pixel_sort(off, sort_vert, sort_by, sort_desc, lower, upper, outside, max_span, jitter, amount, show_mask, seed);
+            }
+        }
+        "absent.volumetricclouds" => {
+            use crate::sksl::UniformVal as U;
+            let v2 = |name: &str, i: i32, fb: f32| crate::motion::param_at(e, name, i, t, fb);
+            let col = |name: &str, fb: [f32; 4]| -> U {
+                U::vec4(
+                    v2(name, 1, fb[0]).clamp(0.0, 1.0),
+                    v2(name, 2, fb[1]).clamp(0.0, 1.0),
+                    v2(name, 3, fb[2]).clamp(0.0, 1.0),
+                    v2(name, 0, fb[3]).clamp(0.0, 1.0),
+                )
+            };
+            let az = v("sunAngle", 30.0) * 0.01745329252;
+            let el = v("sunElevation", 28.0).clamp(2.0, 85.0) * 0.01745329252;
+            let cel = el.cos();
+            let sky_on = if v("sky", 1.0) > 0.5 { 1.0 } else { 0.0 };
+            let seconds = ((layer.stepped_ms(time_ms) - layer.start_time as f64) / 1000.0) as f32;
+            let mut uniforms: std::collections::HashMap<String, U> = std::collections::HashMap::new();
+            uniforms.insert("size".into(), U::vec2(off.w as f32, off.h as f32));
+            uniforms.insert("time".into(), U::F(seconds as f64));
+            uniforms.insert("coverage".into(), U::F(v("coverage", 0.55).clamp(0.0, 1.0) as f64));
+            uniforms.insert("density".into(), U::F(v("density", 1.2).clamp(0.0, 4.0) as f64));
+            uniforms.insert("height".into(), U::F(v("height", 1.2).clamp(0.3, 6.0) as f64));
+            uniforms.insert("thickness".into(), U::F(v("thickness", 1.6).clamp(0.2, 5.0) as f64));
+            uniforms.insert("scale".into(), U::F(v("scale", 1.0).clamp(0.1, 10.0) as f64));
+            uniforms.insert("wind".into(), U::V(vec![v("wind", 0.25), v2("wind", 1, 0.08)]));
+            uniforms.insert("evolution".into(), U::F(v("evolution", 0.0) as f64));
+            uniforms.insert("camPos".into(), U::V(vec![v("camera", 0.0), v2("camera", 1, 0.0), v("cameraZ", 0.0)]));
+            uniforms.insert(
+                "camAngles".into(),
+                U::vec2(v("cameraYaw", 0.0) * 0.01745329252, v("cameraTilt", 30.0).clamp(-80.0, 80.0) * 0.01745329252),
+            );
+            uniforms.insert("sunDir".into(), U::V(vec![az.sin() * cel, el.sin(), az.cos() * cel]));
+            uniforms.insert("sunColor".into(), col("sunColor", [1.0, 0.953, 0.839, 1.0]));
+            uniforms.insert("lightColor".into(), col("lightColor", [1.0, 1.0, 1.0, 1.0]));
+            uniforms.insert("shadowColor".into(), col("shadowColor", [0.333, 0.420, 0.549, 1.0]));
+            uniforms.insert("skyTop".into(), col("skyTop", [0.141, 0.341, 0.651, 1.0]));
+            uniforms.insert("skyHorizon".into(), col("skyHorizon", [0.659, 0.804, 0.941, 1.0]));
+            uniforms.insert("sky".into(), U::F(sky_on as f64));
+            uniforms.insert("seed".into(), U::F(v("seed", 0.0) as f64));
+            uniforms.insert("quality".into(), U::F(v("quality", 1.0).round().clamp(0.0, 3.0) as f64));
+            let transparent = RgbaImage::new(off.w, off.h, [0, 0, 0, 0]);
+            if let Ok(cloud_img) = crate::sksl::apply_sksl(crate::clouds_shaders::KVOLUMETRICCLOUDS, &transparent, &uniforms) {
+                let prog = crate::sksl::compile(crate::clouds_shaders::KVOLUMETRICCOMPOSITE);
+                if let Ok(prog) = prog {
+                    let mut shaders: std::collections::HashMap<String, RgbaImage> = std::collections::HashMap::new();
+                    shaders.insert("clouds".to_string(), cloud_img);
+                    let mut mix_uniforms: std::collections::HashMap<String, U> = std::collections::HashMap::new();
+                    mix_uniforms.insert("sky".into(), U::F(sky_on as f64));
+                    if let Ok(out) = crate::sksl::run_pointwise(&prog, off, &mix_uniforms, &shaders) {
+                        *off = out;
+                    }
+                }
             }
         }
         "absent.smear" => {
@@ -945,7 +1054,7 @@ fn draw_shape_layer(layers: &[SceneLayer], l: &SceneLayer, time_ms: f64, img: &m
         if e.hidden {
             continue;
         }
-        if NATIVE_BLUR_IDS.contains(&e.id.as_str()) || e.id == "absent.puppet" {
+        if NATIVE_ALL.contains(&e.id.as_str()) {
             apply_native(&mut off, &e.id, e, t, l, time_ms, &lm);
         }
     }
@@ -1295,14 +1404,34 @@ fn draw_shape_layer_direct(layers: &[SceneLayer], l: &SceneLayer, time_ms: f64, 
     match l.fill_type.as_str() {
         "media" => {
             let Some(provider) = opts.media else { return };
-            let Some(media) = provider(l) else { return };
+            let sprite = if l.sprite.is_some() {
+                crate::scene::resolve_sprite(layers, l, time_ms)
+            } else {
+                crate::scene::ResolvedSprite::default()
+            };
+            let sprite_uri = if sprite.active { Some(sprite.uri.as_str()) } else { None };
+            let media = provider(l, sprite_uri).or_else(|| provider(l, None));
+            let Some(media) = media else { return };
             let (bw, bh) = ((local_bounds.2 - local_bounds.0).max(1e-6), (local_bounds.3 - local_bounds.1).max(1e-6));
+            let crop = if sprite.active && sprite.has_crop { sprite.crop } else { l.media_crop };
+            let flip = sprite.active && sprite.flip_x;
+            let nearest = sprite.active && sprite.pixel_art;
             fill_contours(img, &contours, inv, opacity, blend, again, clip, |_, _, lx, ly| {
-                let u = ((lx - local_bounds.0) / bw).clamp(0.0, 1.0);
+                let mut u = ((lx - local_bounds.0) / bw).clamp(0.0, 1.0);
+                if flip {
+                    u = 1.0 - u;
+                }
                 let v = ((ly - local_bounds.1) / bh).clamp(0.0, 1.0);
-                let px = u * (media.w as f32 - 1.0);
-                let py = v * (media.h as f32 - 1.0);
-                let c = media.sample_f(px, py);
+                let cu = crop[0] + u * (crop[2] - crop[0]);
+                let cv = crop[1] + v * (crop[3] - crop[1]);
+                let c = if nearest {
+                    let ix = ((cu * media.w as f32).floor() as i32).clamp(0, media.w as i32 - 1) as usize;
+                    let iy = ((cv * media.h as f32).floor() as i32).clamp(0, media.h as i32 - 1) as usize;
+                    let px = media.get(ix, iy);
+                    [px[0] as f32, px[1] as f32, px[2] as f32, px[3] as f32]
+                } else {
+                    media.sample_f(cu * (media.w as f32 - 1.0), cv * (media.h as f32 - 1.0))
+                };
                 [c[0] / 255.0, c[1] / 255.0, c[2] / 255.0, c[3] / 255.0]
             });
         }
@@ -2132,6 +2261,59 @@ mod tests {
     }
 
     #[test]
+    fn pixelsort_effect() {
+        let layers = scene(
+            "<scene width=\"20\" height=\"10\" fps=\"30\">\
+             <shape id=\"1\" startTime=\"0\" endTime=\"10000\" s=\".rect\">\
+             <property name=\"size\" type=\"point\" value=\"10,5\"/>\
+             <transform><location value=\"10,5,0\"/></transform>\
+             <fillColor value=\"#FFFFFFFF\"/>\
+             <effect id=\"absent.pixelsort\">\
+             <property name=\"lower\" value=\"0\"/><property name=\"upper\" value=\"1\"/>\
+             <property name=\"amount\" value=\"1\"/></effect></shape></scene>",
+        );
+        let img = render_scene(&layers, 0.0, 20, 10, &RenderOptions::default());
+        // Sorting white span rows: still mostly white inside rect.
+        assert_eq!(img.get(10, 5), [255, 255, 255, 255]);
+    }
+
+    #[test]
+    fn volumetric_clouds_effect() {
+        let layers = scene(
+            "<scene width=\"32\" height=\"24\" fps=\"30\">\
+             <shape id=\"1\" startTime=\"0\" endTime=\"10000\" s=\".rect\">\
+             <property name=\"size\" type=\"point\" value=\"16,12\"/>\
+             <transform><location value=\"16,12,0\"/></transform>\
+             <fillColor value=\"#FF808080\"/>\
+             <effect id=\"absent.volumetricclouds\">\
+             <property name=\"coverage\" value=\"0.8\"/><property name=\"quality\" value=\"0\"/></effect></shape></scene>",
+        );
+        let img = render_scene(&layers, 0.0, 32, 24, &RenderOptions::default());
+        // Somewhere in the rect the cloud composite changed pixels vs plain grey.
+        let changed = (0..32).flat_map(|y| (0..32).map(move |x| (x, y))).any(|(x, y)| img.get(x as usize, y as usize) != [128, 128, 128, 255]);
+        assert!(changed);
+    }
+
+    #[test]
+    fn sprite_media_crop() {
+        let layers = scene(
+            "<scene width=\"20\" height=\"20\" fps=\"30\">\
+             <shape id=\"1\" startTime=\"0\" endTime=\"10000\" s=\".rect\" fillType=\"media\" mediaCrop=\"0.5,0,1,1\">\
+             <property name=\"size\" type=\"point\" value=\"10,10\"/>\
+             <transform><location value=\"10,10,0\"/></transform></shape></scene>",
+        );
+        assert_eq!(layers[0].media_crop, [0.5, 0.0, 1.0, 1.0]);
+        let mut media = RgbaImage::new(4, 1, [255, 0, 0, 255]);
+        media.set(2, 0, [0, 255, 0, 255]);
+        media.set(3, 0, [0, 0, 255, 255]);
+        let opts = RenderOptions { media: Some(&|_l: &SceneLayer, _u: Option<&str>| Some(media.clone())), ..Default::default() };
+        let img = render_scene(&layers, 0.0, 20, 20, &opts);
+        let c = img.get(10, 10);
+        // crop right half: green/blue region, not red
+        assert!(c[1] > 100 || c[2] > 100, "{c:?}");
+    }
+
+    #[test]
     fn media_fill_samples() {
         let layers = scene(
             "<scene width=\"20\" height=\"20\" fps=\"30\">\
@@ -2140,7 +2322,7 @@ mod tests {
              <transform><location value=\"10,10,0\"/></transform></shape></scene>",
         );
         let media = RgbaImage::new(2, 2, [0, 255, 0, 255]);
-        let opts = RenderOptions { media: Some(&|_l: &SceneLayer| Some(media.clone())), ..Default::default() };
+        let opts = RenderOptions { media: Some(&|_l: &SceneLayer, _uri: Option<&str>| Some(media.clone())), ..Default::default() };
         let img = render_scene(&layers, 0.0, 20, 20, &opts);
         assert_eq!(img.get(10, 10), [0, 255, 0, 255]);
     }

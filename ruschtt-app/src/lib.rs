@@ -15,6 +15,19 @@ use ruschtt_core as core;
 mod model;
 
 const FONT_BYTES: &[u8] = include_bytes!("../assets/font.ttf");
+const CATALOGUE_BYTES: &[u8] = include_bytes!("../assets/catalogue.json");
+
+fn load_catalogue() -> std::collections::HashMap<String, core::effects::EffectDefinition> {
+    let mut map = std::collections::HashMap::new();
+    if let Ok(serde_json::Value::Array(items)) = serde_json::from_slice::<serde_json::Value>(CATALOGUE_BYTES) {
+        for item in items {
+            if let Ok(def) = core::effects::parse_definition_file(&item.to_string()) {
+                map.insert(def.id.clone(), def);
+            }
+        }
+    }
+    map
+}
 
 #[derive(Clone, Copy, PartialEq)]
 struct Rgb(u8, u8, u8);
@@ -68,6 +81,7 @@ struct App {
     scrubbing: bool,
     export_result: std::sync::Arc<std::sync::Mutex<Option<Result<(), String>>>>,
     export_msg: Option<String>,
+    effect_defs: std::collections::HashMap<String, core::effects::EffectDefinition>,
 }
 
 fn export_rect(w: f32, h: f32, s: f32) -> Rect {
@@ -134,6 +148,7 @@ impl App {
             scrubbing: false,
             export_result: std::sync::Arc::new(std::sync::Mutex::new(None)),
             export_msg: None,
+            effect_defs: load_catalogue(),
         }
     }
 
@@ -141,6 +156,7 @@ impl App {
         self.export_msg = Some("Exporting…".to_string());
         *self.export_result.lock().unwrap() = None;
         let layers = self.layers.clone();
+        let defs = self.effect_defs.clone();
         let slot = self.export_result.clone();
         let mut dir = std::env::temp_dir();
         // Android sandbox path is set by android_main via TMPDIR-like env in
@@ -150,7 +166,7 @@ impl App {
         }
         let out = dir.join("ruschtt-export.mp4").to_string_lossy().into_owned();
         std::thread::spawn(move || {
-            let opts = core::render::RenderOptions::default();
+            let opts = core::render::RenderOptions { effects: Some(&defs), ..Default::default() };
             let frames: Vec<core::image::RgbaImage> = (0..30)
                 .map(|i| core::render::render_scene(&layers, i as f64 * 1000.0 / 30.0, 270, 480, &opts))
                 .collect();
@@ -271,6 +287,7 @@ impl App {
             let opts = core::render::RenderOptions {
                 background: [8, 11, 16, 255],
                 text_path: Some(&text_provider),
+                effects: Some(&self.effect_defs),
                 ..Default::default()
             };
             let frame = core::render::render_scene(&self.layers, self.time * 1000.0, 540, 960, &opts);

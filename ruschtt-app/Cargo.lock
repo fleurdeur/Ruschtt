@@ -900,6 +900,7 @@ dependencies = [
  "fontdue",
  "raw-window-handle",
  "ruschtt-core",
+ "serde_json",
  "softbuffer",
 ]
 

@@ -212,6 +212,387 @@ pub fn bone_worlds(s: &ModelSkin, l: &SceneLayer, t: f32, moved: &mut bool) -> V
     worlds
 }
 
+// ---- live bone dynamics (model.cpp SpringState) -------------------------------
+
+const K_SPRING_HZ: f64 = 120.0;
+const K_SPRING_STEP: f32 = 1.0 / 120.0;
+const K_SPRING_STEPS_PER_MS: f64 = K_SPRING_HZ / 1000.0;
+const K_MAX_SPRING_STEPS: i32 = 180 * 120;
+
+fn bone_index(s: &ModelSkin, name: &str) -> Option<usize> {
+    if name.len() < 8 || !name.starts_with("bone.") {
+        return None;
+    }
+    let dot = name.len() - 2;
+    if name.as_bytes()[dot] != b'.' || !(b'x'..=b'z').contains(&name.as_bytes()[name.len() - 1]) {
+        return None;
+    }
+    let id: i32 = name[5..dot].parse().ok()?;
+    s.ids.iter().position(|&x| x == id)
+}
+
+fn bone_local(s: &ModelSkin, b: usize, r: [f32; 3]) -> Mat44 {
+    let mut local = col_major(&s.locals[b * 16..b * 16 + 16]);
+    if r[0] != 0.0 || r[1] != 0.0 || r[2] != 0.0 {
+        local = local
+            .mul(&rotate_axis([0.0, 0.0, 1.0], r[2]))
+            .mul(&rotate_axis([0.0, 1.0, 0.0], r[1]))
+            .mul(&rotate_axis([1.0, 0.0, 0.0], r[0]));
+    }
+    local
+}
+
+fn normalize_rotation(m: &mut [f32; 16], target: &Mat44) {
+    let col = |a: &[f32; 16], i: usize| -> [f32; 3] { [a[i], a[i + 1], a[i + 2]] };
+    let norm = |v: [f32; 3]| -> [f32; 3] {
+        let l = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+        if l > 0.0 { [v[0] / l, v[1] / l, v[2] / l] } else { v }
+    };
+    let dot = |a: [f32; 3], b: [f32; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let cross = |a: [f32; 3], b: [f32; 3]| [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    let x = norm(col(m, 0));
+    let c4 = col(m, 4);
+    let d = dot(x, c4);
+    let y = norm([c4[0] - x[0] * d, c4[1] - x[1] * d, c4[2] - x[2] * d]);
+    let z = cross(x, y);
+    if dot(z, z) <= 0.5 {
+        return;
+    }
+    let (tx, ty, tz) = (col_t(target, 0), col_t(target, 4), col_t(target, 8));
+    fn col_t(t: &Mat44, i: usize) -> [f32; 3] {
+        [t.rc(0, i / 4), t.rc(1, i / 4), t.rc(2, i / 4)]
+    }
+    let len = |v: [f32; 3]| (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+    let sign = if dot(cross(tx, ty), tz) < 0.0 { -1.0 } else { 1.0 };
+    let axes = [
+        [x[0] * len(tx), x[1] * len(tx), x[2] * len(tx)],
+        [y[0] * len(ty), y[1] * len(ty), y[2] * len(ty)],
+        [z[0] * len(tz) * sign, z[1] * len(tz) * sign, z[2] * len(tz) * sign],
+    ];
+    for c in 0..3 {
+        m[c * 4] = axes[c][0];
+        m[c * 4 + 1] = axes[c][1];
+        m[c * 4 + 2] = axes[c][2];
+    }
+}
+
+#[derive(Default)]
+struct BoneSpring {
+    value: [f32; 16],
+    velocity: [f32; 16],
+}
+
+impl BoneSpring {
+    fn advance(&mut self, target_world: &Mat44, settings: &crate::scene::LiveBoneDynamics) -> Mat44 {
+        let target = to_col_major(target_world);
+        for &i in &[0usize, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14] {
+            self.velocity[i] += (settings.stiffness * (target[i] - self.value[i]) - settings.damping * self.velocity[i]) * K_SPRING_STEP;
+            self.value[i] += self.velocity[i] * K_SPRING_STEP;
+        }
+        if self.value == target {
+            return *target_world;
+        }
+        let mut pose = self.value;
+        normalize_rotation(&mut pose, target_world);
+        col_major(&pose)
+    }
+}
+
+struct SpringState {
+    key: (i64, usize, u32, u32, i32),
+    step: i32,
+    history_width: usize,
+    history_length: usize,
+    delay_steps: f64,
+    layer_moves: bool,
+    base_size: f32,
+    origin: [f32; 3],
+    inv_norm: Mat44,
+    tracks: Vec<(usize, usize, u8)>,
+    spring_index: Vec<i32>,
+    history_index: Vec<i32>,
+    springs: Vec<BoneSpring>,
+    turns: Vec<[f32; 3]>,
+    worlds: Vec<Mat44>,
+    history: Vec<Mat44>,
+}
+
+impl SpringState {
+    fn bind(l: &SceneLayer, s: &ModelSkin, settings: &crate::scene::LiveBoneDynamics) -> SpringState {
+        let count = s.parents.len();
+        let mut tracks: Vec<(usize, usize, u8)> = Vec::new();
+        let mut keyed = vec![false; count];
+        let mut animated = vec![false; count];
+        for (i, p) in l.props.iter().enumerate() {
+            let Some(bone) = bone_index(s, &p.name) else { continue };
+            tracks.push((i, bone, *p.name.as_bytes().last().unwrap()));
+            if p.anim.keys.len() >= 2 || p.anim.has_lead {
+                keyed[bone] = true;
+            }
+        }
+        let layer_moves = anim_moves_layer(l) && s.normalise.invert().is_some();
+        let inv_norm = s.normalise.invert().unwrap_or_else(Mat44::identity);
+        let base_size = l.value("size", 0, 0.0, 200.0).abs().max(1.0);
+        let origin = {
+            let p0 = crate::scene::own_placement(l, l.start_time as f64);
+            [p0.location[0], p0.location[1], p0.z]
+        };
+        let delay_steps = settings.delay_ms as f64 * K_SPRING_STEPS_PER_MS;
+        let mut spring_index = vec![-1i32; count];
+        let mut history_index = vec![-1i32; count];
+        let mut springs: Vec<BoneSpring> = Vec::new();
+        let mut history_width = 0usize;
+        for b in 0..count {
+            let parent = s.parents[b];
+            let moving_parent = parent >= 0 && (animated[parent as usize] || layer_moves);
+            animated[b] = keyed[b] || moving_parent;
+            if !moving_parent || keyed[b] {
+                continue;
+            }
+            spring_index[b] = springs.len() as i32;
+            springs.push(BoneSpring::default());
+            if delay_steps > 0.0 && history_index[parent as usize] < 0 {
+                history_index[parent as usize] = history_width as i32;
+                history_width += 1;
+            }
+        }
+        let history_length = delay_steps.ceil() as usize + 1;
+        SpringState {
+            key: (l.id, 0, settings.stiffness.to_bits(), settings.damping.to_bits(), settings.delay_ms),
+            step: -1,
+            history_width,
+            history_length,
+            delay_steps,
+            layer_moves,
+            base_size,
+            origin,
+            inv_norm,
+            tracks,
+            spring_index,
+            history_index,
+            springs,
+            turns: vec![[0.0; 3]; count],
+            worlds: vec![Mat44::identity(); count],
+            history: vec![Mat44::identity(); history_length * history_width],
+        }
+    }
+    fn sample_turns(&mut self, l: &SceneLayer, t: f32) {
+        for tr in self.turns.iter_mut() {
+            *tr = [0.0, 0.0, 0.0];
+        }
+        for &(pi, bone, axis) in &self.tracks {
+            let degrees = l.props[pi].anim.get(0, t, 0.0);
+            if degrees.is_finite() && degrees != 0.0 {
+                match axis {
+                    b'x' => self.turns[bone][0] = degrees,
+                    b'y' => self.turns[bone][1] = degrees,
+                    _ => self.turns[bone][2] = degrees,
+                }
+            }
+        }
+    }
+    fn past(&mut self, tick: i32, bone: usize) -> &mut Mat44 {
+        let idx = (tick.rem_euclid(self.history_length as i32) as usize) * self.history_width + self.history_index[bone] as usize;
+        &mut self.history[idx]
+    }
+    fn delayed_parent(&self, parent: usize) -> Mat44 {
+        if self.delay_steps == 0.0 {
+            return self.worlds[parent];
+        }
+        let at = (self.step as f64 - self.delay_steps).max(0.0);
+        let before = at.floor() as i32;
+        let frac = (at - before as f64) as f32;
+        let get = |tick: i32, bone: usize, hist: &[Mat44], hw: usize, hl: usize, hi: &[i32]| -> Mat44 {
+            hist[(tick.rem_euclid(hl as i32) as usize) * hw + hi[bone] as usize]
+        };
+        if frac == 0.0 {
+            return get(before, parent, &self.history, self.history_width, self.history_length, &self.history_index);
+        }
+        let a = to_col_major(&get(before, parent, &self.history, self.history_width, self.history_length, &self.history_index));
+        let b = to_col_major(&get(before + 1, parent, &self.history, self.history_width, self.history_length, &self.history_index));
+        let mut out = [0.0f32; 16];
+        for i in 0..16 {
+            out[i] = a[i] + (b[i] - a[i]) * frac;
+        }
+        col_major(&out)
+    }
+    fn advance(&mut self, s: &ModelSkin, l: &SceneLayer, tick: i32, t: f32, step_ms: f64, settings: &crate::scene::LiveBoneDynamics) {
+        self.step = tick;
+        self.sample_turns(l, t);
+        let frame = if self.layer_moves { layer_frame(l, step_ms, self.base_size, self.origin, s, &self.inv_norm) } else { Mat44::identity() };
+        for b in 0..self.worlds.len() {
+            let parent = s.parents[b];
+            let spring = self.spring_index[b];
+            let local = bone_local(s, b, self.turns[b]);
+            if tick > 0 && spring >= 0 {
+                let target = if parent >= 0 {
+                    self.delayed_parent(parent as usize).mul(&local)
+                } else {
+                    local
+                };
+                let w = self.springs[spring as usize].advance(&target, settings);
+                self.worlds[b] = w;
+            } else {
+                self.worlds[b] = if parent >= 0 {
+                    let pw = self.worlds[parent as usize];
+                    pw.mul(&local)
+                } else if self.layer_moves {
+                    frame.mul(&local)
+                } else {
+                    local
+                };
+                if spring >= 0 {
+                    self.springs[spring as usize].value = to_col_major(&self.worlds[b]);
+                    self.springs[spring as usize].velocity = [0.0; 16];
+                }
+            }
+            if self.history_index[b] >= 0 {
+                let w = self.worlds[b];
+                *self.past(tick, b) = w;
+            }
+        }
+    }
+}
+
+fn anim_moves(a: &crate::scene::Anim) -> bool {
+    a.keys.len() >= 2 || a.has_lead
+}
+
+fn anim_moves_layer(l: &SceneLayer) -> bool {
+    if anim_moves(&l.location) || anim_moves(&l.rotation) || anim_moves(&l.tilt) || anim_moves(&l.pivot) {
+        return true;
+    }
+    for p in &l.props {
+        if p.name == "spin" && (anim_moves(&p.anim) || p.anim.get(0, 0.0, 0.0) != 0.0) {
+            return true;
+        }
+    }
+    false
+}
+
+fn layer_frame(l: &SceneLayer, time_ms: f64, base_size: f32, origin: [f32; 3], s: &ModelSkin, inv_norm: &Mat44) -> Mat44 {
+    let p = crate::scene::own_placement(l, time_ms);
+    let inv = if base_size > 1e-4 { 0.35 / base_size } else { 0.35 };
+    let pose = Mat44::translate((p.location[0] - origin[0]) * inv, (p.location[1] - origin[1]) * inv, (p.z - origin[2]) * inv)
+        .mul(&rotate_axis([0.0, 0.0, 1.0], p.rotation))
+        .mul(&p.tilt)
+        .mul(&Mat44::from_rows([
+            if p.scale[0] < 0.0 { -1.0 } else { 1.0 }, 0.0, 0.0, 0.0,
+            0.0, if p.scale[1] < 0.0 { -1.0 } else { 1.0 }, 0.0, 0.0,
+            0.0, 0.0, 1.0, 0.0,
+            0.0, 0.0, 0.0, 1.0,
+        ]))
+        .mul(&spin(l, time_ms));
+    inv_norm.mul(&pose).mul(&s.normalise)
+}
+
+thread_local! {
+    static SPRING_CACHE: std::cell::RefCell<Vec<SpringState>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// BoneWorlds with live dynamics (model.cpp): springs for bones driven by
+/// animated parents or a moving layer, with optional delay history.
+pub fn bone_worlds_dyn(s: &ModelSkin, l: &SceneLayer, t: f32, time_ms: f64, moved: &mut bool) -> Vec<Mat44> {
+    let Some(settings) = &l.live_bones else {
+        return bone_worlds(s, l, t, moved);
+    };
+    let length = (l.end_time - l.start_time) as f64;
+    let stepped = l.stepped_ms(time_ms);
+    let elapsed = stepped - l.start_time as f64;
+    let tick_f = elapsed * K_SPRING_STEPS_PER_MS;
+    if !(length > 0.0 && tick_f >= 0.0 && tick_f <= K_MAX_SPRING_STEPS as f64) {
+        return bone_worlds(s, l, t, moved);
+    }
+    let settings_c = *settings;
+    let worlds = SPRING_CACHE.with(|cache| {
+        let mut cache = cache.borrow_mut();
+        let key = (l.id, std::ptr::from_ref(s) as usize, settings_c.stiffness.to_bits(), settings_c.damping.to_bits(), settings_c.delay_ms);
+        let pos = cache.iter().position(|st| st.key == key);
+        let idx = match pos {
+            Some(i) => {
+                let st = cache.remove(i);
+                cache.push(st);
+                cache.len() - 1
+            }
+            None => {
+                let mut st = SpringState::bind(l, s, &settings_c);
+                st.key = key;
+                cache.push(st);
+                if cache.len() > 4 {
+                    cache.remove(0);
+                }
+                cache.len() - 1
+            }
+        };
+        let state = &mut cache[idx];
+        if state.springs.is_empty() {
+            return None;
+        }
+        let target = tick_f as i32;
+        if target < state.step {
+            state.step = -1;
+        }
+        for step in (state.step + 1)..=target {
+            let tt = (step as f64 / (K_SPRING_STEPS_PER_MS * length)) as f32;
+            let step_ms = l.start_time as f64 + step as f64 / K_SPRING_STEPS_PER_MS;
+            state.advance(s, l, step, tt, step_ms, &settings_c);
+        }
+        *moved = true;
+        let mut pose = state.worlds.clone();
+        if state.layer_moves {
+            let frame = layer_frame(l, stepped, state.base_size, state.origin, s, &state.inv_norm);
+            if let Some(inv_frame) = frame.invert() {
+                for w in pose.iter_mut() {
+                    *w = inv_frame.mul(w);
+                }
+            }
+        }
+        state.sample_turns(l, t);
+        for b in 0..pose.len() {
+            if state.spring_index[b] >= 0 {
+                continue;
+            }
+            let local = bone_local(s, b, state.turns[b]);
+            let parent = s.parents[b];
+            pose[b] = if parent >= 0 {
+                let pw = pose[parent as usize];
+                pw.mul(&local)
+            } else {
+                local
+            };
+        }
+        if state.layer_moves {
+            let max_drift = if s.normalise.rc(0, 0) > 1e-6 { 0.35 / s.normalise.rc(0, 0) } else { 0.35 };
+            for b in 0..pose.len() {
+                if state.spring_index[b] < 0 {
+                    continue;
+                }
+                let parent = s.parents[b];
+                if parent < 0 {
+                    continue;
+                }
+                let attached = pose[parent as usize].mul(&bone_local(s, b, state.turns[b]));
+                let mut m = to_col_major(&pose[b]);
+                let a = to_col_major(&attached);
+                let delta = [m[12] - a[12], m[13] - a[13], m[14] - a[14]];
+                let dist = (delta[0] * delta[0] + delta[1] * delta[1] + delta[2] * delta[2]).sqrt();
+                if dist > max_drift {
+                    let k = max_drift / dist;
+                    m[12] = a[12] + delta[0] * k;
+                    m[13] = a[13] + delta[1] * k;
+                    m[14] = a[14] + delta[2] * k;
+                    pose[b] = col_major(&m);
+                }
+            }
+        }
+        Some(pose)
+    });
+    match worlds {
+        Some(w) => w,
+        None => bone_worlds(s, l, t, moved),
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct PosedShape {
     pub posed: Vec<f32>,
@@ -227,11 +608,11 @@ impl PosedShape {
     }
 }
 
-pub fn posed(m: &Model, l: &SceneLayer, t: f32) -> PosedShape {
+pub fn posed(m: &Model, l: &SceneLayer, t: f32, time_ms: f64) -> PosedShape {
     let Some(skin) = &m.skin else { return PosedShape::default() };
     let s: &ModelSkin = skin;
     let mut moved = false;
-    let worlds = bone_worlds(s, l, t, &mut moved);
+    let worlds = bone_worlds_dyn(s, l, t, time_ms, &mut moved);
     if !moved {
         return PosedShape::default();
     }
@@ -300,7 +681,7 @@ pub fn model_bounds(l: &SceneLayer, p: &Placement, space: &Mat44, time_ms: f64) 
         return None;
     }
     let body = body_matrix(l, p, space, time_ms);
-    let shape = posed(&m, l, l.local_time(time_ms));
+    let shape = posed(&m, l, l.local_time(time_ms), time_ms);
     let positions = shape.positions(&m);
     let (mut left, mut top, mut right, mut bottom) = (f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY);
     for v in (0..positions.len()).step_by(3) {
@@ -399,7 +780,7 @@ pub fn prepare_faces(
     let intensity = l.value("intensity", 0, t, 1.0);
     let _ = alpha;
 
-    let shape = posed(&m, l, t);
+    let shape = posed(&m, l, t, time_ms);
     let vertex_at = shape.positions(&m);
     let normal_at = shape.normals(&m);
     let count = m.positions.len() / 3;
@@ -580,7 +961,7 @@ mod tests {
         assert!(set_model_parts(&mut m, vec![], &ints, &floats));
         let root = crate::xml::parse_xml("<scene fps=\"30\"><model id=\"1\" startTime=\"0\" endTime=\"10000\" src=\"m\"><property name=\"bone.7.x\" value=\"0\"/></model></scene>").unwrap();
         let layers = crate::scene::parse_scene_layers(&root, 30, false);
-        let shape = posed(&m, &layers[0], 0.0);
+        let shape = posed(&m, &layers[0], 0.0, 0.0);
         assert!(shape.posed.is_empty() || shape.posed == m.positions);
     }
 }
