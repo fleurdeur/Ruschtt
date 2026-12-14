@@ -900,6 +900,7 @@ pub fn parse_layer(node: &XmlNode, fps: i32, shutter_any_time: bool) -> Option<S
     l.start_time = int_attr(node, "startTime", 0);
     l.end_time = int_attr(node, "endTime", 0).max(l.start_time);
     l.hidden = str_attr(node, "hidden") == "true";
+    l.projected = str_attr(node, "projected") == "true";
     l.force3d = str_attr(node, "threeD") == "true";
     l.mix_pieces = str_attr(node, "mixPieces") != "false";
     l.parent = node.attr("parent").and_then(strtoll10).unwrap_or(0);

@@ -37,18 +37,19 @@
 
 #### In this Rust build
 - **Native Rust Android app** — `android-activity` NativeActivity + `softbuffer` CPU rendering + `fontdue` text. The APK contains zero Java/Kotlin code (no `classes.dex`).
-- **Editor shell** — top bar, animated preview driven by the ported easing engine, transport controls with timecode from the ported `textanim` module, 3-lane timeline with selectable clips and a moving playhead.
-- **Touch controls** — tap Play/Pause, cycle speed (via the ported speed-curve math), tap clips to select.
-- **The whole ported engine core, in Rust** — easing (incl. simplex noise), audio DSP rack (17 effects), text animation timing/scramble/shake, background-cutout matte math, particle simulation, frame-clock and FFamp-clock arithmetic. See `ruschtt-core/`.
+- **Editor shell** — top bar, preview rendered by the pure-Rust software renderer (`render.rs`), transport controls with timecode from the ported `textanim` module, timeline with selectable clips, drag-to-scrub playhead, tap-to-select layers in the preview, and an inspector line for the selected layer.
+- **Touch controls** — tap Play/Pause, cycle speed (via the ported speed-curve math), tap clips or preview layers to select, drag the timeline to scrub, Export button (render + ffmpeg mux when an ffmpeg binary is present).
+- **The whole ported engine core, in Rust** — scene/model/timing/XML, easing + simplex noise, audio DSP rack (17 effects), text animation + layout, background-cutout matte math, particles, shape/drawing/text/style evaluation, warp mesh math, BSP depth ordering, image/YUV conversion and frame interpolation, a CPU SkSL interpreter that executes the effect catalogue's shaders, native effects (blur/glow/outline/puppet/repeats/scatter…), embedScene retiming, projected 3D layers, skinned models, and the QuickJS + WASM tool host (feature `js`). See `MAP.md` for the unit-by-unit port map.
+- **Rust servers** — community API, collab relay, TikTok profile service, and upscale service all have Rust ports under `server/`.
 
     </td>
     <td width="50%" valign="top">
 
 #### Porting roadmap (next waves)
-- Timeline/scene model in Rust (layers, keyframes, interpolation) replacing the Kotlin model layer
-- Preview rendering with `wgpu` (port the GLSL effect shaders to WGSL)
-- Media decode/encode via FFmpeg bindings, audio playback/mixing via the ported DSP rack
-- ML features (depth, background removal, upscales) behind Rust inference bindings
+- GPU renderer (`wgpu`/WGSL) behind the same `render_scene` API — the CPU renderer is complete but CPU-bound
+- Remaining native effects (puppet mesh path done; videofeedback approximation, scatterfield done)
+- ML backends (ncnn/ONNX/whisper) behind the `ml.rs` inference traits
+- QuickJS linked into the release APK (`--features js` + NDK bindgen env, see `MAP.md`)
 - Project file compatibility with the hybrid app's `.absproj` format
 
     </td>

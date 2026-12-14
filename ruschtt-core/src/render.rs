@@ -672,7 +672,8 @@ fn draw_shape_layer(layers: &[SceneLayer], l: &SceneLayer, time_ms: f64, img: &m
             .collect(),
         None => Vec::new(),
     };
-    let needs_offscreen = has_native || has_backdrop || !sksl_defs.is_empty() || styles::shadow_on(&l.shadow) || !l.borders.is_empty();
+    let has_scatter = l.effects.iter().any(|e| !e.hidden && (e.id == "absent.scatter3d" || e.id == "absent.fracture3d"));
+    let needs_offscreen = has_native || has_backdrop || has_scatter || !sksl_defs.is_empty() || styles::shadow_on(&l.shadow) || !l.borders.is_empty();
     if !needs_offscreen {
         return draw_shape_layer_direct(layers, l, time_ms, img, opts, clip);
     }
@@ -739,6 +740,83 @@ fn draw_shape_layer(layers: &[SceneLayer], l: &SceneLayer, time_ms: f64, img: &m
             apply_native(&mut off, &e.id, e, t, l, time_ms, &lm);
         }
     }
+    // Scatter/fracture 3D pieces over the rendered layer.
+    if has_scatter {
+        let e = l
+            .effects
+            .iter()
+            .find(|e| !e.hidden && (e.id == "absent.scatter3d" || e.id == "absent.fracture3d"))
+            .unwrap();
+        let getter = |name: &str, _i: i32, fb: f32| -> f32 {
+            let v = e.value(name, t, fb);
+            if v.is_finite() { v } else { fb }
+        };
+        let view = crate::pieces3d::PieceView { unit: 1.0, ..Default::default() };
+        let lights = crate::camera::LightSet::default();
+        let area = (0.0, 0.0, off.w as f32, off.h as f32);
+        let textured = e.id == "absent.fracture3d";
+        let mesh = crate::pieces3d::build_mesh(
+            &e.id,
+            area,
+            &crate::camera::Mat44::identity(),
+            &getter,
+            &off.px,
+            off.w as i32,
+            off.h as i32,
+            &lights,
+            &view,
+        );
+        let src_img = off.clone();
+        let mut raster = RgbaImage::new(off.w, off.h, [0, 0, 0, 0]);
+        for tri in &mesh.triangles {
+            let (a, b, c) = (tri.p[0], tri.p[1], tri.p[2]);
+            let minx = a[0].min(b[0]).min(c[0]).floor().max(0.0) as i32;
+            let maxx = a[0].max(b[0]).max(c[0]).ceil().min(raster.w as f32) as i32;
+            let miny = a[1].min(b[1]).min(c[1]).floor().max(0.0) as i32;
+            let maxy = a[1].max(b[1]).max(c[1]).ceil().min(raster.h as f32) as i32;
+            let denom = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
+            if denom.abs() < 1e-12 {
+                continue;
+            }
+            for y in miny..maxy {
+                for x in minx..maxx {
+                    let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+                    let w0 = ((b[1] - c[1]) * (px - c[0]) + (c[0] - b[0]) * (py - c[1])) / denom;
+                    let w1 = ((c[1] - a[1]) * (px - c[0]) + (a[0] - c[0]) * (py - c[1])) / denom;
+                    let w2 = 1.0 - w0 - w1;
+                    if w0 < 0.0 || w1 < 0.0 || w2 < 0.0 {
+                        continue;
+                    }
+                    let col = if textured {
+                        let (u, v) = (
+                            w0 * tri.uv[0][0] + w1 * tri.uv[1][0] + w2 * tri.uv[2][0],
+                            w0 * tri.uv[0][1] + w1 * tri.uv[1][1] + w2 * tri.uv[2][1],
+                        );
+                        let s = src_img.sample_f(u - 0.5, v - 0.5);
+                        let tint = |shift: u32| -> f32 {
+                            w0 * ((tri.color[0] >> shift) & 0xff) as f32 + w1 * ((tri.color[1] >> shift) & 0xff) as f32 + w2 * ((tri.color[2] >> shift) & 0xff) as f32
+                        };
+                        [
+                            (s[0] * tint(16) / 255.0).round().clamp(0.0, 255.0) as u8,
+                            (s[1] * tint(8) / 255.0).round().clamp(0.0, 255.0) as u8,
+                            (s[2] * tint(0) / 255.0).round().clamp(0.0, 255.0) as u8,
+                            (s[3] * tint(24) / 255.0).round().clamp(0.0, 255.0) as u8,
+                        ]
+                    } else {
+                        let mixc = |shift: u32| -> u8 {
+                            (w0 * ((tri.color[0] >> shift) & 0xff) as f32 + w1 * ((tri.color[1] >> shift) & 0xff) as f32 + w2 * ((tri.color[2] >> shift) & 0xff) as f32)
+                                .round()
+                                .clamp(0.0, 255.0) as u8
+                        };
+                        [mixc(16), mixc(8), mixc(0), mixc(24)]
+                    };
+                    raster.set(x as usize, y as usize, col);
+                }
+            }
+        }
+        off = raster;
+    }
+
     // SkSL effects.
     for def in &sksl_defs {
         let inst = l.effects.iter().find(|e| e.id == def.id).unwrap();
@@ -902,6 +980,63 @@ fn draw_shape_layer_direct(layers: &[SceneLayer], l: &SceneLayer, time_ms: f64, 
     let opacity = layer_opacity(l, time_ms);
     let blend = if l.blending.is_empty() { "normal" } else { l.blending.as_str() };
     let again = if l.premul_blend { opacity } else { 1.0 };
+
+    if l.kind == "model" {
+        // Model layers: projected placement + posed triangles (model3d).
+        let Some(view) = opts.camera else { return };
+        let p = effective_placement(layers, l, time_ms);
+        let space = crate::camera::space(&view, &p);
+        let lights = crate::camera::LightSet::default();
+        let faces = crate::model3d::prepare_faces(l, &p, &space, time_ms, opacity, &lights);
+        // Rasterize back-to-front with barycentric color interpolation.
+        let mut off = RgbaImage::new(img.w, img.h, [0, 0, 0, 0]);
+        for f in &faces {
+            let (a, b, c) = (f.positions[0], f.positions[1], f.positions[2]);
+            let minx = a[0].min(b[0]).min(c[0]).floor().max(0.0) as i32;
+            let maxx = a[0].max(b[0]).max(c[0]).ceil().min(off.w as f32) as i32;
+            let miny = a[1].min(b[1]).min(c[1]).floor().max(0.0) as i32;
+            let maxy = a[1].max(b[1]).max(c[1]).ceil().min(off.h as f32) as i32;
+            let denom = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
+            if denom.abs() < 1e-12 {
+                continue;
+            }
+            for y in miny..maxy {
+                for x in minx..maxx {
+                    let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+                    let w0 = ((b[1] - c[1]) * (px - c[0]) + (c[0] - b[0]) * (py - c[1])) / denom;
+                    let w1 = ((c[1] - a[1]) * (px - c[0]) + (a[0] - c[0]) * (py - c[1])) / denom;
+                    let w2 = 1.0 - w0 - w1;
+                    if w0 < 0.0 || w1 < 0.0 || w2 < 0.0 {
+                        continue;
+                    }
+                    let mixc = |shift: u32| -> u8 {
+                        let v = w0 * ((f.colors[0] >> shift) & 0xff) as f32 + w1 * ((f.colors[1] >> shift) & 0xff) as f32 + w2 * ((f.colors[2] >> shift) & 0xff) as f32;
+                        v.round().clamp(0.0, 255.0) as u8
+                    };
+                    off.set(x as usize, y as usize, [mixc(16), mixc(8), mixc(0), mixc(24)]);
+                }
+            }
+        }
+        for y in 0..img.h {
+            for x in 0..img.w {
+                let s = off.get(x, y);
+                if s[3] == 0 {
+                    continue;
+                }
+                let clip_a = match clip {
+                    Some(cm) if x < cm.w && y < cm.h => cm.get(x, y)[3] as f32 / 255.0,
+                    Some(_) => 0.0,
+                    None => 1.0,
+                };
+                let scaled = [s[0], s[1], s[2], ((s[3] as f32) * opacity * clip_a).round().clamp(0.0, 255.0) as u8];
+                if scaled[3] > 0 {
+                    let dst = img.get(x, y);
+                    img.set(x, y, styles::composite_pixel(blend, scaled, dst, again));
+                }
+            }
+        }
+        return;
+    }
 
     if l.kind == "drawing" {
         let reveal = Reveal::of(&|eid: &str, name: &str, fb: f32| {
@@ -1296,7 +1431,7 @@ fn render_scene_depth(layers: &[SceneLayer], time_ms: f64, w: usize, h: usize, o
             blit_transformed(&mut img, &off, &full, opacity, blend, again, clip.as_ref());
             continue;
         }
-        if !matches!(l.kind.as_str(), "shape" | "text" | "drawing") {
+        if !matches!(l.kind.as_str(), "shape" | "text" | "drawing" | "model") {
             continue;
         }
         if l.clipping_mask {
@@ -1714,6 +1849,54 @@ mod tests {
         let img = render_scene(&layers, 0.0, 100, 100, &opts);
         let filled = (0..100).step_by(5).flat_map(|y| (0..100).step_by(5).map(move |x| (x, y))).filter(|&(x, y)| img.get(x as usize, y as usize) == [255, 0, 0, 255]).count();
         assert!(filled > 20, "filled={filled}");
+    }
+
+    #[test]
+    fn model_layer_renders() {
+        use std::sync::Arc;
+        let model = crate::model3d::Model {
+            positions: vec![-1.0, -1.0, 0.0, 1.0, -1.0, 0.0, 1.0, 1.0, 0.0, -1.0, 1.0, 0.0],
+            normals: vec![0.0, 0.0, -1.0, 0.0, 0.0, -1.0, 0.0, 0.0, -1.0, 0.0, 0.0, -1.0],
+            uvs: vec![0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0],
+            colors: vec![0xFFFF0000; 4],
+            triangles: vec![0, 2, 1, 0, 3, 2],
+            slots: vec![-1, -1],
+            parts: vec![0, 0],
+            two_sided: false,
+            skin: None,
+        };
+        crate::model3d::set_model("test://m2", Some(Arc::new(model)));
+        let layers = scene(
+            "<scene width=\"40\" height=\"40\" fps=\"30\">\
+             <model id=\"1\" startTime=\"0\" endTime=\"10000\" src=\"test://m2\" projected=\"true\">\
+             <property name=\"size\" value=\"10\"/>\
+             <transform><location value=\"20,20,0\"/></transform></model></scene>",
+        );
+        let view = crate::camera::default_view(40, 40);
+        let p = crate::scene::effective_placement(&layers, &layers[0], 0.0);
+        let space = crate::camera::space(&view, &p);
+        let faces = crate::model3d::prepare_faces(&layers[0], &p, &space, 0.0, 1.0, &crate::camera::LightSet::default());
+        assert!(!faces.is_empty());
+        let opts = RenderOptions { camera: Some(view), ..Default::default() };
+        let img = render_scene(&layers, 0.0, 40, 40, &opts);
+        let red = (0..40).flat_map(|y| (0..40).map(move |x| (x, y))).filter(|&(x, y)| img.get(x as usize, y as usize)[0] > 100).count();
+        assert!(red > 50, "red={red}");
+    }
+
+    #[test]
+    fn scatter3d_fragments_layer() {
+        let layers = scene(
+            "<scene width=\"40\" height=\"40\" fps=\"30\">\
+             <shape id=\"1\" startTime=\"0\" endTime=\"10000\" s=\".rect\">\
+             <property name=\"size\" type=\"point\" value=\"15,15\"/>\
+             <transform><location value=\"20,20,0\"/></transform>\
+             <fillColor value=\"#FFFF0000\"/>\
+             <effect id=\"absent.scatter3d\">\
+             <property name=\"spacing\" value=\"10\"/><property name=\"shape\" value=\"2\"/></effect></shape></scene>",
+        );
+        let img = render_scene(&layers, 0.0, 40, 40, &RenderOptions::default());
+        let red = (0..40).flat_map(|y| (0..40).map(move |x| (x, y))).filter(|&(x, y)| img.get(x as usize, y as usize)[0] > 100).count();
+        assert!(red > 30, "red={red}");
     }
 
     #[test]
