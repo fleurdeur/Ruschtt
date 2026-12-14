@@ -64,7 +64,7 @@ pub struct Order {
 
 pub fn inside(cuts: &[Cut], p: Pt) -> bool {
     for c in cuts {
-        if ((c.a * p.x + c.b * p.y + c.c >= 0.0) != c.front) {
+        if (c.a * p.x + c.b * p.y + c.c >= 0.0) != c.front {
             return false;
         }
     }

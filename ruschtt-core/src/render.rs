@@ -353,7 +353,7 @@ fn native_param(e: &crate::scene::LayerEffect, t: f32, name: &str, fb: f32) -> f
 }
 
 /// PuppetPins from effects.cpp: pin{N}/rest{N} point props + sway.
-pub fn puppet_pins(l: &SceneLayer, e: &crate::scene::LayerEffect, t: f32, time_ms: f64) -> Vec<crate::warp::Pin> {
+pub fn puppet_pins(_l: &SceneLayer, e: &crate::scene::LayerEffect, t: f32, time_ms: f64) -> Vec<crate::warp::Pin> {
     let sway = e.value("sway", t, 0.0) >= 0.5;
     let amount = e.value("swayAmount", t, 15.0).clamp(0.0, 500.0);
     let speed = e.value("swaySpeed", t, 1.0).clamp(0.0, 10.0);
@@ -565,7 +565,7 @@ fn apply_native(off: &mut RgbaImage, id: &str, e: &crate::scene::LayerEffect, t:
                     for x in 0..off.w {
                         let i = y * off.w + x;
                         let base = off.get(x, y);
-                        let mut px = [0u8; 4];
+                        let mut px: [u8; 4];
                         let ring_out = dil[i].saturating_sub(alpha[i]);
                         let ring_in = alpha[i].saturating_sub(ero[i]);
                         let ring_a = if style == 2 {

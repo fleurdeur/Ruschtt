@@ -343,8 +343,6 @@ pub fn stack<M: Measurer>(text: &mut TextLayout, m: &M) {
     let n = text.lines.len();
     for i in 0..n {
         let (la, ld) = m.line_metrics(text, &text.lines[i]).unwrap_or((fm.ascent, fm.descent));
-        let above = if i == 0 { top } else { fm.ascent.min(-la).floor() + 0.0 };
-        let below = if i + 1 == n { bottom } else { fm.descent.max(ld).floor() + 0.0 };
         // C++: above(i>0) = floor(min(fAscent, -lineAscent)+0.5); below similar.
         let above = if i == 0 { top } else { (fm.ascent.min(-la) + 0.5).floor() };
         let below = if i + 1 == n { bottom } else { (fm.descent.max(ld) + 0.5).floor() };

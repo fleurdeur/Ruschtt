@@ -153,7 +153,6 @@ fn lex(src: &str) -> Result<Vec<Tok>, String> {
 #[derive(Clone, Debug)]
 enum Expr {
     Num(f64),
-    Int(i64),
     Bool(bool),
     Var(String),
     Binary(String, Box<Expr>, Box<Expr>),
@@ -183,7 +182,6 @@ enum Stmt {
 
 #[derive(Clone, Debug)]
 struct FuncDef {
-    ret: String,
     params: Vec<(String, String)>,
     quals: Vec<String>,
     body: Vec<Stmt>,
@@ -304,7 +302,7 @@ impl Parser {
                 }
                 self.expect_sym(")")?;
                 let body = self.block()?;
-                prog.functions.insert(name, FuncDef { ret: ty, params, quals, body });
+                prog.functions.insert(name, FuncDef { params, quals, body });
             } else {
                 let mut ty_full = ty.clone();
                 if self.eat_sym("[") {
@@ -716,7 +714,6 @@ impl<'p> Env<'p> {
         self.tick()?;
         match e {
             Expr::Num(v) => Ok(Value::F(*v)),
-            Expr::Int(i) => Ok(Value::I(*i)),
             Expr::Bool(b) => Ok(Value::B(*b)),
             Expr::Var(name) => self.get(name),
             Expr::Unary(op, x) => {

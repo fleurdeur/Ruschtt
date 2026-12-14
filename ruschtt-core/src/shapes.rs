@@ -302,7 +302,7 @@ pub fn map_points(path: &[Seg], from_center: Pt, sx: f32, sy: f32) -> Vec<Seg> {
 
 pub fn bounds_of(path: &[Seg]) -> Option<(f32, f32, f32, f32)> {
     let mut b: Option<(f32, f32, f32, f32)> = None;
-    let mut push = |p: Pt, b: &mut Option<(f32, f32, f32, f32)>| match b {
+    let push = |p: Pt, b: &mut Option<(f32, f32, f32, f32)>| match b {
         None => *b = Some((p[0], p[1], p[0], p[1])),
         Some(bb) => {
             bb.0 = bb.0.min(p[0]);
@@ -465,7 +465,7 @@ impl Bend {
 }
 
 fn round_contour(bends_in: Vec<Bend>, closed: bool, radius: f32, out: &mut Vec<Seg>) {
-    let mut bends: Vec<Bend> = bends_in.into_iter().filter(|b| b.length() >= 1e-4).collect();
+    let bends: Vec<Bend> = bends_in.into_iter().filter(|b| b.length() >= 1e-4).collect();
     let n = bends.len();
     if n == 0 {
         return;
@@ -530,7 +530,7 @@ pub fn round_corners(path: &[Seg], radius_in: f32) -> Vec<Seg> {
     let mut out: Vec<Seg> = Vec::new();
     let mut bends: Vec<Bend> = Vec::new();
     let (mut start, mut pen): (Pt, Pt) = ([0.0, 0.0], [0.0, 0.0]);
-    let mut finish = |bends: &mut Vec<Bend>, pen: Pt, start: Pt, closed: bool, out: &mut Vec<Seg>| {
+    let finish = |bends: &mut Vec<Bend>, pen: Pt, start: Pt, closed: bool, out: &mut Vec<Seg>| {
         if closed && len(sub(pen, start)) > 1e-4 {
             bends.push(Bend::straight(pen, start));
         }

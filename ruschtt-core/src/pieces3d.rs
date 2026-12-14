@@ -126,7 +126,7 @@ impl Mesh {
             None
         }
     }
-    pub fn add(&mut self, a: Vertex, b: Vertex, c: Vertex) {
+    pub(crate) fn add(&mut self, a: Vertex, b: Vertex, c: Vertex) {
         let (Some(pa), Some(pb), Some(pc)) = (self.project(a.p), self.project(b.p), self.project(c.p)) else {
             return;
         };
@@ -138,7 +138,7 @@ impl Mesh {
             zs: [self.key(a.p), self.key(b.p), self.key(c.p)],
         });
     }
-    pub fn quad(&mut self, a: Vertex, b: Vertex, c: Vertex, d: Vertex) {
+    pub(crate) fn quad(&mut self, a: Vertex, b: Vertex, c: Vertex, d: Vertex) {
         self.add(a, b, c);
         self.add(a, c, d);
     }
@@ -227,15 +227,14 @@ pub fn scatter(
     let (aw, ah) = (area.2 - area.0, area.3 - area.1);
     let mut spacing = val(v, "spacing", 0, 24.0).clamp(1.0, 10000.0);
     spacing = spacing.max((aw * ah * depth as f32 / (MAX_PIECES as f32 * 0.85)).sqrt());
-    let (mut nx, mut ny) = (1i32, 1i32);
-    loop {
-        nx = ((aw / spacing).ceil() as i32).max(1);
-        ny = ((ah / spacing).ceil() as i32).max(1);
+    let (nx, ny) = loop {
+        let nx = ((aw / spacing).ceil() as i32).max(1);
+        let ny = ((ah / spacing).ceil() as i32).max(1);
         if nx as i64 * ny as i64 * depth as i64 <= MAX_PIECES {
-            break;
+            break (nx, ny);
         }
         spacing *= 1.05;
-    }
+    };
     let size = spacing * val(v, "size", 0, 0.8).clamp(0.0, 2.0) * 0.5;
     let scatter_amt = val(v, "scatter", 0, 0.0).clamp(0.0, 5000.0);
     let spin = val(v, "spin", 0, 0.0).clamp(0.0, 3600.0);

@@ -686,7 +686,7 @@ pub struct Sub {
 pub fn knots(path: &[Seg]) -> Vec<Sub> {
     let mut subs: Vec<Sub> = Vec::new();
     let mut cur = Sub::default();
-    let mut finish = |cur: &mut Sub, closed: bool, subs: &mut Vec<Sub>| {
+    let finish = |cur: &mut Sub, closed: bool, subs: &mut Vec<Sub>| {
         if cur.knots.is_empty() {
             cur.closed = closed;
             return;
