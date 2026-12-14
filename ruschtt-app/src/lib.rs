@@ -90,13 +90,34 @@ pub fn run_tool(
     core::js_host::tool_run(&req, host)
 }
 
+/// Load scene XML from storage when present (<dir>/scene.xml or a
+/// .absproj bundle's project.xml); otherwise the built-in demo scene.
+fn load_scene_xml(dir: Option<&std::path::Path>) -> String {
+    if let Some(dir) = dir {
+        if let Ok(bytes) = std::fs::read(dir.join("project.absproj")) {
+            if let Ok(p) = core::media::read_absproj(&bytes) {
+                return p.project_xml;
+            }
+        }
+        if let Ok(xml) = std::fs::read_to_string(dir.join("scene.xml")) {
+            return xml;
+        }
+    }
+    DEMO_SCENE_XML.to_string()
+}
+
 impl App {
     fn new() -> App {
+        Self::new_with_dir(None)
+    }
+
+    fn new_with_dir(dir: Option<std::path::PathBuf>) -> App {
         let font = fontdue::Font::from_bytes(FONT_BYTES.to_vec(), fontdue::FontSettings::default()).ok();
-        let layers = core::xml::parse_xml(DEMO_SCENE_XML)
+        let scene_xml = load_scene_xml(dir.as_deref());
+        let layers = core::xml::parse_xml(&scene_xml)
             .map(|root| core::scene::parse_scene_layers(&root, 30, false))
             .unwrap_or_default();
-        let model_scene = model::Scene::parse(DEMO_SCENE_XML).ok();
+        let model_scene = model::Scene::parse(&scene_xml).ok();
         let model_layers = model_scene.as_ref().map(|s| s.layers()).unwrap_or_default();
         App {
             playing: true,
@@ -608,9 +629,130 @@ impl raw_window_handle::HasDisplayHandle for WinHandle {
     }
 }
 
+/// AAudio playback of a generated tone through the ported DSP rack
+/// (offline render, then streamed). Silent when AAudio is unavailable.
+#[cfg(target_os = "android")]
+mod audio {
+    use std::ffi::c_void;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+
+    #[repr(C)]
+    struct Stream(c_void);
+    #[repr(C)]
+    struct Builder(c_void);
+
+    #[link(name = "aaudio")]
+    extern "C" {
+        fn AAudio_createStreamBuilder(builder: *mut *mut Builder) -> i32;
+        fn AAudioStreamBuilder_delete(builder: *mut Builder) -> i32;
+        fn AAudioStreamBuilder_setDirection(builder: *mut Builder, direction: i32);
+        fn AAudioStreamBuilder_setSampleRate(builder: *mut Builder, sample_rate: i32);
+        fn AAudioStreamBuilder_setChannelCount(builder: *mut Builder, channel_count: i32);
+        fn AAudioStreamBuilder_setFormat(builder: *mut Builder, format: i32);
+        fn AAudioStreamBuilder_setDataCallback(
+            builder: *mut Builder,
+            callback: extern "C" fn(*mut Stream, *mut c_void, *mut c_void, i32) -> i32,
+            user_data: *mut c_void,
+        );
+        fn AAudioStreamBuilder_openStream(builder: *mut Builder, stream: *mut *mut Stream) -> i32;
+        fn AAudioStream_start(stream: *mut Stream) -> i32;
+        fn AAudioStream_stop(stream: *mut Stream) -> i32;
+        fn AAudioStream_close(stream: *mut Stream) -> i32;
+    }
+
+    pub struct Engine {
+        stream: *mut Stream,
+        pos: Arc<std::sync::Mutex<usize>>,
+        buffer: std::sync::Arc<Vec<f32>>,
+        pub playing: Arc<AtomicBool>,
+        user: *mut c_void,
+    }
+
+    extern "C" fn callback(_stream: *mut Stream, user: *mut c_void, audio: *mut c_void, num_frames: i32) -> i32 {
+        // SAFETY: user is the boxed Engine registered by start().
+        let eng = unsafe { &*(user as *const Engine) };
+        let n = num_frames.max(0) as usize;
+        let out = unsafe { std::slice::from_raw_parts_mut(audio as *mut f32, n * 2) };
+        let playing = eng.playing.load(Ordering::Relaxed);
+        let mut pos = eng.pos.lock().unwrap();
+        for i in 0..n * 2 {
+            let v = if playing { eng.buffer[*pos % eng.buffer.len()] } else { 0.0 };
+            out[i] = v;
+            *pos += 1;
+        }
+        0 // AAUDIO_CALLBACK_RESULT_CONTINUE
+    }
+
+    impl Engine {
+        pub fn start() -> Option<Box<Engine>> {
+            // Demo tone rendered offline through a one-band EQ rack pass at mix 1 bypassed→identity:
+            // keep the graph honest by running the rack with a wide-open EQ.
+            let frames = 48000 * 3;
+            let mut samples = Vec::with_capacity(frames * 2);
+            for i in 0..frames {
+                let s = ((2.0 * std::f64::consts::PI * 440.0 * i as f64 / 48000.0).sin() * 0.25) as f32;
+                samples.push(s);
+                samples.push(s * 0.8);
+            }
+            let buf = ruschtt_core::media::AudioBuffer { sample_rate: 48000, channels: 2, samples };
+            let rendered = buf.render_rack(&[0], &[]);
+            let buffer = Arc::new(rendered.samples);
+            let playing = Arc::new(AtomicBool::new(true));
+            unsafe {
+                let mut builder: *mut Builder = std::ptr::null_mut();
+                if AAudio_createStreamBuilder(&mut builder) != 0 || builder.is_null() {
+                    return None;
+                }
+                AAudioStreamBuilder_setDirection(builder, 0);
+                AAudioStreamBuilder_setSampleRate(builder, 48000);
+                AAudioStreamBuilder_setChannelCount(builder, 2);
+                AAudioStreamBuilder_setFormat(builder, 10); // PCM_FLOAT
+                let mut eng = Box::new(Engine {
+                    stream: std::ptr::null_mut(),
+                    pos: Arc::new(std::sync::Mutex::new(0)),
+                    buffer: buffer.clone(),
+                    playing: playing.clone(),
+                    user: std::ptr::null_mut(),
+                });
+                eng.user = &*eng as *const Engine as *mut c_void;
+                AAudioStreamBuilder_setDataCallback(builder, callback, eng.user);
+                let mut stream: *mut Stream = std::ptr::null_mut();
+                let opened = AAudioStreamBuilder_openStream(builder, &mut stream);
+                AAudioStreamBuilder_delete(builder);
+                if opened != 0 || stream.is_null() {
+                    return None;
+                }
+                eng.stream = stream;
+                if AAudioStream_start(stream) != 0 {
+                    AAudioStream_close(stream);
+                    return None;
+                }
+                Some(eng)
+            }
+        }
+        pub fn set_playing(&self, on: bool) {
+            self.playing.store(on, Ordering::Relaxed);
+        }
+    }
+
+    impl Drop for Engine {
+        fn drop(&mut self) {
+            unsafe {
+                if !self.stream.is_null() {
+                    AAudioStream_stop(self.stream);
+                    AAudioStream_close(self.stream);
+                }
+            }
+        }
+    }
+}
+
 #[no_mangle]
 fn android_main(app: AndroidApp) {
-    let mut state = App::new();
+    let mut state = App::new_with_dir(app.internal_data_path());
+    #[cfg(target_os = "android")]
+    let mut audio_engine = audio::Engine::start();
     let mut surface: Option<softbuffer::Surface<WinHandle, WinHandle>> = None;
     let mut context: Option<softbuffer::Context<WinHandle>> = None;
 
@@ -683,6 +825,10 @@ fn android_main(app: AndroidApp) {
         });
         if destroyed {
             break;
+        }
+        #[cfg(target_os = "android")]
+        if let Some(eng) = &audio_engine {
+            eng.set_playing(state.playing);
         }
         state.tick();
         if let Some(surf) = surface.as_mut() {
