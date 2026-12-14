@@ -7,3 +7,6 @@ signing.properties
 local.properties
 *.log
 .idea/
+
+data/
+server/*/data/
