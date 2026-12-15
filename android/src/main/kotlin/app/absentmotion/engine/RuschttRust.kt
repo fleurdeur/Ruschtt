@@ -29,6 +29,7 @@ object RuschttRust {
     fun ease(easing: String, us: FloatArray): FloatArray? =
         if (!available) null else runCatching { nativeEase(easing, us) }.getOrNull()
 
+
     /** Single-sample easing without array allocation; NaN when unavailable. */
     @JvmStatic
     fun easeOne(easing: String, u: Float): Float =

@@ -2,7 +2,7 @@
 //! `@JvmStatic` externals). Method names/signature must stay in sync with
 //! `android/src/main/kotlin/app/absentmotion/engine/RuschttRust.kt`.
 
-use jni::objects::{JClass, JFloatArray, JIntArray, JString};
+use jni::objects::{JClass, JFloatArray, JIntArray, JString, ReleaseMode};
 use jni::sys::{jboolean, jint, jfloat, jfloatArray, jlong, jstring};
 use jni::JNIEnv;
 
@@ -175,7 +175,7 @@ pub extern "system" fn Java_app_absentmotion_engine_RuschttRust_nativeAudioSet(
 
 #[no_mangle]
 pub extern "system" fn Java_app_absentmotion_engine_RuschttRust_nativeAudioProcess(
-    env: JNIEnv,
+    mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
     data: JFloatArray,
@@ -185,16 +185,14 @@ pub extern "system" fn Java_app_absentmotion_engine_RuschttRust_nativeAudioProce
     if frames <= 0 {
         return;
     }
-    let len = match env.get_array_length(&data) {
-        Ok(n) => n as usize,
+    // Zero-copy when the VM pins the array (typical on Android); otherwise
+    // the guard copies once and copies back on drop. Either way this avoids
+    // the previous per-block Vec allocation + two explicit region copies.
+    let mut elements = match unsafe { env.get_array_elements::<f32>(&data, ReleaseMode::CopyBack) } {
+        Ok(e) => e,
         Err(_) => return,
     };
-    let mut buf = vec![0.0f32; len];
-    if env.get_float_array_region(&data, 0, &mut buf).is_err() {
-        return;
-    }
-    rack.process(&mut buf, frames);
-    let _ = env.set_float_array_region(&data, 0, &buf);
+    rack.process(&mut elements, frames);
 }
 
 #[no_mangle]

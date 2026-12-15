@@ -2,7 +2,7 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <!-- Ruschtt mark: a cut monogram built from one continuous stroke.
+    <!-- Schnitt mark: a cut monogram built from one continuous stroke.
          Sharpened: bolder main stroke, soft shadow underlay, brighter slash. -->
     <path
         android:pathData="M73,35.5 H47 A10,10 0 0 0 47,55.5 H60.5 A10,10 0 0 1 60.5,75.5 H34.5"

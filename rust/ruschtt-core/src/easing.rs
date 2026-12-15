@@ -260,6 +260,7 @@ pub fn parse_easing(text: &str) -> Easing {
 }
 
 /// Port of `am::Ease`.
+#[inline(always)]
 pub fn ease(easing: &Easing, time: f32) -> f32 {
     let mut u: f64 = if time.is_finite() {
         time as f64

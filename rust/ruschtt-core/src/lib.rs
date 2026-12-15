@@ -20,3 +20,10 @@ pub mod textanim;
 mod jni_bridge;
 
 pub const CORE_VERSION: &str = "ruschtt-core 1.0.0 (easing, speed_curve, audio_dsp, textanim, cutout, particles, frames, ffamp_clock)";
+
+// mimalloc on Android: lower allocation/GC-adjacent jitter for the audio
+// rack and cutout scratch buffers than the default bionic allocator path
+// through Rust's global allocator. Host builds keep the system allocator.
+#[cfg(target_os = "android")]
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;

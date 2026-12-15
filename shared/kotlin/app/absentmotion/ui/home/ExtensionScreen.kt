@@ -101,7 +101,7 @@ internal fun ExtensionScreen(onClose: () -> Unit) {
                 picker.launch(arrayOf("application/zip", "application/octet-stream", "text/plain", "*/*"))
             }
             BigButton("Guide", Modifier.width(110.dp), HomeIcons.Notes, primary = false) {
-                docs.openUri("https://fleurdeur.github.io/Schnitt/extensions.html")
+                docs.openUri("https://fleurdeur.github.io/Ruschtt/extensions.html")
             }
         }
         notice?.let { Text(it, Modifier.padding(top = 12.dp), color = Am.Warning, fontSize = 13.sp, lineHeight = 18.sp) }

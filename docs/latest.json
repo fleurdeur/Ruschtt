@@ -1,33 +1,13 @@
 {
-  "tag": "v5.35.0",
-  "name": "Ruschtt 5.35.0",
-  "published": "2026-12-15T09:49:26Z",
-  "notes": "# What's new in 5.35.0\n\nEverything from 5.34.2, plus the full Nova effect library in the importer.\n\n## Nova Editor effects\n\n- The downloadable **Nova Editor Effects** pack now covers the full library: After Effects-style effects with real shaders (including multi-pass effects like Drop Shadow and the AE Displacement Map) now import alongside the single-pass effects from 5.34.1. Effects that are native Nova engine stages or integer-exact AE pipelines are still reported honestly at import instead of being silently approximated.\n\n## Performance\n\n- Opening a project now pre-compiles its effect shaders (one tiny warmup render), so the first frames and effect switches don't hitch.\n- The community categories preload their neighbouring page again for instant switching.\n- Fractal Warp scales its noise octaves harder under Samples (exports unchanged).\n- Beat RGB Split skips its channel work when the beat offset is zero.\n\n## Stability\n\n- Crash logging is cheaper: periodic persistence is throttled, sustained lag is recorded (throttled) when the preview has to boost Samples, and a memory-pressure note is written before the system can kill the app.\n\nAlso includes everything from 5.34.2 and 5.34.1 if you are updating across versions: the Nova pack button/thumbnails fix, Toji/Ultra download fixes, the New Sharpen fix, Calibration in Settings, the expression no-jump fix, and the updater variant fixes.\n",
+  "tag": "v1.2.0",
+  "name": "Ruschtt 1.2.0 (Hybrid)",
+  "published": "2026-12-15T11:50:11Z",
+  "notes": "Ruschtt 1.2.0 — the hybrid Kotlin/C++ build, brought fully up to date with Schnitt 5.35.0 (adopting AbsentMotion 5.6.2/5.6.3 plus the 5.34/5.35 Nova work).\n\nWhat's new\n- Full Nova library support: stage shaders, MRT split, uint substitution, engine-uniform handlers, Nova pack import with tile minimum versions and thumbnails; shader warmup preload so effects compile ahead of first use instead of stuttering on it.\n- Sprite Controller, 2D Collider, Object Tracking; new effects: volumetric clouds, pixel sort, vaporize, sprite corruption, bitwise corruption, code disintegration, contour lines/strips/gradient, iridescence, deep glow, fractal warp/ridges, ominodiffusion/ominoglass, raster extrude, long/radial shadow, No Blur — with thumbnails and localized help (26 locales).\n- Transparent export (ProRes / VP9 alpha) with FFamp alpha support.\n- MovePad XYZ rotation, community themes, bone spring dynamics, Calibration button in About, community pager preload/lazy loading.\n- Effects now follow Samples properly (5.34.0); Samples and Preview Quality stay separate — Samples scales effect maths, Preview Quality scales only the output raster and defaults to Full.\n- Tiles restored to the 5.30.0 behavior: the layer repeats in a tile pattern filling the screen.\n- Performance and memory: Ganesh resource cache bounded (192 MB, 64 MB under memory pressure), effect-chain outset capped at 2048px, Graphite flush cadences, bounded picture decode, paired native/Kotlin cache trim, freeze watchdog with engine-query timeouts, richer crash logs for heavy projects. Rust-accelerated audio DSP rack, easing and text timing with the C++ engine as fallback on the Vulkan/OpenGL paths.\n\nAsset: Ruschtt-1.2.0-foss-universal.apk (the only download asset for this release).\nPackage: com.fleurdeur.ruschtt · versionName 1.2.0 · versionCode 3 · minSdk 33 (upstream floor).\n",
   "assets": [
     {
-      "name": "app-arm64-v8a.apk",
-      "size": 158176813,
-      "url": "https://github.com/fleurdeur/Ruschtt/releases/download/v5.35.0/app-arm64-v8a.apk"
-    },
-    {
-      "name": "app-armeabi-v7a.apk",
-      "size": 153294090,
-      "url": "https://github.com/fleurdeur/Ruschtt/releases/download/v5.35.0/app-armeabi-v7a.apk"
-    },
-    {
-      "name": "app-compatible-arm64-v8a.apk",
-      "size": 141395421,
-      "url": "https://github.com/fleurdeur/Ruschtt/releases/download/v5.35.0/app-compatible-arm64-v8a.apk"
-    },
-    {
-      "name": "app-compatible-armeabi-v7a.apk",
-      "size": 136478874,
-      "url": "https://github.com/fleurdeur/Ruschtt/releases/download/v5.35.0/app-compatible-armeabi-v7a.apk"
-    },
-    {
-      "name": "app-universal.apk",
-      "size": 162447167,
-      "url": "https://github.com/fleurdeur/Ruschtt/releases/download/v5.35.0/app-universal.apk"
+      "name": "Ruschtt-1.2.0-foss-universal.apk",
+      "size": 179765225,
+      "url": "https://github.com/fleurdeur/Ruschtt/releases/download/v1.2.0/Ruschtt-1.2.0-foss-universal.apk"
     }
   ]
 }

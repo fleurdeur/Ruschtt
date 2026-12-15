@@ -47,11 +47,13 @@ pub fn stepped_speed(value: f32) -> f32 {
     ((value * 20.0).round() / 20.0).clamp(SLOWEST_SPEED, FASTEST_SPEED)
 }
 
+#[inline(always)]
 pub fn curve_height(speed: f32) -> f32 {
     let s = speed.clamp(CURVE_SLOWEST, CURVE_FASTEST);
     (s / CURVE_SLOWEST).ln() / (CURVE_FASTEST / CURVE_SLOWEST).ln()
 }
 
+#[inline(always)]
 pub fn curve_speed(height: f32) -> f32 {
     CURVE_SLOWEST * (CURVE_FASTEST / CURVE_SLOWEST).powf(height.clamp(0.0, 1.0))
 }

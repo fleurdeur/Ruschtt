@@ -18,7 +18,7 @@ internal data class CommunityPreset(
 )
 
 internal object CommunityPresets {
-    private const val ROOT = "https://raw.githubusercontent.com/fleurdeur/Schnitt/main/docs/community/data/"
+    private const val ROOT = "https://raw.githubusercontent.com/fleurdeur/Ruschtt/main/docs/community/data/"
     private const val INDEX = ROOT + "index.json"
     private const val LIVE = "https://schnitt-community.darkest.workers.dev/api/index"
     private val absolute = Regex("https?://.+")
