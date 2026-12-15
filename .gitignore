@@ -52,3 +52,7 @@ Thumbs.db
 /third_party/gn-src/
 docs/REAL_3D.md
 /rust/ruschtt-core/target/
+
+rust/pgo-target/
+rust/pgo-data/
+
