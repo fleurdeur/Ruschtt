@@ -1,7 +1,7 @@
 ABSENTMOTION: LICENCES AND NOTICES
 ==================================
 
-Ruschtt is free and open source, licensed under the GNU General Public License, version 3 (the first part below). It includes and uses third-party software and icons under their own licences, which follow. This page is generated from the files LICENSE, NOTICE, THIRD_PARTY_NOTICES.md and docs/ICON_SOURCES.md of the source code, https://github.com/fleurdeur/Schnitt.
+Ruschtt is free and open source, licensed under the GNU General Public License, version 3 (the first part below). It includes and uses third-party software and icons under their own licences, which follow. This page is generated from the files LICENSE, NOTICE, THIRD_PARTY_NOTICES.md and docs/ICON_SOURCES.md of the source code, https://github.com/fleurdeur/Ruschtt.
 
 GNU GENERAL PUBLIC LICENSE 3.0
 
@@ -439,7 +439,7 @@ Background removal model (built in)
 - Copyright: The Ruschtt authors.
 - Used in: "Remove Background" on images and videos. It runs on the device and nothing is downloaded.
 - Pretrained encoder: timm/mobilenetv3_large_100.ra_in1k, revision 96f46a1c52932f27492dff66c72378eb99b443a7, Apache-2.0, by Ross Wightman and timm contributors (https://huggingface.co/timm/mobilenetv3_large_100.ra_in1k, https://github.com/huggingface/pytorch-image-models); MobileNetV3: Howard et al., "Searching for MobileNetV3" (https://arxiv.org/abs/1905.02244). ImageNet-pretrained encoder only; classifier discarded; no ImageNet images fetched. The Apache-2.0 text is in appendix A.21.
-- Training pictures: 18,615 photographs under Creative Commons Attribution licences (18,559 CC BY 2.0, https://creativecommons.org/licenses/by/2.0/, and 56 CC BY 4.0, https://creativecommons.org/licenses/by/4.0/); only explicit CC BY records were accepted, and each licence was checked at the source before use. 8,391 come from the COCO 2017 training set (https://cocodataset.org) and 10,224 from Open Images V7 (https://storage.googleapis.com/openimages/web/factsfigures_v7.html). Changes: resized; JPEG re-encoded. Image rights remain with individual creators. No picture is part of this repository or the app. The creator, title, source page and licence of every picture are listed in the file Ruschtt-training-image-credits.txt, attached to the ai-models-3 release of this repository (https://github.com/fleurdeur/Schnitt/releases/download/ai-models-3/Schnitt-training-image-credits.txt); it is not part of this repository.
+- Training pictures: 18,615 photographs under Creative Commons Attribution licences (18,559 CC BY 2.0, https://creativecommons.org/licenses/by/2.0/, and 56 CC BY 4.0, https://creativecommons.org/licenses/by/4.0/); only explicit CC BY records were accepted, and each licence was checked at the source before use. 8,391 come from the COCO 2017 training set (https://cocodataset.org) and 10,224 from Open Images V7 (https://storage.googleapis.com/openimages/web/factsfigures_v7.html). Changes: resized; JPEG re-encoded. Image rights remain with individual creators. No picture is part of this repository or the app. The creator, title, source page and licence of every picture are listed in the file Ruschtt-training-image-credits.txt, attached to the ai-models-3 release of this repository (https://github.com/fleurdeur/Ruschtt/releases/download/ai-models-3/Ruschtt-training-image-credits.txt); it is not part of this repository.
 - COCO annotations: training/ground-truth masks are based on COCO Consortium annotations under CC BY 4.0 (union of all annotated instances, resized). Citation: Tsung-Yi Lin et al., Microsoft COCO: Common Objects in Context, ECCV 2014.
 - Open Images labels and metadata: Google LLC, CC BY 4.0; Kuznetsova et al., The Open Images Dataset V4, IJCV 2020.
 - Teacher: the training masks were made by BiRefNet_lite, revision aa62cd87eafb9cc43056d08ef3615a14628b831d (https://huggingface.co/ZhengPeng7/BiRefNet_lite), MIT License, Copyright (c) 2024 ZhengPeng. The teacher only made labels: none of its weights or code are in Ruschtt. Its card states training on DIS-TR; no DIS images were used.
@@ -3989,7 +3989,7 @@ Every icon in Ruschtt is either taken from an open icon set whose licence allows
 
 - Lucide (https://lucide.dev, https://github.com/lucide-icons/lucide), ISC licence, version 1.59.0 (SVG files at https://cdn.jsdelivr.net/npm/lucide-static@1.59.0/icons/<name>.svg, pages at https://lucide.dev/icons/<name>). Lucide's licence file marks a few icons as derived from Feather (https://github.com/feathericons/feather); those are also under the MIT licence below, so both notices apply to them. The Licence column says "ISC and MIT (Feather)" for those.
 - Tabler Icons (https://tabler.io/icons, https://github.com/tabler/tabler-icons), MIT licence, version 3.31.0 (SVG files at https://cdn.jsdelivr.net/npm/@tabler/icons@3.31.0/icons/outline/<name>.svg). Used the same way as the Lucide shapes.
-- Simple Icons (https://simpleicons.org, https://github.com/simple-icons/simple-icons), CC0-1.0: only the Discord logo, used as Discord publishes it, to link to the project's Discord server.
+- Simple Icons (https://simpleicons.org, https://github.com/simple-icons/simple-icons), CC0-1.0: the Discord logo (used as Discord publishes it, to link to the project's Discord server) and the website download-list platform logos (android, googlechrome, apple, linux, ios).
 - Material Symbols (https://github.com/google/material-design-icons, Apache-2.0): none are used.
 - Own drawing: made for Ruschtt from circles, lines, rectangles and arcs; GPL-3.0 like the rest of the code (Apache-2.0 up to 4.x).
 - Toji Motion logo (shared/assets/effect-packs/toji-motion.png): the modder Toji Motion's own logo, shown only on the tile of their effect pack in More Effects to name it; supplied by the project owner for that use.
@@ -4257,15 +4257,15 @@ ICONS
 WEBSITE
 -------
 
-The "All downloads" list on the website shows a small mark for each kind of device (DEVICE_ICONS in tools/site_build.py, inline SVG on a 24 unit grid in the text colour). Each one is an own drawing made for the site from rectangles, circles, lines and simple curves; none is copied or traced from a company's logo, and neither the Android robot nor Tux is used.
+The "All downloads" list on the website shows a platform logo for each entry (DEVICE_ICONS in tools/site_build.py, inline SVG on a 24 unit grid in the text colour), and the hero shows the Discord logo (SHORT["discord"] button). The Android robot is reproduced from work created and shared by Google (Creative Commons 3.0 Attribution License), the Linux penguin (Tux) is by Larry Ewing using GIMP, and trademark attributions for all shown brands appear in the website footer.
 
-- android - Latest, Compatible - own drawing - Apache-2.0 (own) - a phone with a camera dot
-- android-go - Compatible 32-bit - own drawing - Apache-2.0 (own) - the phone with the word "go"
-- chromebook - Latest and Compatible, Intel or AMD - own drawing - Apache-2.0 (own) - a laptop with a ring, hub and three spokes on the screen
-- mac - Mac, Apple silicon and Mac, Intel - own drawing - Apache-2.0 (own) - an apple with a leaf
-- windows - Windows - own drawing - Apache-2.0 (own) - four squares
-- linux - both Linux entries - own drawing - Apache-2.0 (own) - a penguin
-- ios - iPhone and iPad - own drawing - Apache-2.0 (own) - a tablet and a phone
+- android - Latest, Compatible, Compatible 32-bit - Simple Icons - android - CC0-1.0 (Google CC BY 3.0 artwork) - https://raw.githubusercontent.com/simple-icons/simple-icons/develop/icons/android.svg - -
+- chromebook - Latest and Compatible, Intel or AMD - Simple Icons - googlechrome - CC0-1.0 - https://raw.githubusercontent.com/simple-icons/simple-icons/develop/icons/googlechrome.svg - -
+- mac - Mac, Apple silicon and Mac, Intel - Simple Icons - apple - CC0-1.0 - https://raw.githubusercontent.com/simple-icons/simple-icons/develop/icons/apple.svg - -
+- windows - Windows - own drawing - - - Apache-2.0 (own) - - - four-square grid representing the Windows logo
+- linux - both Linux entries - Simple Icons - linux - CC0-1.0 (Tux by Larry Ewing using GIMP) - https://raw.githubusercontent.com/simple-icons/simple-icons/develop/icons/linux.svg - -
+- ios - iPhone and iPad - Simple Icons - ios - CC0-1.0 - https://raw.githubusercontent.com/simple-icons/simple-icons/develop/icons/ios.svg - -
+- discord - Join Discord button - Simple Icons - discord - CC0-1.0 - https://raw.githubusercontent.com/simple-icons/simple-icons/develop/icons/discord.svg - -
 
 LICENCE TEXTS
 -------------

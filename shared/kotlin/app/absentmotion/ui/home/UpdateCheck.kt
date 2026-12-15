@@ -307,11 +307,7 @@ internal fun outdatedHint(allowed: Boolean, installed: String, newest: String?, 
 @Composable
 internal fun outdatedNow(settings: AppSettings): Outdated? {
     val context = LocalContext.current
-    // Installed-version lookup hits PackageManager; the root composition
-    // calls this often, so memoize on the inputs that can change the answer.
-    return remember(settings.autoUpdateCheck, settings.newestVersion, settings.newestLink, context) {
-        outdatedHint(settings.autoUpdateCheck, Updates.installed(context), settings.newestVersion, settings.newestLink)
-    }
+    return outdatedHint(settings.autoUpdateCheck, Updates.installed(context), settings.newestVersion, settings.newestLink)
 }
 
 @Composable

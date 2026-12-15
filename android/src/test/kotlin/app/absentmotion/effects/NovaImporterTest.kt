@@ -119,4 +119,55 @@ class NovaImporterTest {
         assertTrue(nakedResult.isFailure)
         assertTrue(nakedResult.exceptionOrNull()!!.message!!.contains("stage"))
     }
+
+    @Test fun nativeStageHandlersGenerateRealShaders() {
+        fun staged(id: String, stage: String, looks: String? = null, params: String): JSONObject {
+            val looksAttr = looks?.let { " looks=\"$it\"" } ?: ""
+            return convert("""
+                <?xml version="1.0" encoding="utf-8"?>
+                <effect id="$id" name="X" category="other" stage="$stage"$looksAttr>
+                  <params><texture id="inputImg" src="content" />$params</params>
+                  <shader><![CDATA[void main() { fragColor = texture(inputImg, acScreenNorm); }]]></shader>
+                </effect>
+            """.trimIndent())
+        }
+        // Magic Bullet Looks Exposure: gain 2^stops.
+        val expo = staged("nova.effect.mblooks.exposure", "mblooks", "expo", """<slider id="stops" default="0" min="-5" max="5" />""")
+        assertTrue(expo.optString("sksl").contains("pow(2.0, stops)"))
+        assertTrue(expo.optString("sksl").contains("uniform float stops;"))
+        // Alight Motion legacy Blink: alpha blinks on time*freq.
+        val blink = staged("nova.effect.am-blink-legacy", "transform", null, """<spinner id="freq" default="2.0" min="0.1" max="16.0" />""")
+        assertTrue(blink.optString("sksl").contains("fract(time * freq)"))
+        assertTrue(blink.optString("sksl").contains("uniform float time;"))
+        // Sapphire Warp Waves recipe.
+        val waves = staged("nova.effect.swarpwaves", "warpbubble", null,
+            """<slider id="amplitude" default="0.1" /><slider id="frequency" default="8" /><slider id="angle" default="-45" /><slider id="displaceAngle" default="-90" /><slider id="phaseStart" default="0" /><slider id="phaseSpeed" default="0" /><slider id="zDist" default="1" />""")
+        assertTrue(waves.optString("sksl").contains("sin(frequency * dot(coord, dirv) * zDist - fase)"))
+        // Sapphire Distort RGB gradient field.
+        val rgb = staged("nova.effect.sdistortrgb", "distortrgb", null,
+            """<slider id="amount" default="1" /><slider id="blurLens" default="96" /><slider id="rotateWarpDir" default="0" /><slider id="warpRed" default="0.5" /><slider id="warpGreen" default="0.75" /><slider id="warpBlue" default="1" /><slider id="amountRelX" default="1" /><slider id="amountRelY" default="1" /><selector id="wrapX" default="2"><choice label="No" /><choice label="Tile" /><choice label="Reflect" /></selector><selector id="wrapY" default="2"><choice label="No" /><choice label="Tile" /><choice label="Reflect" /></selector>""")
+        assertTrue(rgb.optString("sksl").contains("gradField(coord, amount)"))
+        assertTrue(rgb.optString("sksl").contains("warpRed"))
+    }
+
+    @Test fun nativeStagesWithoutHandlersAreRefusedHonestly() {
+        fun refused(id: String, stage: String, looks: String? = null): String {
+            val looksAttr = looks?.let { " looks=\"$it\"" } ?: ""
+            val xml = """
+                <?xml version="1.0" encoding="utf-8"?>
+                <effect id="$id" name="X" category="other" stage="$stage"$looksAttr>
+                  <params><texture id="inputImg" src="content" /><slider id="amount" default="1" /></params>
+                  <shader><![CDATA[void main() { fragColor = texture(inputImg, acScreenNorm); }]]></shader>
+                </effect>
+            """.trimIndent()
+            val result = NovaImporter.convert(xml.toByteArray())
+            assertTrue(result.isFailure)
+            return result.exceptionOrNull()!!.message!!
+        }
+        // 3D native stage, temporal stage, unimplemented look and bounds-only stage.
+        assertTrue(refused("nova.effect.ae-card-dance", "carddance").contains("passthrough:native:carddance"))
+        assertTrue(refused("nova.effect.rsmb", "rsmb").contains("passthrough:temporal:rsmb"))
+        assertTrue(refused("nova.effect.mblooks.fourwaycolor", "mblooks", "4way").contains("passthrough:mblooks:4way"))
+        assertTrue(refused("nova.effect.expandirbordas", "growbounds").contains("passthrough:bounds"))
+    }
 }

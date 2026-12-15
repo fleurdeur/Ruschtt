@@ -36,6 +36,11 @@ android {
     namespace = "app.absentmotion"
 
     packaging {
+        // Legacy packaging kept deliberately: this sideloaded universal APK
+        // ships ~500MB of native libs across two ABIs; storing them
+        // uncompressed/in-place grows the download 285MB vs 180MB compressed
+        // for a one-time install-extraction saving. Launch/screen speed is
+        // unaffected (libs are page-mapped either way once installed).
         jniLibs { useLegacyPackaging = true }
         dex { useLegacyPackaging = true }
     }

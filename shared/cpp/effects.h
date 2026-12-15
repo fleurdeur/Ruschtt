@@ -84,7 +84,8 @@ private:
     bool mayDiffuse(const LayerEffect& e, const Definition* d) const;
     sk_sp<SkImageFilter> chain(const Scene& scene, const Layer& layer, double timeMs, const SkRect& area, const SkRect& seen,
                                const SkRect& drawn, const SkMatrix& placed, sk_sp<SkImageFilter> content, sk_sp<SkImageFilter> below,
-                               int before = -1, int from = -1, const SkRect* window = nullptr, float sourceInset = 0) const;
+                               int before = -1, int from = -1, const SkRect* window = nullptr, float sourceInset = 0,
+                               const std::vector<SkRect>* stepCrops = nullptr, const std::vector<float>* stepRadii = nullptr) const;
     sk_sp<SkImageFilter> staged(const Definition& d, const LayerEffect& e, float t, sk_sp<SkImageFilter> f, float radius, const SkRect& bounds,
                                 const std::function<void(SkRuntimeShaderBuilder&, float)>& fill) const;
     bool reaches(const Layer& layer) const;

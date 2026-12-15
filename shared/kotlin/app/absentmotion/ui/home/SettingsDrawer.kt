@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.semantics
+import app.absentmotion.ui.AppDialog
 import app.absentmotion.ui.editor.ChromeIcons
 import app.absentmotion.ui.theme.Motion
 import androidx.compose.foundation.rememberScrollState
@@ -315,8 +316,19 @@ internal fun CustomizationRows(settings: AppSettings) {
 @Composable
 internal fun EditorRows(settings: AppSettings) {
     DurationRow(settings)
-    if (!DESK) SwitchRow(stringResource(R.string.settings_vibration), settings.vibration, enabled = true) { settings.vibration = it }
-    if (!DESK) SwitchRow(stringResource(R.string.settings_scrub_snap), settings.scrubSnap, enabled = true) { settings.scrubSnap = it }
+    Divider(16.dp)
+    SwitchRow(stringResource(R.string.settings_timeline_snap), settings.timelineSnap, enabled = true) { settings.timelineSnap = it }
+    Divider(16.dp)
+    SwitchRow(stringResource(R.string.settings_legacy_rotation_dial), settings.legacyRotationDial, enabled = true) { settings.legacyRotationDial = it }
+    if (!DESK) {
+        Divider(16.dp)
+        SwitchRow(stringResource(R.string.settings_vibration), settings.vibration, enabled = true) { settings.vibration = it }
+    }
+    if (!DESK) {
+        Divider(16.dp)
+        SwitchRow(stringResource(R.string.settings_scrub_snap), settings.scrubSnap, enabled = true) { settings.scrubSnap = it }
+    }
+    Divider(16.dp)
     SwitchRow(stringResource(R.string.settings_transition_in_preview), settings.transitionInPreview, enabled = true) { settings.transitionInPreview = it }
     SwitchRow(stringResource(R.string.settings_packs_in_categories), settings.packsInCategories, enabled = true) { settings.packsInCategories = it }
     SwitchRow(stringResource(R.string.settings_timeline_deck), settings.timelineDeckSwitch, enabled = true) { settings.timelineDeckSwitch = it }
@@ -874,6 +886,20 @@ private fun ChoicesBlock(@StringRes label: Int, note: (@Composable () -> Unit)? 
         note()
     }
     Spacer(Modifier.height(10.dp))
+}
+
+@Composable
+internal fun UnsignedToolsRow(settings: AppSettings) {
+    var ask by remember { mutableStateOf(false) }
+    SwitchRow(stringResource(R.string.settings_unsigned_tools), settings.allowUnsignedTools, enabled = true) { if (it) ask = true else settings.allowUnsignedTools = false }
+    if (ask) AppDialog(
+        onDismissRequest = { ask = false },
+        title = { Text(stringResource(R.string.settings_unsigned_tools_title), color = Am.Navy) },
+        text = { Text(stringResource(R.string.settings_unsigned_tools_text), color = Am.Navy) },
+        confirmButton = { DialogPill(stringResource(R.string.settings_unsigned_tools_allow)) { ask = false; settings.allowUnsignedTools = true } },
+        dismissButton = { DialogPill(stringResource(R.string.cancel), primary = false) { ask = false } },
+        containerColor = Am.Card,
+    )
 }
 
 @Composable

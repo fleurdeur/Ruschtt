@@ -65,7 +65,7 @@ object EngineDebug {
 
 class EngineThread(private val background: Int, context: Context? = null, private val preferOpenGl: () -> Boolean = { false }) {
     private val gpuCheck = context?.let { GpuCheck(it.applicationContext) }
-    private val appContext = context?.applicationContext
+    internal val appContext = context?.applicationContext
     private val gpuCache = context?.cacheDir
     private var thread = HandlerThread("am-engine").apply { start() }
     private var handler = Handler(thread.looper)

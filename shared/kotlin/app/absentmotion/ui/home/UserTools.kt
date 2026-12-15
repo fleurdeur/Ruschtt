@@ -234,7 +234,8 @@ internal fun ToolReviewDialog(review: Review, onDone: (InstalledTool?) -> Unit) 
 @Composable
 private fun toolStatus(tool: InstalledTool): String? = when {
     tool.revoked -> stringResource(R.string.ctool_revoked)
-    tool.changed || !tool.signed && !ToolVerification.off -> stringResource(R.string.ctool_changed)
+    tool.changed -> stringResource(R.string.ctool_changed)
+    !tool.signed && !ToolVerification.off -> stringResource(R.string.ctool_not_signed)
     !tool.enabled -> stringResource(R.string.ctool_turned_off)
     else -> null
 }
@@ -592,7 +593,7 @@ private fun FileField(value: Pair<*, *>?, enabled: Boolean, onChange: (Any?) -> 
 
 @Composable
 internal fun ToolVerificationWarning() {
-    if (!ToolVerification.off) return
+    if (!app.absentmotion.BuildConfig.TOOL_VERIFY_OFF) return
     var shown by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(!ToolWarningSeen.seen) }
     if (shown) AlertDialog(
         onDismissRequest = { ToolWarningSeen.seen = true; shown = false },

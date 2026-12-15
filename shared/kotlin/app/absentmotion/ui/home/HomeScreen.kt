@@ -290,15 +290,25 @@ fun HomeScreen(
                     onDelete = { deletingMany = picked },
                 ) else TopBar(onMenu = { scope.launch { drawer.open() } }, onSettings = { settingsOpen = true }, search, page, { search = it }, settings, onCustomizeTools = { customizingTools = true })
                 val fill = Modifier.weight(1f)
-                if (page == 3) SchnittCommunityHub(fill, engine, settings::importTheme) { onImportFile(it) }
-                else if (page == 2) ToolsTab(fill, store, settings, customizingTools, { customizingTools = it }, onImportLink = { onImportLink?.invoke() }, onOpen = { id -> version++; onOpen(id) }, onPreset = onTemplateProject, onImportXml = onImportFile)
-                else if (page == 1) TemplatesTab(version + changes, onTemplate, onTemplateProject, fill, query, engine) else {
+                // Short dedicated crossfade between home pages: draw-phase
+                // alpha only (cached raster), outgoing page disposes right
+                // after the 150ms transition, so switch perceived delay and
+                // retained memory both stay low.
+                Crossfade(
+                    page,
+                    modifier = fill,
+                    animationSpec = tween(150, easing = FastOutSlowInEasing),
+                    label = "homePage",
+                ) { target ->
+                if (target == 3) SchnittCommunityHub(Modifier.fillMaxSize(), engine, settings::importTheme) { onImportFile(it) }
+                else if (target == 2) ToolsTab(Modifier.fillMaxSize(), store, settings, customizingTools, { customizingTools = it }, onImportLink = { onImportLink?.invoke() }, onOpen = { id -> version++; onOpen(id) }, onPreset = onTemplateProject, onImportXml = onImportFile)
+                else if (target == 1) TemplatesTab(version + changes, onTemplate, onTemplateProject, Modifier.fillMaxSize(), query, engine) else {
                     val assets = tab == 1
                     val drop = homeFileDropArea(dropEnabled && !drawer.isOpen && !settingsOpen && !creating && deletingMany == null && toReport.isEmpty()) {
                         pills.receive(it, assets, onHomeImport)
                     }
                     ProjectsPane(
-                        fill.then(drop), shown, loaded, tab, { tab = it }, settings, version + changes, onOpen, onExport, query,
+                        Modifier.fillMaxSize().then(drop), shown, loaded, tab, { tab = it }, settings, version + changes, onOpen, onExport, query,
                         onUpload = { pickerAssets = assets; picker.launch(HomeProjectFileTypes) },
                         onImportLink = onImportLink,
                         onDuplicate = { id -> duplicate(listOf(id)) },
@@ -310,6 +320,7 @@ fun HomeScreen(
                         chosen = chosen,
                         onChosen = { chosen = it },
                     )
+                }
                 }
                 Spacer(Modifier.height(BarHeight + navInset))
             }

@@ -54,12 +54,12 @@ internal fun reviewOf(
 
 internal fun readPackage(bytes: ByteArray, appVersion: Int, installed: List<InstalledTool>, seen: Map<String, Long> = emptyMap(), source: String = "file",
     keys: List<TrustKey> = ToolKeys, verify: Boolean = !ToolVerification.off): Review {
-    if (bytes.size > MAX_PACKAGE_BYTES) problem(R.string.ctool_too_big)
+    if (bytes.size > toolLimits().packed) problem(R.string.ctool_too_big)
     return reviewOf(unzipTool(bytes), appVersion, installed, seen, source, keys, verify)
 }
 
 class ToolStore internal constructor(private val root: File, private val appVersion: Int, private val keys: List<TrustKey> = ToolKeys) {
-    constructor(context: Context) : this(File(context.filesDir, "tools"), app.absentmotion.BuildConfig.VERSION_CODE)
+    constructor(context: Context) : this(File(context.filesDir, "tools"), app.absentmotion.BuildConfig.VERSION_CODE) { app.absentmotion.library.AppSettings(context) }
 
     private val seenFile = File(root, ".seen.json")
 
@@ -72,6 +72,7 @@ class ToolStore internal constructor(private val root: File, private val appVers
         checkFiles(files)
         val manifest = parseManifest(files.getValue("tool.json").decodeToString(), Int.MAX_VALUE)
         val hash = packageHash(files)
+        if (SignedCache.size > 256) SignedCache.clear()
         val signed = SignedCache.getOrPut(hash + keys.joinToString { it.id }) { signed(files, keys) }
         val perms = record.getJSONArray("perms").let { a -> List(a.length()) { a.getString(it) } }.mapNotNull { id -> Perm.entries.firstOrNull { it.id == id } }.toSet()
         val hosts = record.getJSONArray("hosts").let { a -> List(a.length()) { a.getString(it) } }

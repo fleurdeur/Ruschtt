@@ -96,6 +96,118 @@ def parse_params(root):
         params.append(p)
     return params, textures
 
+def is_copy_body(body):
+    compact = re.sub(r'\s+', '', body or '')
+    return compact in ('voidmain(){fragColor=texture(inputImg,acScreenNorm);}',
+                       'voidmain(){gl_FragColor=texture(inputImg,acScreenNorm);}')
+
+def handler_header(body, params, textures):
+    header = ['uniform shader image;']
+    if re.search(r'\bbelow\b', body) and any(s == 'layer' for _, s in textures):
+        header.append('uniform shader below;')
+    if re.search(r'\bbackdrop\b', body) and any(s == 'backdrop' for _, s in textures):
+        header.append('uniform shader backdrop;')
+    header.append('uniform float2 size;')
+    if re.search(r'\bamDivisor\b', body): header.append('uniform float amDivisor;')
+    if re.search(r'\btime\b', body): header.append('uniform float time;')
+    if re.search(r'\bduration\b', body): header.append('uniform float duration;')
+    if re.search(r'\bscreen\b', body): header.append('uniform float4 screen;')
+    if re.search(r'\bvisible\b', body): header.append('uniform float4 visible;')
+    if re.search(r'\blayer\b', body): header.append('uniform float2 layer;')
+    for p in params:
+        ut = {'color': 'float4', 'point': 'float2'}.get(p['type'], 'float')
+        header.append(f"uniform {ut} {p['id']};")
+    return '\n'.join(header) + '\n' + body.strip()
+
+# Native-stage handlers mirror NovaImporter.kt's stageHandler dispatch and
+# required-parameter checks exactly (success/failure parity for the pack
+# contents list). The SkSL bodies here are representative: NovaImporter.kt is
+# authoritative at import time (the shipped pack carries the Nova XMLs).
+_STAGE_REQ = {
+    ('mblooks', 'expo'): ['stops'],
+    ('mblooks', '2stp'): ['greenSensitivity', 'exposure'],
+    ('mblooks', 'ashl'): ['strength'],
+    ('mblooks', 'mono'): ['red', 'green', 'blue'],
+    ('mblooks', 'cmix'): ['normalizeAmount', 'strength', 'monochrome', 'monoRed', 'monoGreen', 'monoBlue', 'redRed', 'redGreen', 'redBlue', 'greenRed', 'greenGreen', 'greenBlue', 'blueRed', 'blueGreen', 'blueBlue'],
+    ('mblooks', 'fltr'): ['red', 'green', 'blue', 'exposure'],
+    ('mblooks', 'cont'): ['contrast', 'pivot', 'exposure'],
+    ('mblooks', 'flex'): ['boost', 'exposure', 'red', 'green', 'blue'],
+    ('mblooks', 'wmcl'): ['warmCool', 'tint', 'exposure'],
+    ('mblooks', 'nbby'): ['silverRetention', 'exposure'],
+    ('mblooks', 'blby'): ['silverRetention', 'exposure'],
+    ('mblooks', 'satu'): ['saturation', 'exposure', 'lumaRed', 'lumaGreen', 'lumaBlue'],
+    ('mblooks', 'husa'): ['hue', 'saturation', 'lumaRed', 'lumaGreen', 'lumaBlue'],
+    ('mblooks', 'dsat'): ['shadowSat', 'midtoneSat', 'highlightSat', 'shadowRange', 'midtoneRange', 'highlightRange', 'exposure', 'lumaRed', 'lumaGreen', 'lumaBlue'],
+    ('mblooks', 'grex'): ['stops', 'x1', 'y1', 'x2', 'y2', 'falloff', 'strength', 'red', 'green', 'blue'],
+    ('mblooks', 'grad'): ['x1', 'y1', 'x2', 'y2', 'falloff', 'strength', 'exposure', 'red', 'green', 'blue'],
+    ('mblooks', 'spex'): ['stops', 'centerX', 'centerY', 'radius', 'spread', 'falloff', 'red', 'green', 'blue', 'aspect', 'invert'],
+    ('mblooks', 'vign'): ['centerX', 'centerY', 'radius', 'spread', 'falloff', 'strength', 'exposure', 'red', 'green', 'blue', 'aspect'],
+    ('mblooks', 'lggn'): ['gammaSpace', 'strength', 'exposure', 'liftRed', 'liftGreen', 'liftBlue', 'gammaRed', 'gammaGreen', 'gammaBlue', 'gainRed', 'gainGreen', 'gainBlue'],
+    ('transform', 'am-blink-legacy'): ['freq'],
+    ('transform', 'am-flicker-legacy'): ['freq', 'mag', 'seed', 'basis'],
+    ('transform', 'am-oscillate-legacy'): ['angle', 'freq', 'mag', 'type'],
+    ('transform', 'am-oscillate2-legacy'): ['angle', 'freq', 'mag', 'type', 'phase'],
+    ('transform', 'oscillate'): ['direction', 'angle', 'frequency', 'magnitude', 'wave', 'phase'],
+    ('transform', 'am-pulse-opacity-legacy'): ['freq', 'strength', 'phase', 'type'],
+    ('transform', 'am-pulse-size-legacy'): ['freq', 'minsize', 'maxsize', 'phase', 'type'],
+    ('transform', 'am-swing-legacy'): ['freq', 'a1', 'a2', 'phase', 'type'],
+    ('transform', 'sig-bounce'): ['amp', 'freq', 'decay', 'delay'],
+    ('transform', 'sig-orbit'): ['amp', 'freq', 'phase', 'delay'],
+    ('transform', 'sig-pendulum'): ['amp', 'freq', 'phase', 'decay', 'delay'],
+    ('transform', 'sig-pulse'): ['minsize', 'maxsize', 'freq', 'phase', 'delay'],
+    ('transform', 'sig-spring'): ['amp', 'freq', 'decay', 'delay'],
+    ('transform', 'sig-vibrate'): ['amp', 'freq', 'seed', 'delay'],
+    ('transform', 'sig-signal'): ['target', 'axis', 'wave', 'behavior', 'freq', 'amp', 'phase', 'decay', 'delay', 'seed'],
+    ('warpbubble', 'swarpwaves'): ['amplitude', 'frequency', 'angle', 'displaceAngle', 'phaseStart', 'phaseSpeed', 'zDist'],
+    ('warpbubble', 'swarppuddle'): ['amplitude', 'frequency', 'center', 'relHeight', 'rotatePuddle', 'phaseStart', 'phaseSpeed', 'innerRadius', 'innerSoftness', 'outerRadius', 'outerSoftness', 'zDist'],
+    ('warpbubble', 'swarpbubble'): ['amplitude', 'frequency', 'frequencyRelX', 'octaves', 'seed', 'rotateWarpDir', 'shiftStartX', 'shiftStartY', 'shiftSpeedX', 'shiftSpeedY', 'zDist'],
+    ('warpbubble', 'swarpcornerpin'): ['corner1', 'corner2', 'corner3', 'corner4', 'bulgeX', 'bulgeY'],
+    ('distortrgb', 'sdistortrgb'): ['amount', 'blurLens', 'rotateWarpDir', 'warpRed', 'warpGreen', 'warpBlue', 'amountRelX', 'amountRelY', 'wrapX', 'wrapY'],
+    ('distortrgb', 'sdistort'): ['amount', 'fine', 'blurLens', 'rotateWarpDir', 'amountRelX', 'amountRelY', 'wrapX', 'wrapY'],
+    ('distortrgb', 'sdistortblur'): ['blurAmount', 'warpAmount', 'blurLens', 'rotateBlurDir', 'amountRelX', 'amountRelY', 'wrapX', 'wrapY'],
+    ('radialfastblur', ''): ['center', 'amount', 'zoom'],
+    ('trapcodeshine', ''): ['threshold', 'useMask', 'maskRadius', 'maskFeather', 'sourcePoint', 'rayLength', 'boostLight', 'colorize', 'baseOn', 'highlights', 'midHigh', 'midtones', 'midLow', 'shadows', 'sourceOpacity', 'shineOpacity', 'transferMode'],
+    ('unichromab', ''): ['masterDistortion', 'masterScale', 'redDistortion', 'redScale', 'greenDistortion', 'greenScale', 'blueDistortion', 'blueScale'],
+}
+
+def slug_of(root, stem):
+    raw = root.get('id') or stem
+    for pfx in ('nova.effect.', 'com.alightcreative.effects.'):
+        if raw.startswith(pfx):
+            raw = raw[len(pfx):]
+            break
+    return sanitize(raw) or sanitize(stem)
+
+def stage_handler(root, stem, params, textures):
+    stage = root.get('stage')
+    if not stage:
+        raise Skip('passthrough:no-stage')
+    slug = slug_of(root, stem)
+    if stage == 'mblooks':
+        key = ('mblooks', root.get('looks') or '')
+        if key not in _STAGE_REQ:
+            raise Skip(f"passthrough:mblooks:{root.get('looks') or 'head'}")
+    elif stage in ('transform', 'warpbubble', 'distortrgb'):
+        key = (stage, slug)
+        if key not in _STAGE_REQ:
+            raise Skip(f'passthrough:{stage}:{slug}')
+    elif stage in ('radialfastblur', 'trapcodeshine', 'unichromab'):
+        key = (stage, '')
+    elif stage in ('widetime', 'rsmb', 'twixtor', 'time', 'timeslice'):
+        raise Skip(f'passthrough:temporal:{stage}')
+    elif stage == 'text':
+        raise Skip('passthrough:text')
+    elif stage == 'growbounds':
+        raise Skip('passthrough:bounds')
+    else:
+        raise Skip(f'passthrough:native:{stage}')
+    have = {p['id'] for p in params}
+    for pid in _STAGE_REQ[key]:
+        if pid not in have:
+            raise Skip(f'passthrough:missing-{pid}')
+    body = 'half4 main(float2 coord) { return image.eval(coord); }'
+    return handler_header(body, params, textures)
+
 def convert_shader(body, params, textures, pass_index=None, mrt=None):
     """Translate one Nova GLSL body to SkSL. Raises Skip with reason."""
     if 'fragColor1' in body:
@@ -346,6 +458,13 @@ def convert_one(path):
         'licence': 'Nova Editor effect, GLSL converted to SkSL',
         'params': params,
     }
+    if stage and is_copy_body(body):
+        if pass_els:
+            raise Skip('passthrough-passes')
+        out['sksl'] = stage_handler(root, path.stem, params, textures)
+        if desc:
+            out['description'] = desc
+        return out
     if pass_els:
         spasses = []
         main_sksl = None

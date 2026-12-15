@@ -143,7 +143,7 @@ internal class AudioClip(layer: Layer, val uri: String, private val track: Layer
         val b = t0 + to * dt
         val (sgA, sgB) = stereoPair(a, b)
         return Span(from, to, pos, step, gainAt(a), gainAt(b), a - startMs, (endMs - startMs).toDouble(),
-            inMedia = pos >= inMs && pos < outMs, sg0 = sgA, sg1 = sgB)
+            inMedia = pos >= inMs && pos < outMs, sg0 = sgA, sg1 = sgB, gains = gainCurve(a, to - from, to - from, dt))
     }
 
     private fun nestedSpan(t0: Double, n: Int, dt: Double, after: Int): Span? {
@@ -168,7 +168,13 @@ internal class AudioClip(layer: Layer, val uri: String, private val track: Layer
         }
         val (sgA, sgB) = stereoPair(at, t0 + (to - 1) * dt)
         return Span(from, to, pos, step, gainAt(at), gainAt(t0 + (to - 1) * dt),
-            local.ms - gainLayer.startTime, length.toDouble(), inMedia, sg0 = sgA, sg1 = sgB)
+            local.ms - gainLayer.startTime, length.toDouble(), inMedia, sg0 = sgA, sg1 = sgB, gains = gainCurve(at, to - from, to - from - 1, dt))
+    }
+
+    private fun gainCurve(start: Double, count: Int, last: Int, dt: Double): FloatArray? {
+        if (count <= GAIN_STEP) return null
+        val points = FloatArray((count + GAIN_STEP - 1) / GAIN_STEP + 1) { gainAt(start + minOf(it * GAIN_STEP, last) * dt) }
+        return points.takeIf { p -> p.any { it != p[0] } }
     }
 
     class Span(
@@ -176,9 +182,12 @@ internal class AudioClip(layer: Layer, val uri: String, private val track: Layer
         val clipMs0: Double, val lengthMs: Double,
         val inMedia: Boolean,
         val sg0: FloatArray? = null, val sg1: FloatArray? = null,
+        val gains: FloatArray? = null,
     )
 
     companion object {
+        const val GAIN_STEP = 64
+
         fun of(scene: Scene, wait: Boolean = true): List<AudioClip> {
             val used = HashSet<Long>()
             fun unique(key: Long): Long = generateSequence(key) { it + 1 }.first(used::add)

@@ -4,6 +4,9 @@ import app.absentmotion.platform.PlatformFeatures
 import app.absentmotion.platform.alias
 import app.absentmotion.platform.hardware
 import app.absentmotion.platform.intOr
+import android.app.ActivityManager
+import android.app.ApplicationExitInfo
+import android.content.Context
 import android.hardware.HardwareBuffer
 import android.media.ImageWriter
 import android.media.MediaCodec
@@ -11,6 +14,7 @@ import android.media.MediaCodecInfo
 import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.os.Build
+import android.os.Process
 import android.util.Log
 import android.view.Surface
 import app.absentmotion.R
@@ -50,6 +54,28 @@ object ExportDebug {
     @Volatile var fakeFreeBytes = -1L
     @Volatile var refuseHardware = false
     @Volatile var failPlayers = 0
+}
+
+private object SwapchainExports {
+    private const val OPEN = "open"
+    private val build = "${Build.FINGERPRINT}|${app.absentmotion.BuildConfig.VERSION_CODE}"
+
+    private fun prefs(context: Context) = context.getSharedPreferences("export_check", Context.MODE_PRIVATE)
+
+    fun crashed(context: Context?): Boolean {
+        context ?: return false
+        val record = prefs(context).getString(OPEN, null)?.split(':', limit = 2) ?: return false
+        val pid = record[0].toIntOrNull() ?: return false
+        if (record.getOrNull(1) != build || pid == Process.myPid()) return false
+        if (Build.VERSION.SDK_INT < 30) return true
+        val reason = runCatching { context.getSystemService(ActivityManager::class.java)?.getHistoricalProcessExitReasons(context.packageName, pid, 1)?.firstOrNull()?.reason }.getOrNull()
+        return reason == null || reason == ApplicationExitInfo.REASON_CRASH_NATIVE
+    }
+
+    fun open(context: Context?, running: Boolean) {
+        val prefs = context?.let(::prefs) ?: return
+        prefs.edit().apply { if (running) putString(OPEN, "${Process.myPid()}:$build") else remove(OPEN) }.commit()
+    }
 }
 
 object ExportAudio {
@@ -333,6 +359,7 @@ private val HighRefused: MutableSet<String> = java.util.concurrent.ConcurrentHas
 internal object EncoderTrouble {
     val bad: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     @Volatile var last: String? = null
+    @Volatile var copying = false
 
     fun blameLast() { last?.let { bad += it } }
 }
@@ -516,7 +543,7 @@ private suspend fun encode(
                 fun perFrame(ns: Long) = "%.1f".format(java.util.Locale.ROOT, ns / 1e6 / frames.coerceAtLeast(1))
                 Log.i("AMExport", "$frames frames in ${spent[2] / 1_000_000} ms; per frame: ${perFrame(spent[2])} ms, drawing ${perFrame(spent[0] - spent[1])} ms, waiting for copies ${perFrame(spent[1])} ms")
             }
-            val copies = turn || crop != null || ExportDebug.forceBuffers || (Build.VERSION.SDK_INT < 33 && !openGl()) || !stampsPresentTime()
+            val copies = turn || crop != null || ExportDebug.forceBuffers || EncoderTrouble.copying || (Build.VERSION.SDK_INT < 33 && !openGl()) || !stampsPresentTime() || SwapchainExports.crashed(engine.appContext)
             var fellBack = false
             val target = if (copies) 0L else try { attach(input) } catch (e: IllegalStateException) {
                 if (e is kotlinx.coroutines.CancellationException || e is ExportError) throw e
@@ -563,10 +590,12 @@ private suspend fun encode(
                     releaseBuffers()
                 }
             } else {
+                SwapchainExports.open(engine.appContext, true)
                 try {
                     eachFrame { k, presentNs -> exportCheck(render(target, frameTimeMs(scene, s.fps, k), presentNs)) { txt(R.string.export_error_draw_frame, k.toString()) } }
                 } finally {
                     detach(target)
+                    SwapchainExports.open(engine.appContext, false)
                 }
             }
         }

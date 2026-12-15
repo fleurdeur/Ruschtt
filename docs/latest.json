@@ -1,13 +1,13 @@
 {
-  "tag": "v1.2.0",
-  "name": "Ruschtt 1.2.0 (Hybrid)",
-  "published": "2026-12-15T11:50:11Z",
-  "notes": "Ruschtt 1.2.0 — the hybrid Kotlin/C++ build, brought fully up to date with Schnitt 5.35.0 (adopting AbsentMotion 5.6.2/5.6.3 plus the 5.34/5.35 Nova work).\n\nWhat's new\n- Full Nova library support: stage shaders, MRT split, uint substitution, engine-uniform handlers, Nova pack import with tile minimum versions and thumbnails; shader warmup preload so effects compile ahead of first use instead of stuttering on it.\n- Sprite Controller, 2D Collider, Object Tracking; new effects: volumetric clouds, pixel sort, vaporize, sprite corruption, bitwise corruption, code disintegration, contour lines/strips/gradient, iridescence, deep glow, fractal warp/ridges, ominodiffusion/ominoglass, raster extrude, long/radial shadow, No Blur — with thumbnails and localized help (26 locales).\n- Transparent export (ProRes / VP9 alpha) with FFamp alpha support.\n- MovePad XYZ rotation, community themes, bone spring dynamics, Calibration button in About, community pager preload/lazy loading.\n- Effects now follow Samples properly (5.34.0); Samples and Preview Quality stay separate — Samples scales effect maths, Preview Quality scales only the output raster and defaults to Full.\n- Tiles restored to the 5.30.0 behavior: the layer repeats in a tile pattern filling the screen.\n- Performance and memory: Ganesh resource cache bounded (192 MB, 64 MB under memory pressure), effect-chain outset capped at 2048px, Graphite flush cadences, bounded picture decode, paired native/Kotlin cache trim, freeze watchdog with engine-query timeouts, richer crash logs for heavy projects. Rust-accelerated audio DSP rack, easing and text timing with the C++ engine as fallback on the Vulkan/OpenGL paths.\n\nAsset: Ruschtt-1.2.0-foss-universal.apk (the only download asset for this release).\nPackage: com.fleurdeur.ruschtt · versionName 1.2.0 · versionCode 3 · minSdk 33 (upstream floor).\n",
+  "tag": "v1.2.1",
+  "name": "Ruschtt 1.2.1 (Hybrid)",
+  "published": "2026-12-15T23:32:15Z",
+  "notes": "Ruschtt 1.2.1 — hybrid build synced to Schnitt 5.35.1 (AbsentMotion 5.6.4 adoption + Nova native-stage support), with a performance round on top.\n\nWhat's new from 5.35.1\n- AbsentMotion 5.6.4 adoption: DaFont, time-remap graph, missing-media replace, unsigned tools, rotation dial, sharper zoom (added alongside Schnitt's own systems, nothing rewritten).\n- Nova native-stage SkSL handlers for 43 effects (mblooks tools, AM legacy/Signal transforms, Sapphire warps/distorts, CC Radial Fast Blur, Trapcode Shine, uni.Chromatic Aberration), with honest refusals elsewhere.\n- Audio volume curves inside spans; export swapchain-crash fallback restored.\n\nPerformance and responsiveness\n- Smooth, fast screen transitions: short draw-phase crossfade between Home pages and a 210ms fade into the Editor (no more scale-zoom layer hitch, no more hard cuts).\n- Rust core: zero-copy audio JNI (no per-block allocation/copies), mimalloc allocator, fat LTO + stripped symbols, allocation-free single-sample easing, cached easing strings, cutout refine running the parity-verified Rust port with C++ fallback.\n- Updater now uses Ruschtt's own releases (fleurdeur/Ruschtt) for update checks, AI-model primaries (with upstream fallback), community and reports.\n- Everything added works together with the existing systems: Rust where it is wired (easing, speed curves, audio rack, textanim blips, cutout), C++ engine elsewhere, identical fallbacks.\n\nAsset: Ruschtt-1.2.1-foss-universal.apk (the only download asset for this release).\nPackage: com.fleurdeur.ruschtt · versionName 1.2.1 · versionCode 4 · minSdk 33 (upstream floor).\n",
   "assets": [
     {
-      "name": "Ruschtt-1.2.0-foss-universal.apk",
-      "size": 179765225,
-      "url": "https://github.com/fleurdeur/Ruschtt/releases/download/v1.2.0/Ruschtt-1.2.0-foss-universal.apk"
+      "name": "Ruschtt-1.2.1-foss-universal.apk",
+      "size": 180007228,
+      "url": "https://github.com/fleurdeur/Ruschtt/releases/download/v1.2.1/Ruschtt-1.2.1-foss-universal.apk"
     }
   ]
 }

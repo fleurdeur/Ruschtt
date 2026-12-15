@@ -13,11 +13,25 @@ internal const val TOOL_API = 2
 internal const val MAX_PACKAGE_BYTES = 2 shl 20
 internal const val MAX_SIGNED_PACKAGE_BYTES = 100L shl 20
 internal const val MAX_UNPACKED_BYTES = 4 shl 20
+internal const val MAX_SIGNED_UNPACKED_BYTES = 160L shl 20
 internal const val MAX_SOURCE_BYTES = 256 shl 10
 internal const val MAX_WASM_BYTES = 1 shl 20
+internal const val MAX_SIGNED_WASM_BYTES = 16 shl 20
 internal const val MAX_WASM_FILES = 4
+internal const val MAX_SIGNED_WASM_FILES = 400
 internal const val MAX_LOGO_BYTES = 16 shl 10
 internal const val MAX_FILES = 16
+internal const val MAX_SIGNED_FILES = 400
+
+internal class ToolLimits(val packed: Long, val unpacked: Long, val files: Int, val wasmFiles: Int, val wasmBytes: Int) {
+    companion object {
+        val Unsigned = ToolLimits(MAX_PACKAGE_BYTES.toLong(), MAX_UNPACKED_BYTES.toLong(), MAX_FILES, MAX_WASM_FILES, MAX_WASM_BYTES)
+        val Signed = ToolLimits(MAX_SIGNED_PACKAGE_BYTES, MAX_SIGNED_UNPACKED_BYTES, MAX_SIGNED_FILES, MAX_SIGNED_WASM_FILES, MAX_SIGNED_WASM_BYTES)
+    }
+}
+
+/** Upstream 5.6.4: unsigned tools get the signed size limits once the user allows them. */
+internal fun toolLimits(): ToolLimits = if (ToolVerification.off) ToolLimits.Signed else ToolLimits.Unsigned
 internal const val SIGNATURE_FILE = "signature.json"
 internal const val LISTING_PREFIX = "AbsentMotion tool v2\n"
 private val FixedFiles = setOf("tool.json", "main.js", "logo.svg", "README.md", "LICENSE", "LICENSE.txt", SIGNATURE_FILE)
@@ -168,14 +182,14 @@ private fun ByteArray.u32(at: Int) = u16(at).toLong() or (u16(at + 2).toLong() s
 
 internal fun zipEntries(zip: ByteArray): List<ZipEntryInfo> {
     val bad = { problem(R.string.ctool_bad_zip) }
-    if (zip.size < 22 || zip.size > MAX_PACKAGE_BYTES) bad()
+    if (zip.size < 22 || zip.size > toolLimits().packed) bad()
     var end = -1
     for (i in zip.size - 22 downTo maxOf(0, zip.size - 22 - 0xFFFF)) {
         if (zip.u32(i) == 0x06054b50L && i + 22 + zip.u16(i + 20) == zip.size) { end = i; break }
     }
     if (end < 0) bad()
     val count = zip.u16(end + 10)
-    if (zip.u16(end + 4) != 0 || zip.u16(end + 6) != 0 || zip.u16(end + 8) != count || count == 0 || count > MAX_FILES) bad()
+    if (zip.u16(end + 4) != 0 || zip.u16(end + 6) != 0 || zip.u16(end + 8) != count || count == 0 || count > toolLimits().files) bad()
     val cenSize = zip.u32(end + 12)
     var at = zip.u32(end + 16)
     if (at + cenSize != end.toLong()) bad()
@@ -208,7 +222,7 @@ internal fun unzipTool(zip: ByteArray): Map<String, ByteArray> {
             type != 0 && type != 0x8000 -> problem(R.string.ctool_bad_name, e.name)
             !allowedFile(e.name) -> problem(R.string.ctool_extra_file, e.name)
             !lower.add(e.name.lowercase()) -> problem(R.string.ctool_duplicate, e.name)
-            e.flags and 1 != 0 || e.method !in setOf(0, 8) || e.size > MAX_UNPACKED_BYTES || e.packed > MAX_PACKAGE_BYTES -> problem(R.string.ctool_bad_zip)
+            e.flags and 1 != 0 || e.method !in setOf(0, 8) || e.size > toolLimits().unpacked || e.packed > toolLimits().packed -> problem(R.string.ctool_bad_zip)
         }
         val local = e.offset.toInt()
         if (e.offset + 30 > zip.size || zip.u32(local) != 0x04034b50L) problem(R.string.ctool_bad_zip)
@@ -220,7 +234,7 @@ internal fun unzipTool(zip: ByteArray): Map<String, ByteArray> {
         if (local + 30 + nameLength > zip.size || !zip.copyOfRange(local + 30, local + 30 + nameLength).contentEquals(e.name.toByteArray(Charsets.UTF_8))) problem(R.string.ctool_bad_zip)
         if (start + e.packed > zip.size) problem(R.string.ctool_bad_zip)
         total += e.size
-        if (total > MAX_UNPACKED_BYTES) problem(R.string.ctool_too_big)
+        if (total > toolLimits().unpacked) problem(R.string.ctool_too_big)
         val bytes = if (e.method == 0) zip.copyOfRange(start, start + e.packed.toInt()) else inflate(zip, start, e.packed.toInt(), e.size.toInt())
         if (bytes.size.toLong() != e.size || CRC32().apply { update(bytes) }.value != e.crc) problem(R.string.ctool_bad_zip)
         files[e.name] = bytes
@@ -229,12 +243,12 @@ internal fun unzipTool(zip: ByteArray): Map<String, ByteArray> {
     return files
 }
 
-internal fun checkFiles(files: Map<String, ByteArray>) {
+internal fun checkFiles(files: Map<String, ByteArray>, limits: ToolLimits = toolLimits()) {
     if ("tool.json" !in files || "main.js" !in files || "logo.svg" !in files) problem(R.string.ctool_missing_file)
     if (files.keys.any { !allowedFile(it) }) problem(R.string.ctool_extra_file, files.keys.first { !allowedFile(it) })
     if (files.getValue("main.js").size > MAX_SOURCE_BYTES || files.getValue("logo.svg").size > MAX_LOGO_BYTES) problem(R.string.ctool_too_big)
     val wasm = files.filterKeys { WasmName.matches(it) }
-    if (wasm.size > MAX_WASM_FILES || wasm.values.any { it.size > MAX_WASM_BYTES } || files.values.sumOf { it.size.toLong() } > MAX_UNPACKED_BYTES) problem(R.string.ctool_too_big)
+    if (wasm.size > limits.wasmFiles || wasm.values.any { it.size > limits.wasmBytes } || files.values.sumOf { it.size.toLong() } > limits.unpacked) problem(R.string.ctool_too_big)
 }
 
 private fun inflate(zip: ByteArray, start: Int, packed: Int, size: Int): ByteArray {

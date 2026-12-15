@@ -419,11 +419,10 @@ class MainActivity : ComponentActivity() {
                         LowMemoryNotice()
                     }
                 } else {
-                    // No enter animation on the editor root: animating a
-                    // graphicsLayer over the full editor tree for 320ms is
-                    // itself the switch jank on low-end devices. Project
-                    // opening already shows OpeningOverlay progress.
-                    Box(Modifier.fillMaxSize().editorDrop(open)) {
+                    // Short draw-phase fade only (210ms, cached raster via
+                    // graphicsLayer alpha): smooth switch without the old
+                    // 320ms scale-zoom layer cost on the full editor tree.
+                    Box(Modifier.fillMaxSize().enterFade().editorDrop(open)) {
                         val embed = EmbedRequest.templateId
                         if (embed != null) CompositionLocalProvider(LocalDensity provides dense) { TemplateEditor(embed, engine, settings, onClose = { endEmbed(open) }) { scene -> embedTemplate(open, scene) } }
                         else {
