@@ -12,5 +12,6 @@ struct EncoderInfo {
 
 std::vector<EncoderInfo> encoders();
 bool encoderWorks(const EncodeSpec& spec, std::string* error = nullptr);
+bool opticalFlowAvailable();
 
 }

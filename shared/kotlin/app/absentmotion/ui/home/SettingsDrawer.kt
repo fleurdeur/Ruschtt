@@ -273,6 +273,9 @@ private fun AppCard(settings: AppSettings, onWhatsNew: () -> Unit) {
                 stringResource(if (on) R.string.settings_auto_check_on else R.string.settings_auto_check_off), Am.Card, Am.HomeInk,
                 Modifier.toggleable(value = on, role = androidx.compose.ui.semantics.Role.Switch) { settings.chooseUpdates(it) },
             )
+            var calibrate by remember { mutableStateOf(false) }
+            Pill(stringResource(R.string.calibration_title), Am.Card, Am.HomeInk) { calibrate = true }
+            if (calibrate) CalibrationDialog(settings) { calibrate = false }
         }
     }
 }

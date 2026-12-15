@@ -42,6 +42,7 @@ class AppSettings(private val context: Context) {
     private var basicTransformState by mutableStateOf(prefs.getBoolean("basicTransform", true))
     private var rotate3dState by mutableStateOf(prefs.getBoolean("rotate3d", false))
     private var rotateFreeState by mutableStateOf(prefs.getBoolean("rotateFree", false))
+    private var moveXyzRotationState by mutableStateOf(prefs.getBoolean("moveXyzRotation", false))
     private var openGlState by mutableStateOf(prefs.getBoolean("graphicsOpenGl", false))
     private var previewEngineState by mutableStateOf(
         PreviewEngine.entries.firstOrNull { it.name == prefs.getString("previewEngine", null) }
@@ -184,6 +185,10 @@ class AppSettings(private val context: Context) {
     var rotateFree: Boolean
         get() = rotateFreeState
         set(value) { rotateFreeState = value; prefs.edit().putBoolean("rotateFree", value).apply() }
+
+    var moveXyzRotation: Boolean
+        get() = moveXyzRotationState
+        set(value) { moveXyzRotationState = value; prefs.edit().putBoolean("moveXyzRotation", value).apply() }
 
     var openGl: Boolean
         get() = openGlState
@@ -472,12 +477,33 @@ class AppSettings(private val context: Context) {
         get() = extrasState
         set(value) { extrasState = value; prefs.edit().putBoolean("extras", value).apply() }
 
-    private var fullMotionBlurState by mutableStateOf(prefs.getBoolean("fullMotionBlur", false))
     private var backgroundPreviewState by mutableStateOf(if (prefs.contains("backgroundPreview")) prefs.getBoolean("backgroundPreview", true) else null)
 
+    /* Preview blur: 0 = off, 1 = fast, 2 = full. Only ever affects the live
+     * preview; export renders its own shutter sampling at full quality.
+     * Older builds stored a boolean "fullMotionBlur"; it is still written so a
+     * downgrade keeps working, and read when no explicit mode is stored. */
+    private var motionBlurModeState by mutableIntStateOf(
+        if (prefs.contains("motionBlurMode")) prefs.getInt("motionBlurMode", 1).coerceIn(0, 2)
+        else if (prefs.getBoolean("fullMotionBlur", false)) 2 else 1,
+    )
+
+    /** 0 none, 1 fast, 2 full. */
+    var motionBlurMode: Int
+        get() = motionBlurModeState
+        set(value) {
+            val mode = value.coerceIn(0, 2)
+            motionBlurModeState = mode
+            prefs.edit().putInt("motionBlurMode", mode).putBoolean("fullMotionBlur", mode == 2).apply()
+        }
+
+    /** True only in full-blur mode, as before. */
     var fullMotionBlur: Boolean
-        get() = fullMotionBlurState
-        set(value) { fullMotionBlurState = value; prefs.edit().putBoolean("fullMotionBlur", value).apply() }
+        get() = motionBlurModeState == 2
+        set(value) { motionBlurMode = if (value) 2 else 1 }
+
+    /** Blur is drawn at all. */
+    val previewBlur: Boolean get() = motionBlurModeState != 0
 
     var backgroundPreview: Boolean
         get() = backgroundPreviewState ?: !lighterPreview

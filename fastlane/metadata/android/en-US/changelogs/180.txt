@@ -1,0 +1,1 @@
+5.33.9: fixed Tiles on layers with Motion Blur — temporal sampling follows Preview Quality again (5.30.0 behavior) instead of the Samples divisor; tiled patterns animate smoothly in preview, cache and export.

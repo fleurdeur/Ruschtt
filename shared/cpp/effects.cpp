@@ -34,6 +34,9 @@
 #include <cmath>
 #include <cstring>
 #include <cstdlib>
+#ifndef _WIN32
+#include <unistd.h>
+#endif
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -48,7 +51,7 @@ const char* const kLift = "absent.backdrop";
 const char* const kPuppet = "absent.puppet";
 
 bool BuiltIn(const std::string& id) {
-    return id == "absent.blur" || id == "absent.boxblur" || id == "absent.gaussianblur" || id == "absent.glow" || id == "absent.smear" || id == "absent.outline" || id == kLift || id == kPuppet;
+    return id == "absent.blur" || id == "absent.boxblur" || id == "absent.gaussianblur" || id == "absent.glow" || id == "absent.smear" || id == "absent.outline" || id == "absent.volumetricclouds" || id == "absent.pixelsort" || id == kLift || id == kPuppet;
 }
 
 bool TilesLayer(const std::string& id) {
@@ -125,6 +128,101 @@ half4 main(float2 xy) {
 )";
 
 float Value(const LayerEffect& e, const std::map<std::string, Anim>* defaults, const std::string& name, int i, float t, float fallback);
+
+bool SmallMemory() {
+#ifdef _WIN32
+    return MemoryTight();
+#else
+    static const bool small = [] {
+        const long pages = sysconf(_SC_PHYS_PAGES), page = sysconf(_SC_PAGE_SIZE);
+        return pages > 0 && page > 0 && (uint64_t)pages * (uint64_t)page < (5ull << 30);
+    }();
+    return small || MemoryTight();
+#endif
+}
+
+sk_sp<SkImageFilter> BlankFilter() {
+    static const sk_sp<SkShader> clear = SkShaders::Color(SK_ColorTRANSPARENT);
+    return SkImageFilters::Shader(clear);
+}
+
+bool TightEffectReach(const LayerEffect& e, const std::map<std::string, Anim>* defaults, float t, const SkRect& area, const Scene& scene, float* reachOut, bool sampling = false) {
+    if (e.id == "absent.exposure" || e.id == "absent.colorize" || e.id == "absent.highlightshadow" || e.id == "absent.brightnesscontrast" ||
+        e.id == "absent.huesaturation" || e.id == "absent.saturationvibrance" || e.id == "absent.temperature" || e.id == "absent.coloradjust" ||
+        e.id == "absent.colorbalance" || e.id == "absent.colorwheels" || e.id == "absent.channelmixer" || e.id == "absent.splittone" ||
+        e.id == "absent.duotone" || e.id == "absent.fourcolor" || e.id == "absent.threshold" || e.id == "absent.flicker" || e.id == "absent.wipe") {
+        *reachOut = 0;
+        return true;
+    }
+    if (e.id == "absent.longshadow") {
+        *reachOut = std::max(Value(e, defaults, "reach", 0, t, 300), 0.0f) + 2.0f;
+        return true;
+    }
+    if (e.id == "absent.softglow") {
+        const float sigma = (Value(e, defaults, "diffusion", 0, t, 0.1f) * 180.0f + 3.0f) / 3.0f;
+        *reachOut = 4.5f * std::max(sigma, 0.0f) + 4.0f;
+        return true;
+    }
+    if (sampling && e.id == "absent.feather") {
+        *reachOut = 1.5f * std::max(Value(e, defaults, "strength", 0, t, 0.15f), 0.0f) * 283.333f + 4.0f;
+        return true;
+    }
+    if (e.id == "absent.edgeglow") {
+        if (!sampling && Value(e, defaults, "invert", 0, t, 0) > 0.5f) return false;
+        const bool edgeLook = Value(e, defaults, "style", 0, t, 0) > 0.5f;
+        const float sigma = edgeLook ? 40.0f * std::pow(std::max(Value(e, defaults, "strength", 0, t, 0.1f), 0.0f), 0.8f) * std::max({(float)scene.width, (float)scene.height, 1.0f}) / 1080.0f
+                                     : std::max(Value(e, defaults, "blur", 0, t, 0), 0.0f) / 3.0f;
+        const float extra = edgeLook ? std::max(Value(e, defaults, "smoothing", 0, t, 5), 0.0f) * 1.5f
+                                     : std::max(Value(e, defaults, "spread", 0, t, 0), 0.0f);
+        *reachOut = extra + 3.5f * std::max(sigma, 0.0f) + 12.0f;
+        return true;
+    }
+    if (e.id == "absent.fractalwarp") {
+        const bool scr = Value(e, defaults, "screenSpace", 0, t, 0) > 0.5f && Value(e, defaults, "screenSize", 0, t, 0) > 0.5f;
+        const float unit = 0.4f * (scr ? (float)scene.height : area.height()) * std::max(Value(e, defaults, "scale", 0, t, 1), 0.01f);
+        const float strength = std::fabs(Value(e, defaults, "strength", 0, t, 0.15f));
+        const float intensity = std::max(Value(e, defaults, "intensity", 0, t, 1), 0.0f);
+        *reachOut = strength * (0.75f + 0.25f * intensity) * unit + 2.0f;
+        return true;
+    }
+    if (e.id == "absent.sharpen") {
+        *reachOut = std::max(Value(e, defaults, "radius", 0, t, 1), 0.0f) + 2.0f;
+        return true;
+    }
+    if (e.id == "absent.directionalblur") {
+        const float length = std::max(Value(e, defaults, "blurLength", 0, t, 20), 0.0f);
+        *reachOut = length * (Value(e, defaults, "spread", 0, t, 0) > 0.5f ? 0.5f : 1.0f) + 2.0f;
+        return true;
+    }
+    if (e.id == "absent.pixelate") {
+        if (Value(e, defaults, "screenSpace", 0, t, 0) > 0.5f) return false;
+        const float stretch = std::max(std::fabs(Value(e, defaults, "stretch", 0, t, 1)), std::fabs(Value(e, defaults, "stretch", 1, t, 1)));
+        *reachOut = std::max(Value(e, defaults, "blockSize", 0, t, 20), 1.0f) * stretch + 2.0f;
+        return true;
+    }
+    if (e.id == "absent.unsharpmask") {
+        const float sigma = std::max(Value(e, defaults, "blurRadius", 0, t, 0), 0.0f) * 62.5f * std::min(scene.width, scene.height) / 1080.0f;
+        *reachOut = 3.5f * sigma + 4.0f;
+        return true;
+    }
+    if (e.id == "absent.gaussianblur") {
+        const float sigma = std::max(Value(e, defaults, "strength", 0, t, 0.15f) * Value(e, defaults, "scale", 0, t, 196.0f), 0.0f) / 3.0f;
+        *reachOut = 3.5f * sigma + 4.0f;
+        return true;
+    }
+    if (e.id == "absent.volumetricclouds" || e.id == "absent.pixelsort") {
+        *reachOut = 0;
+        return true;
+    }
+    if (e.id == "absent.vaporize") {
+        const float drift = std::max(Value(e, defaults, "driftDistance", 0, t, 40), 0.0f);
+        const float px = std::max(Value(e, defaults, "pixelSize", 0, t, 2), 1.0f);
+        const float sp = std::max(Value(e, defaults, "speckSize", 0, t, 2), 1.0f);
+        *reachOut = drift * 2.05f + px * sp * 3.0f + 8.0f;
+        return true;
+    }
+    return false;
+}
 
 float PuppetNumber(const LayerEffect& e, const std::string& name, float t, float fallback, float low, float high) {
     const Property* p = e.prop(name.c_str());
@@ -358,7 +456,16 @@ half4 main(float2 p) {
 sk_sp<SkImageFilter> PuppetFilter(const LayerEffect& e, const std::map<std::string, Anim>* defaults, float t, double timeMs, const SkRect& area,
                                   SkMatrix placed, const SkRect& seen, const SkRect& inside, float reach, sk_sp<SkImageFilter> input) {
     static const sk_sp<SkRuntimeEffect> effect = SkRuntimeEffect::MakeForShader(SkString(kPuppetShader)).effect;
-    const std::vector<warp::Pin> pins = PuppetPins(e, t, timeMs);
+    std::vector<warp::Pin> pins = PuppetPins(e, t, timeMs);
+    if (pins.size() > 4) {
+        const size_t want = std::max<size_t>(4, pins.size() / (size_t)std::max(1, PreviewDivisor()));
+        if (want < pins.size()) {
+            std::vector<warp::Pin> thinned;
+            const size_t step = (pins.size() + want - 1) / want;
+            for (size_t i = 0; i < pins.size(); i += step) thinned.push_back(pins[i]);
+            pins = std::move(thinned);
+        }
+    }
     if (!effect || pins.empty()) return input;
     const bool special = std::any_of(pins.begin(), pins.end(), [](const warp::Pin& p) { return p.mode != 0; });
     const bool changed = !warp::AtRest(pins) || std::any_of(pins.begin(), pins.end(), [](const warp::Pin& p) {
@@ -586,7 +693,7 @@ sk_sp<SkImageFilter> OutsideComposite(sk_sp<SkImageFilter> top, sk_sp<SkImageFil
 }
 
 float GlowExtent(const std::function<float(const char*, int, float)>& v) {
-    const float reach = std::max(v("radius", 0, 100), 0.0f) * kGlowReach;
+    const float reach = std::min(std::max(v("radius", 0, 100), 0.0f), 400.0f) * kGlowReach;
     const float hard = std::clamp(v("hardness", 0, 0.5f), 0.0f, 1.0f);
     const float edge = std::min(reach / 4, 1.0f), grow = hard * reach - 0.5f * edge, soft = (1 - hard) * reach + edge;
     const float step = std::max(1.0f, (grow + soft + 1) / kGlowCells);
@@ -597,13 +704,13 @@ struct DistanceField {
     sk_sp<SkImageFilter> field;
     float reach;
     float grown;
+    float step;
 };
 
 DistanceField DistanceTo(sk_sp<SkImageFilter> input, float limit) {
     static const sk_sp<SkRuntimeEffect> rows = Compiled(kGlowRows), columns = Compiled(kGlowColumns);
-    if (!rows || !columns) return {nullptr, 0, 0};
-    const float step = std::max(1.0f, (limit + 1) / kGlowCells);
-    const int cells = std::max(1, (int)((limit + 1) / step) / std::max(1, PreviewDivisor()));
+    if (!rows || !columns) return {nullptr, 0, 0, 1};
+    const float step = std::max(1.0f, (limit + 1) / kGlowCells), cells = (limit + 1) / step;
     const SkSamplingOptions linear(SkFilterMode::kLinear);
     sk_sp<SkImageFilter> mask = input;
     float grown = 0;
@@ -618,7 +725,59 @@ DistanceField DistanceTo(sk_sp<SkImageFilter> input, float limit) {
     sk_sp<SkImageFilter> field = SkImageFilters::RuntimeShader(down, cells + 1, "image",
                                                                SkImageFilters::RuntimeShader(across, cells + 1, "image", mask));
     if (step > 1) field = SkImageFilters::MatrixTransform(SkMatrix::Scale(step, step), linear, field);
-    return {field, cells * step, grown};
+    return {field, cells * step, grown, step};
+}
+
+const int kOutlineCells = 128;
+
+const char* const kOutlineRows = R"(
+uniform shader image;
+uniform float n;
+half4 main(float2 p) {
+    float best = n;
+    for (int i = -128; i <= 128; i++) {
+        float d = abs(float(i));
+        if (d > n) continue;
+        if (d < best && image.eval(p + float2(float(i), 0.0)).a > 0.5) best = d;
+    }
+    return half4(half(best / n), 0.0, 0.0, 1.0);
+}
+)";
+
+const char* const kOutlineColumns = R"(
+uniform shader image;
+uniform float n;
+half4 main(float2 p) {
+    float best = n * n;
+    for (int i = -128; i <= 128; i++) {
+        float y = float(i);
+        if (abs(y) > n) continue;
+        float r = float(image.eval(p + float2(0.0, y)).r) * n;
+        best = min(best, r * r + y * y);
+    }
+    return half4(half(min(sqrt(best) / n, 1.0)), 0.0, 0.0, 1.0);
+}
+)";
+
+DistanceField DistanceToOutline(sk_sp<SkImageFilter> input, float limit) {
+    static const sk_sp<SkRuntimeEffect> rows = Compiled(kOutlineRows), columns = Compiled(kOutlineColumns);
+    if (!rows || !columns) return {nullptr, 0, 0, 1};
+    const float step = std::max(1.0f, (limit + 1) / kOutlineCells), cells = (limit + 1) / step;
+    const SkSamplingOptions linear(SkFilterMode::kLinear);
+    sk_sp<SkImageFilter> mask = input;
+    float grown = 0;
+    if (step > 1) {
+        grown = std::ceil(step / 2);
+        mask = SkImageFilters::MatrixTransform(SkMatrix::Scale(1 / step, 1 / step), linear, SkImageFilters::Dilate(grown, grown, input));
+    }
+    SkRuntimeShaderBuilder across(rows);
+    across.uniform("n") = cells;
+    SkRuntimeShaderBuilder down(columns);
+    down.uniform("n") = cells;
+    sk_sp<SkImageFilter> field = SkImageFilters::RuntimeShader(down, cells + 1, "image",
+                                                               SkImageFilters::RuntimeShader(across, cells + 1, "image", mask));
+    if (step > 1) field = SkImageFilters::MatrixTransform(SkMatrix::Scale(step, step), linear, field);
+    return {field, cells * step, grown, step};
 }
 
 const char* const kOutlineMix = R"(
@@ -630,6 +789,8 @@ uniform float shiftOut;
 uniform float reachIn;
 uniform float shiftIn;
 uniform float width;
+uniform float widthIn;
+uniform float halfWidth;
 uniform float bands;
 uniform half4 tint;
 float dist(half4 f, float reach, float shift) { return (float(f.r) + 1.0 - float(f.a)) * reach - shift; }
@@ -637,10 +798,10 @@ half4 main(float2 p) {
     half4 src = image.eval(p);
     float o = dist(outside.eval(p), reachOut, shiftOut);
     if (bands > 0.5) {
-        float h = width * 0.5;
+        float h = halfWidth;
         if (src.a >= 0.5) {
             float i = dist(inside.eval(p), reachIn, shiftIn);
-            half4 c = mix(src, half4(0.0, 0.0, 1.0, 1.0), half(clamp(width - i + 0.5, 0.0, 1.0)));
+            half4 c = mix(src, half4(0.0, 0.0, 1.0, 1.0), half(clamp(widthIn - i + 0.5, 0.0, 1.0)));
             return mix(c, half4(0.0, 1.0, 0.0, 1.0), half(clamp(h - i + 0.5, 0.0, 1.0)));
         }
         half4 c = half4(1.0, 0.0, 0.0, 1.0) * half(clamp(width - o + 0.5, 0.0, 1.0));
@@ -651,28 +812,44 @@ half4 main(float2 p) {
 }
 )";
 
-sk_sp<SkImageFilter> OutlineFilter(const std::function<float(const char*, int, float)>& v, sk_sp<SkImageFilter> input) {
+sk_sp<SkImageFilter> OutlineFilter(const std::function<float(const char*, int, float)>& v, sk_sp<SkImageFilter> input, const SkRect& frame) {
     static const sk_sp<SkRuntimeEffect> mix = Compiled(kOutlineMix);
-    const float width = std::clamp(v("radius", 0, 5), 0.0f, 400.0f);
+    const float widthParam = std::clamp(v("radius", 0, 5), 0.0f, 400.0f);
     const int style = (int)std::lround(std::clamp(v("style", 0, 0), 0.0f, 2.0f));
+    const float raw = v("rawRadius", 0, -1.0f);
     const SkColor4f tint = {std::clamp(v("color", 1, 0), 0.0f, 1.0f), std::clamp(v("color", 2, 0), 0.0f, 1.0f),
                             std::clamp(v("color", 3, 0), 0.0f, 1.0f), std::clamp(v("color", 0, 1), 0.0f, 1.0f)};
+    if (style == 2 && raw >= 0.0f && raw < 0.001f) {
+        return SkImageFilters::Shader(SkShaders::Color(SkColorSetARGB(255, 0, 255, 0)));
+    }
+    float width = widthParam;
+    float widthIn = widthParam;
+    float halfWidth = widthParam * 0.5f;
+    if (style == 2 && raw >= 0.0f) {
+        if (raw <= 2.0f) return input;
+        width = std::max(raw - 1.26f, 0.0f);
+        widthIn = std::max(raw - 1.26f, 0.0f);
+        halfWidth = std::max(0.5f * raw - 0.76f, 0.0f);
+    }
     if (!mix || !(width > 0)) return input;
     if (style == 1) {
         const float across = 2 * std::floor((width + 1) / 2) - 1, down = 2 * std::floor(width / 2);
         sk_sp<SkImageFilter> grown = SkImageFilters::Offset(1, 0, across > 0 || down > 0 ? SkImageFilters::Dilate(std::max(across, 0.0f), down, input) : input);
         return SkImageFilters::ColorFilter(SkColorFilters::Blend(tint, nullptr, SkBlendMode::kSrcIn), std::move(grown));
     }
-    const DistanceField away = DistanceTo(input, width + 1);
+    const DistanceField away = style == 2 ? DistanceToOutline(input, width + 1) : DistanceTo(input, width + 1);
     const float flip[20] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, 1};
-    const DistanceField within = style == 2 ? DistanceTo(SkImageFilters::ColorFilter(SkColorFilters::Matrix(flip), input), width + 1) : away;
+    sk_sp<SkImageFilter> insideSrc = style == 2 ? SkImageFilters::ColorFilter(SkColorFilters::Matrix(flip), SkImageFilters::Crop(frame, SkTileMode::kClamp, input)) : input;
+    const DistanceField within = style == 2 ? DistanceToOutline(std::move(insideSrc), widthIn + 1) : away;
     if (!away.field || !within.field) return input;
     SkRuntimeShaderBuilder b(mix);
     b.uniform("reachOut") = away.reach;
-    b.uniform("shiftOut") = 0.5f - away.grown;
+    b.uniform("shiftOut") = 0.5f * away.step - away.grown;
     b.uniform("reachIn") = within.reach;
-    b.uniform("shiftIn") = 0.5f - within.grown;
+    b.uniform("shiftIn") = 0.5f * within.step - within.grown;
     b.uniform("width") = width;
+    b.uniform("widthIn") = widthIn;
+    b.uniform("halfWidth") = halfWidth;
     b.uniform("bands") = style == 2 ? 1.0f : 0.0f;
     b.uniform("tint") = SkV4{tint.fR, tint.fG, tint.fB, tint.fA};
     std::string_view names[] = {"image", "outside", "inside"};
@@ -682,7 +859,7 @@ sk_sp<SkImageFilter> OutlineFilter(const std::function<float(const char*, int, f
 
 sk_sp<SkImageFilter> GlowFilter(const std::function<float(const char*, int, float)>& v, sk_sp<SkImageFilter> input, bool behind) {
     static const sk_sp<SkRuntimeEffect> rows = Compiled(kGlowRows), columns = Compiled(kGlowColumns), mix = Compiled(kGlowMix);
-    const float reach = std::max(v("radius", 0, 100), 0.0f) * kGlowReach;
+    const float reach = std::min(std::max(v("radius", 0, 100), 0.0f), 400.0f) * kGlowReach;
     const float amount = std::clamp(v("alpha", 0, 0.75f), 0.0f, 1.0f);
     const float hard = std::clamp(v("hardness", 0, 0.5f), 0.0f, 1.0f);
     const float a = std::clamp(v("color", 0, 1), 0.0f, 1.0f);
@@ -835,6 +1012,257 @@ sk_sp<SkImageFilter> FeatherAlpha(sk_sp<SkImageFilter> input, float radius, floa
     return box(std::move(a), settle[row] * r);
 }
 
+const char* const kVolumetricClouds = R"(
+uniform float2 size;
+uniform float time;
+uniform float coverage;
+uniform float density;
+uniform float height;
+uniform float thickness;
+uniform float scale;
+uniform float2 wind;
+uniform float evolution;
+uniform float3 camPos;
+uniform float2 camAngles;
+uniform float3 sunDir;
+uniform half4 sunColor;
+uniform half4 lightColor;
+uniform half4 shadowColor;
+uniform half4 skyTop;
+uniform half4 skyHorizon;
+uniform float sky;
+uniform float seed;
+uniform float quality;
+
+float hash31(float3 p) {
+    p = fract(p * float3(0.1031, 0.1030, 0.0973));
+    p += dot(p, p.yxz + 33.33);
+    return fract((p.x + p.y) * p.z);
+}
+
+float vnoise3(float3 p) {
+    float3 i = floor(p);
+    float3 f = fract(p);
+    float3 u = f * f * (3.0 - 2.0 * f);
+    float a = mix(hash31(i), hash31(i + float3(1.0, 0.0, 0.0)), u.x);
+    float b = mix(hash31(i + float3(0.0, 1.0, 0.0)), hash31(i + float3(1.0, 1.0, 0.0)), u.x);
+    float c = mix(hash31(i + float3(0.0, 0.0, 1.0)), hash31(i + float3(1.0, 0.0, 1.0)), u.x);
+    float d = mix(hash31(i + float3(0.0, 1.0, 1.0)), hash31(i + float3(1.0, 1.0, 1.0)), u.x);
+    return mix(mix(a, b, u.y), mix(c, d, u.y), u.z);
+}
+
+float baseCloud(float3 at, float3 ro, float hMin, float hThick, float invScale, float3 drift, float thr) {
+    float2 rel = at.xz - ro.xz;
+    float droop = dot(rel, rel) * 0.0012;
+    float h = clamp((at.y + droop - hMin) / hThick, 0.0, 1.0);
+    float profile = smoothstep(0.0, 0.15, h) * smoothstep(1.0, 0.22, h);
+    if (profile <= 0.001) return 0.0;
+    float3 q = (at + drift) * (0.68 * invScale);
+    float n0 = vnoise3(q);
+    float n1 = vnoise3(q * 2.13 + float3(13.7, 7.3, 19.1));
+    float raw = clamp((n0 * 0.62 + n1 * 0.38 - 0.25) / 0.50, 0.0, 1.0);
+    float shaped = raw * (0.32 + 0.68 * profile);
+    float d = clamp((shaped - thr * (0.44 + 0.56 * h)) / max(1.0 - thr * 0.72, 0.16), 0.0, 1.0);
+    return d * profile;
+}
+
+float sampleCloud(float3 at, float3 ro, float hMin, float hThick, float invScale, float3 drift, float thr, float octaves) {
+    float d = baseCloud(at, ro, hMin, hThick, invScale, drift, thr);
+    if (d <= 0.0 || octaves < 2.5) return d;
+    float3 q = (at + drift) * (0.68 * invScale);
+    float detail = vnoise3(q * 4.21 + float3(29.3, 11.9, 5.7));
+    float w = 0.30;
+    if (octaves > 3.5) {
+        detail = detail * 0.64 + vnoise3(q * 8.37 + float3(41.1, 23.7, 37.3)) * 0.36;
+        w = 0.36;
+    }
+    if (octaves > 4.5) {
+        detail = detail * 0.78 + vnoise3(q * 16.7 + float3(7.9, 53.3, 17.7)) * 0.22;
+        w = 0.40;
+    }
+    float erode = clamp((detail - 0.24) / 0.52, 0.0, 1.0);
+    d -= (1.0 - erode) * w * (0.35 + 0.65 * (1.0 - d));
+    return max(d, 0.0);
+}
+
+half4 main(float2 p) {
+    float2 sz = max(size, float2(1.0));
+    float2 uv = (p / sz) * 2.0 - 1.0;
+    uv.x *= sz.x / sz.y;
+    float3 rd = normalize(float3(uv.x, -uv.y, 1.45));
+    float cy = cos(camAngles.x), sy = sin(camAngles.x);
+    float cx = cos(camAngles.y), sx = sin(camAngles.y);
+    rd = float3(rd.x, rd.y * cx + rd.z * sx, -rd.y * sx + rd.z * cx);
+    rd = float3(rd.x * cy + rd.z * sy, rd.y, -rd.x * sy + rd.z * cy);
+    float3 ro = float3(camPos.x * 0.02, 0.15 + camPos.y * 0.01, camPos.z * 0.02);
+
+    float up = clamp(rd.y, 0.0, 1.0);
+    float3 skyCol = mix(float3(skyHorizon.rgb), float3(skyTop.rgb), pow(up, 0.52));
+    if (rd.y < 0.0) {
+        skyCol = mix(float3(skyHorizon.rgb), float3(skyHorizon.rgb) * 0.72, clamp(-rd.y * 2.2, 0.0, 1.0));
+    }
+    float cosT = dot(rd, sunDir);
+    float sunDot = max(cosT, 0.0);
+    float sunDisc = smoothstep(0.9978, 0.9994, cosT);
+    skyCol += float3(sunColor.rgb) * (pow(sunDot, 12.0) * 0.18 + pow(sunDot, 140.0) * 0.48 + sunDisc * 1.15);
+
+    float hMin = max(height, 0.15);
+    float hThick = max(thickness, 0.15);
+    float hMax = hMin + hThick;
+    float tCap = 22.0;
+    float t0 = 1.0;
+    float t1 = 0.0;
+    bool inSlab = ro.y >= hMin && ro.y <= hMax;
+    if (abs(rd.y) > 0.02) {
+        float ta = (hMin - ro.y) / rd.y;
+        float tb = (hMax - ro.y) / rd.y;
+        t0 = max(min(ta, tb), 0.0);
+        t1 = min(max(ta, tb), tCap);
+        t1 = min(t1, t0 + 9.5);
+    } else if (inSlab) {
+        t0 = 0.0;
+        t1 = 9.5;
+    }
+
+    int maxSteps = quality < 0.5 ? 8 : (quality < 1.5 ? 12 : (quality < 2.5 ? 20 : 32));
+    float octaves = quality < 0.5 ? 2.0 : (quality < 1.5 ? 3.0 : (quality < 2.5 ? 4.0 : 5.0));
+    int sunTaps = quality < 0.5 ? 0 : (quality < 2.5 ? 1 : 2);
+
+    float3 accum = float3(0.0);
+    float trans = 1.0;
+    float horFade = inSlab ? 1.0 : smoothstep(0.025, 0.15, abs(rd.y));
+    if (t1 > t0 + 0.001 && horFade > 0.001 && coverage > 0.001 && density > 0.001) {
+        float invScale = 1.0 / max(scale, 0.05);
+        float3 drift = float3(-wind.x * time + seed * 17.31, evolution * 0.35 + seed * 9.17, -wind.y * time + seed * 29.43);
+        float cov = clamp(coverage, 0.0, 1.0);
+        float thr = mix(0.84, 0.14, cov);
+        float gStep = 1.08;
+        float span = t1 - t0;
+        float dt = span * (gStep - 1.0) / max(pow(gStep, float(maxSteps)) - 1.0, 0.0001);
+        float ign = fract(52.9829189 * fract(dot(p, float2(0.06711056, 0.00583715))));
+        float t = t0 + dt * ign;
+        float g = 0.6;
+        float hg = (1.0 - g * g) / (4.0 * 3.14159265 * pow(max(1.0 + g * g - 2.0 * g * cosT, 0.08), 1.5));
+        float phase = mix(0.45, clamp(hg * 1.40, 0.0, 2.2), 0.60);
+        for (int i = 0; i < 32; i++) {
+            if (i >= maxSteps || t >= t1 || trans < 0.05) break;
+            float3 at = ro + rd * t;
+            float edgeFade = smoothstep(tCap, tCap * 0.35, t) * horFade;
+            float dens = sampleCloud(at, ro, hMin, hThick, invScale, drift, thr, octaves) * edgeFade;
+            if (dens > 0.002) {
+                float2 rel = at.xz - ro.xz;
+                float h = clamp((at.y + dot(rel, rel) * 0.0012 - hMin) / hThick, 0.0, 1.0);
+                float sunAtten = mix(0.28, 0.98, h);
+                if (sunTaps >= 1) {
+                    float sd1 = baseCloud(at + sunDir * (hThick * 0.25), ro, hMin, hThick, invScale, drift, thr);
+                    float od = sd1 * density * hThick * 0.70;
+                    if (sunTaps >= 2) {
+                        float sd2 = baseCloud(at + sunDir * (hThick * 0.60), ro, hMin, hThick, invScale, drift, thr);
+                        od = (sd1 * 0.42 + sd2 * 0.58) * density * hThick * 0.92;
+                    }
+                    float beer = max(exp(-od * 1.65), 0.26 * exp(-od * 0.35));
+                    float powder = 1.0 - exp(-dens * density * 3.4);
+                    sunAtten = beer * mix(1.0, powder * 1.70, 0.45);
+                }
+                float3 amb = mix(float3(shadowColor.rgb), mix(float3(lightColor.rgb), float3(skyTop.rgb), 0.25), 0.18 + 0.68 * h);
+                float3 direct = float3(lightColor.rgb) * mix(float3(1.0), float3(sunColor.rgb), 0.42) * (sunAtten * phase * 1.55);
+                float3 stepCol = amb * (0.54 + 0.30 * (1.0 - sunAtten)) + direct;
+                if (sky > 0.5) {
+                    float distFade = exp(-max(t - 5.0, 0.0) * 0.06);
+                    stepCol = mix(float3(skyHorizon.rgb), stepCol, distFade);
+                }
+                float stepTrans = exp(-dens * density * dt * 2.15);
+                accum += trans * (1.0 - stepTrans) * stepCol;
+                trans *= stepTrans;
+            }
+            t += dt;
+            dt *= gStep;
+        }
+    }
+    if (sky > 0.5) {
+        float3 col = clamp(accum + trans * skyCol, 0.0, 1.0);
+        return half4(half3(col), 1.0);
+    }
+    float ca = clamp(1.0 - trans, 0.0, 1.0);
+    float3 col = clamp(accum, 0.0, ca);
+    return half4(half3(col), half(ca));
+}
+)";
+
+const char* const kVolumetricComposite = R"(
+uniform shader image;
+uniform shader clouds;
+uniform float sky;
+half4 main(float2 p) {
+    half4 src = image.eval(p);
+    if (src.a <= 0.0001) return half4(0.0);
+    half4 cl = clouds.eval(p);
+    if (sky > 0.5) return half4(cl.rgb * src.a, src.a);
+    return half4(cl.rgb * src.a + src.rgb * (1.0 - cl.a), src.a);
+}
+)";
+
+sk_sp<SkImageFilter> VolumetricCloudsFilter(const std::function<float(const char*, int, float)>& v, float seconds, const SkRect& area,
+                                            const SkRect& bounds, sk_sp<SkImageFilter> input) {
+    static const sk_sp<SkRuntimeEffect> cloudsEffect = Compiled(kVolumetricClouds);
+    static const sk_sp<SkRuntimeEffect> mixEffect = Compiled(kVolumetricComposite);
+    if (!cloudsEffect || !mixEffect) return input;
+    const int res = std::clamp((int)std::lround(v("resolution", 0, 1)), 0, 2);
+    const float down = (res == 2 ? 4.0f : res == 1 ? 2.0f : 1.0f) * std::max(1, PreviewDivisor());
+    const float s = 1.0f / down;
+    const float w = std::max(area.width(), 1.0f), h = std::max(area.height(), 1.0f);
+    const float az = v("sunAngle", 0, 30) * 0.01745329252f;
+    const float el = std::clamp(v("sunElevation", 0, 28), 2.0f, 85.0f) * 0.01745329252f;
+    const float cel = std::cos(el);
+    const float skyOn = v("sky", 0, 1) > 0.5f ? 1.0f : 0.0f;
+    SkRuntimeShaderBuilder cb(cloudsEffect);
+    cb.uniform("size") = SkV2{std::max(w * s, 1.0f), std::max(h * s, 1.0f)};
+    cb.uniform("time") = seconds;
+    cb.uniform("coverage") = std::clamp(v("coverage", 0, 0.55f), 0.0f, 1.0f);
+    cb.uniform("density") = std::clamp(v("density", 0, 1.2f), 0.0f, 4.0f);
+    cb.uniform("height") = std::clamp(v("height", 0, 1.2f), 0.3f, 6.0f);
+    cb.uniform("thickness") = std::clamp(v("thickness", 0, 1.6f), 0.2f, 5.0f);
+    cb.uniform("scale") = std::clamp(v("scale", 0, 1.0f), 0.1f, 10.0f);
+    cb.uniform("wind") = SkV2{v("wind", 0, 0.25f), v("wind", 1, 0.08f)};
+    cb.uniform("evolution") = v("evolution", 0, 0.0f);
+    cb.uniform("camPos") = SkV3{v("camera", 0, 0.0f), v("camera", 1, 0.0f), v("cameraZ", 0, 0.0f)};
+    cb.uniform("camAngles") = SkV2{v("cameraYaw", 0, 0.0f) * 0.01745329252f, std::clamp(v("cameraTilt", 0, 30.0f), -80.0f, 80.0f) * 0.01745329252f};
+    cb.uniform("sunDir") = SkV3{std::sin(az) * cel, std::sin(el), std::cos(az) * cel};
+    cb.uniform("sunColor") = SkV4{std::clamp(v("sunColor", 1, 1.0f), 0.0f, 1.0f), std::clamp(v("sunColor", 2, 0.953f), 0.0f, 1.0f),
+                                  std::clamp(v("sunColor", 3, 0.839f), 0.0f, 1.0f), std::clamp(v("sunColor", 0, 1.0f), 0.0f, 1.0f)};
+    cb.uniform("lightColor") = SkV4{std::clamp(v("lightColor", 1, 1.0f), 0.0f, 1.0f), std::clamp(v("lightColor", 2, 1.0f), 0.0f, 1.0f),
+                                    std::clamp(v("lightColor", 3, 1.0f), 0.0f, 1.0f), std::clamp(v("lightColor", 0, 1.0f), 0.0f, 1.0f)};
+    cb.uniform("shadowColor") = SkV4{std::clamp(v("shadowColor", 1, 0.333f), 0.0f, 1.0f), std::clamp(v("shadowColor", 2, 0.420f), 0.0f, 1.0f),
+                                     std::clamp(v("shadowColor", 3, 0.549f), 0.0f, 1.0f), std::clamp(v("shadowColor", 0, 1.0f), 0.0f, 1.0f)};
+    cb.uniform("skyTop") = SkV4{std::clamp(v("skyTop", 1, 0.141f), 0.0f, 1.0f), std::clamp(v("skyTop", 2, 0.341f), 0.0f, 1.0f),
+                                std::clamp(v("skyTop", 3, 0.651f), 0.0f, 1.0f), std::clamp(v("skyTop", 0, 1.0f), 0.0f, 1.0f)};
+    cb.uniform("skyHorizon") = SkV4{std::clamp(v("skyHorizon", 1, 0.659f), 0.0f, 1.0f), std::clamp(v("skyHorizon", 2, 0.804f), 0.0f, 1.0f),
+                                    std::clamp(v("skyHorizon", 3, 0.941f), 0.0f, 1.0f), std::clamp(v("skyHorizon", 0, 1.0f), 0.0f, 1.0f)};
+    cb.uniform("sky") = skyOn;
+    cb.uniform("seed") = v("seed", 0, 0.0f);
+    cb.uniform("quality") = std::clamp(std::round(v("quality", 0, 1.0f)), 0.0f, 3.0f);
+    sk_sp<SkShader> cloudShader = cb.makeShader();
+    if (!cloudShader) return input;
+    SkRect fullRect = bounds;
+    if (!fullRect.isFinite() || fullRect.isEmpty()) fullRect = SkRect::MakeWH(w, h);
+    sk_sp<SkImageFilter> cloudFilter;
+    if (down > 1.0f) {
+        const SkRect lowRect = SkRect::MakeLTRB(std::floor(fullRect.left() * s) - 1.0f, std::floor(fullRect.top() * s) - 1.0f,
+                                                std::ceil(fullRect.right() * s) + 1.0f, std::ceil(fullRect.bottom() * s) + 1.0f);
+        const SkSamplingOptions linear(SkFilterMode::kLinear);
+        cloudFilter = SkImageFilters::MatrixTransform(
+            SkMatrix::Scale(down, down), linear,
+            SkImageFilters::Crop(lowRect, SkTileMode::kClamp, SkImageFilters::Shader(std::move(cloudShader))));
+    } else {
+        cloudFilter = SkImageFilters::Crop(fullRect, SkTileMode::kClamp, SkImageFilters::Shader(std::move(cloudShader)));
+    }
+    SkRuntimeShaderBuilder mb(mixEffect);
+    mb.uniform("sky") = skyOn;
+    std::string_view names[] = {"image", "clouds"};
+    sk_sp<SkImageFilter> inputs[] = {std::move(input), std::move(cloudFilter)};
+    return SkImageFilters::RuntimeShader(mb, 0.0f, names, inputs, 2);
+}
+
 sk_sp<SkImageFilter> BuiltInFilter(const std::string& id, const std::function<float(const char*, int, float)>& v,
                                    sk_sp<SkImageFilter> input, const SkRect& screen) {
     if (id == "absent.boxblur" || id == "absent.gaussianblur") {
@@ -844,12 +1272,13 @@ sk_sp<SkImageFilter> BuiltInFilter(const std::string& id, const std::function<fl
         }, std::move(input), screen);
     }
     if (id == "absent.blur") {
-        float sigma = std::max(v("strength", 0, 10), 0.0f) / 3;
+        const float strength = std::min(std::max(v("strength", 0, 10), 0.0f), 300.0f);
+        float sigma = strength / 3;
         const float shape = v("shape", 0, 0), iterations = std::clamp(v("iterations", 0, 3), 1.0f, 20.0f);
         const float div = (float)std::max(1, PreviewDivisor());
         sigma /= div;
         if (shape > 0.5f && shape < 1.5f && v("style", 0, 0) > 0.5f) {
-            const float n = std::clamp(std::floor(std::max(v("strength", 0, 10), 0.0f) / 3.75f + 0.001f), 1.0f, 500.0f);
+            const float n = std::clamp(std::floor(strength / 3.75f + 0.001f), 1.0f, 500.0f);
             const float taps = std::max(1.0f, std::floor(n / div));
             return TapPass(TapPass(input, 2 * taps, -0.84375f * n, 0.84375f * div, {1, 0}, screen), 2 * taps, 1.5f - 1.5f * n, 1.5f * div, {0, 1}, screen);
         }
@@ -859,7 +1288,7 @@ sk_sp<SkImageFilter> BuiltInFilter(const std::string& id, const std::function<fl
         }
         if (shape < 0.5f && v("style", 0, 0) > 0.5f) {
             const int passes = std::max(1, (int)std::lround(iterations) / std::max(1, PreviewDivisor()));
-            const float reach = std::min(std::max(v("strength", 0, 10), 0.0f) / passes, 128.0f);
+            const float reach = std::min(strength / passes, 128.0f);
             if (!(reach > 0)) return input;
             for (int i = 0; i < passes; i++) input = BoxPass(BoxPass(input, reach, {1, 0}, {-0.5f, 0}), reach, {0, 1}, {0, -0.5f});
             return input;
@@ -874,7 +1303,7 @@ sk_sp<SkImageFilter> BuiltInFilter(const std::string& id, const std::function<fl
     if (!(length > 0) || !std::isfinite(angle)) return input;
     const SkSamplingOptions linear(SkFilterMode::kLinear);
     auto turned = SkImageFilters::MatrixTransform(SkMatrix::RotateDeg(-angle), linear, input);
-    auto blurred = SkImageFilters::Blur(length * 0.3f, 0, SkTileMode::kDecal, turned);
+    auto blurred = SkImageFilters::Blur(std::min(128.0f, std::max(0.0f, length * 0.3f / std::max(1, PreviewDivisor()))), 0, SkTileMode::kDecal, turned);
     return SkImageFilters::MatrixTransform(SkMatrix::RotateDeg(angle), linear, blurred);
 }
 
@@ -998,9 +1427,12 @@ std::shared_ptr<const Palette> MakePalette(std::vector<uint32_t> colors) {
     return p;
 }
 
+static std::mutex gPaletteLock;
+static std::map<std::vector<uint32_t>, std::shared_ptr<const Palette>> gPalettes;
+
 std::shared_ptr<const Palette> PaletteFor(std::vector<uint32_t> colors) {
-    static std::mutex lock;
-    static std::map<std::vector<uint32_t>, std::shared_ptr<const Palette>> made;
+    std::mutex& lock = gPaletteLock;
+    std::map<std::vector<uint32_t>, std::shared_ptr<const Palette>>& made = gPalettes;
     if (colors.empty()) colors = {0x000000, 0xffffff};
     {
         std::lock_guard<std::mutex> hold(lock);
@@ -1021,13 +1453,21 @@ struct GlyphAtlas {
     float width = 1, height = 1;
 };
 
+static std::mutex gAtlasLock;
+static std::map<std::string, std::shared_ptr<const GlyphAtlas>> gAtlases;
+
+void ClearGlyphAtlases() {
+    std::lock_guard<std::mutex> hold(gAtlasLock);
+    gAtlases.clear();
+}
+
 std::shared_ptr<const GlyphAtlas> AtlasFor(const std::string& characters, float cell) {
+    std::mutex& lock = gAtlasLock;
+    std::map<std::string, std::shared_ptr<const GlyphAtlas>>& made = gAtlases;
     static const int ladder[] = {4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 40, 44, 48, 56, 64, 72, 80, 96, 112, 128};
     const int wanted = std::clamp((int)std::lround(std::isfinite(cell) ? cell : 12.0f), 4, 128);
     const int w = *std::lower_bound(std::begin(ladder), std::end(ladder), wanted), h = (int)std::lround(w * 1.6f);
     const std::string key = std::to_string(w) + "\n" + characters;
-    static std::mutex lock;
-    static std::map<std::string, std::shared_ptr<const GlyphAtlas>> made;
     {
         std::lock_guard<std::mutex> hold(lock);
         if (auto found = made.find(key); found != made.end()) return found->second;
@@ -1180,6 +1620,138 @@ const Kernel& KernelFor(int method) {
     return kernels[std::clamp(method - kDiffuse, 0, (int)kernels.size() - 1)];
 }
 
+uint16_t PixelSortKey(int r, int g, int b, int sortBy) {
+    if (sortBy == 0) return (uint16_t)(((uint32_t)(54 * r + 183 * g + 19 * b) * 65535u + 32640u) / 65280u);
+    if (sortBy == 3) return (uint16_t)(r * 257u);
+    if (sortBy == 4) return (uint16_t)(g * 257u);
+    if (sortBy == 5) return (uint16_t)(b * 257u);
+    const int mx = std::max({r, g, b}), mn = std::min({r, g, b}), d = mx - mn;
+    if (sortBy == 2) return mx == 0 ? 0 : (uint16_t)(((uint32_t)d * 65535u + (uint32_t)(mx / 2)) / (uint32_t)mx);
+    if (d == 0) return 0;
+    float h;
+    if (mx == r) h = (float)(g - b) / d + (g < b ? 6.0f : 0.0f);
+    else if (mx == g) h = (float)(b - r) / d + 2.0f;
+    else h = (float)(r - g) / d + 4.0f;
+    return (uint16_t)std::clamp((int)std::lround(h * (65535.0f / 6.0f)), 0, 65535);
+}
+
+float RowJitterHash(int line, float seed) {
+    uint64_t x = (uint64_t)(uint32_t)line ^ ((uint64_t)(uint32_t)std::lround(seed * 1000.0f) * 0x9e3779b97f4a7c15ull);
+    x += 0x9e3779b97f4a7c15ull;
+    x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ull;
+    x = (x ^ (x >> 27)) * 0x94d049bb133111ebull;
+    x ^= x >> 31;
+    return (float)((x >> 40) & 0xffffffu) / 16777215.0f - 0.5f;
+}
+
+void SortSpan(uint64_t* a, uint64_t* tmp, int n) {
+    if (n <= 1) return;
+    if (n <= 48) {
+        for (int i = 1; i < n; i++) {
+            const uint64_t v = a[i];
+            const uint64_t k = v >> 32;
+            int j = i - 1;
+            while (j >= 0 && (a[j] >> 32) > k) {
+                a[j + 1] = a[j];
+                j--;
+            }
+            a[j + 1] = v;
+        }
+        return;
+    }
+    uint32_t c0[256] = {}, c1[256] = {};
+    for (int i = 0; i < n; i++) {
+        const uint32_t k = (uint32_t)(a[i] >> 32);
+        c0[k & 255u]++;
+        c1[(k >> 8) & 255u]++;
+    }
+    uint32_t s0 = 0, s1 = 0;
+    for (int i = 0; i < 256; i++) {
+        const uint32_t t0 = c0[i]; c0[i] = s0; s0 += t0;
+        const uint32_t t1 = c1[i]; c1[i] = s1; s1 += t1;
+    }
+    for (int i = 0; i < n; i++) {
+        const uint32_t k = (uint32_t)(a[i] >> 32);
+        tmp[c0[k & 255u]++] = a[i];
+    }
+    for (int i = 0; i < n; i++) {
+        const uint32_t k = (uint32_t)(tmp[i] >> 32);
+        a[c1[(k >> 8) & 255u]++] = tmp[i];
+    }
+}
+
+void PixelSort(std::vector<uint8_t>* rgba, int w, int h, bool vertical, int sortBy, bool descending, float lower, float upper,
+               bool outside, int maxSpan, float jitter, float amount, bool showMask, float seed) {
+    if (w <= 0 || h <= 0) return;
+    if (!showMask && amount <= 0.0001f) return;
+    const int lines = vertical ? w : h;
+    const int len = vertical ? h : w;
+    const int spanCap = std::clamp(maxSpan, 2, std::max(len, 2));
+    const bool blend = !showMask && amount < 0.9999f;
+    std::vector<uint32_t> linePx((size_t)len);
+    std::vector<uint16_t> keys((size_t)len);
+    std::vector<uint8_t> masked((size_t)len);
+    std::vector<uint64_t> span((size_t)len), tmp((size_t)len);
+    uint8_t* data = rgba->data();
+    for (int l = 0; l < lines; l++) {
+        const float j = jitter > 0.0f ? RowJitterHash(l, seed) * jitter : 0.0f;
+        const float loF = std::clamp(lower + j, 0.0f, 1.0f);
+        const float hiF = std::clamp(upper + j, 0.0f, 1.0f);
+        const uint16_t kLo = (uint16_t)std::lround(std::min(loF, hiF) * 65535.0f);
+        const uint16_t kHi = (uint16_t)std::lround(std::max(loF, hiF) * 65535.0f);
+        for (int i = 0; i < len; i++) {
+            const size_t off = (vertical ? (size_t)i * w + l : (size_t)l * w + i) * 4;
+            uint32_t px;
+            std::memcpy(&px, data + off, 4);
+            linePx[i] = px;
+            const int a = data[off + 3];
+            if (a == 0) {
+                keys[i] = 0;
+                masked[i] = 0;
+            } else {
+                const uint16_t k = PixelSortKey(data[off], data[off + 1], data[off + 2], sortBy);
+                keys[i] = k;
+                const bool in = k >= kLo && k <= kHi;
+                masked[i] = (outside ? !in : in) ? 1 : 0;
+            }
+        }
+        if (showMask) {
+            for (int i = 0; i < len; i++) {
+                const size_t off = (vertical ? (size_t)i * w + l : (size_t)l * w + i) * 4;
+                const uint8_t v = masked[i] ? 255 : 0;
+                data[off] = v; data[off + 1] = v; data[off + 2] = v;
+            }
+            continue;
+        }
+        int i = 0;
+        while (i < len) {
+            if (!masked[i]) { i++; continue; }
+            int end = i + 1;
+            while (end < len && masked[end] && end - i < spanCap) end++;
+            const int n = end - i;
+            if (n > 1) {
+                for (int m = 0; m < n; m++) {
+                    const uint32_t k = descending ? (65535u - keys[i + m]) : keys[i + m];
+                    span[m] = ((uint64_t)k << 32) | (uint64_t)linePx[i + m];
+                }
+                SortSpan(span.data(), tmp.data(), n);
+                for (int m = 0; m < n; m++) {
+                    const size_t off = (vertical ? (size_t)(i + m) * w + l : (size_t)l * w + (i + m)) * 4;
+                    const uint32_t spx = (uint32_t)(span[m] & 0xffffffffu);
+                    if (!blend) {
+                        std::memcpy(data + off, &spx, 4);
+                    } else {
+                        uint8_t sb[4];
+                        std::memcpy(sb, &spx, 4);
+                        for (int c = 0; c < 4; c++) data[off + c] = (uint8_t)(data[off + c] + (sb[c] - data[off + c]) * amount + 0.5f);
+                    }
+                }
+            }
+            i = end;
+        }
+    }
+}
+
 void Diffuse(std::vector<uint8_t>* rgba, int w, int h, const Palette& palette, int method, float strength, float amount) {
     const Kernel& kernel = KernelFor(method);
     struct Share { int dx, dy; float k; };
@@ -1235,6 +1807,7 @@ std::string EffectRuntime::load(const std::string& xml) {
     if (!sksl || !*sksl) {
         if (!BuiltIn(id) && !pieces3d::IsEffect(id) && !MotionEffect(id) && !RepeatEffect(id) && !TextEffect(id) && !DrawingEffect(id) && !ParticleEffect(id)) return "shader error: no shader and no built-in called " + id;
         d.backdrop = id == "absent.glow";
+        d.timed = id == "absent.volumetricclouds";
         if (pieces3d::IsEffect(id)) NoteOrientedEffect(id);
     } else {
         const auto compile = [](const char* text, sk_sp<SkRuntimeEffect>* out) {
@@ -1352,10 +1925,19 @@ std::shared_ptr<const Palette> EffectRuntime::palette(const LayerEffect& e, cons
     return PaletteFor(std::move(colors));
 }
 
+bool SortShows(const LayerEffect& e, const std::map<std::string, Anim>* defaults, float t) {
+    return Value(e, defaults, "amount", 0, t, 1) > 0.0001f || Value(e, defaults, "showMask", 0, t, 0) > 0.5f;
+}
+
 int EffectRuntime::diffusing(const Layer& layer, int lift, float t) const {
     for (size_t k = (size_t)(lift + 1); k < layer.effects.size(); k++) {
         const LayerEffect& e = layer.effects[k];
-        const Definition* d = e.hidden ? nullptr : find(e.id);
+        if (e.hidden) continue;
+        const Definition* d = find(e.id);
+        if (e.id == "absent.pixelsort") {
+            if (SortShows(e, d ? &d->defaults : nullptr, t)) return (int)k;
+            continue;
+        }
         if (d && d->shader && d->palette && d->matrix && method(e, d, t) >= kDiffuse) return (int)k;
     }
     return -1;
@@ -1371,12 +1953,16 @@ bool EffectRuntime::mayDiffuse(const LayerEffect& e, const Definition* d) const 
     return fallback != d->defaults.end() && any(fallback->second);
 }
 
-bool EffectRuntime::grabs(const std::vector<Layer>& layers) const {
+bool EffectRuntime::grabs(const std::vector<Layer>& layers, double timeMs) const {
     return std::any_of(layers.begin(), layers.end(), [&](const Layer& l) {
+        if (!l.activeAt(timeMs)) return false;
+        const float lt = l.localTime(timeMs);
         return std::any_of(l.effects.begin(), l.effects.end(), [&](const LayerEffect& e) {
-            const Definition* d = e.hidden ? nullptr : find(e.id);
-            return !e.hidden && (pieces3d::IsEffect(e.id) || (d && d->palette && d->matrix && mayDiffuse(e, d)));
-        }) || grabs(l.inner());
+            if (e.hidden) return false;
+            const Definition* d = find(e.id);
+            if (e.id == "absent.pixelsort") return SortShows(e, d ? &d->defaults : nullptr, lt);
+            return pieces3d::IsEffect(e.id) || (d && d->shader && d->palette && d->matrix && method(e, d, lt) >= kDiffuse);
+        }) || grabs(l.inner(), NestedTime(l, timeMs));
     });
 }
 
@@ -1424,6 +2010,14 @@ void EffectRuntime::forgetHeld() {
     fHeld.clear();
 }
 
+void EffectRuntime::forgetStatics() {
+    {
+        std::lock_guard<std::mutex> hold(gPaletteLock);
+        gPalettes.clear();
+    }
+    ClearGlyphAtlases();
+}
+
 sk_sp<SkImage> EffectRuntime::held(SkCanvas* canvas, const Scene& scene, const Layer& layer, double timeMs, const SkRect& bounds, SkIRect* taken,
                                    SkIRect* subset, SkMatrix* fromDevice) const {
     const float rate = layer.stepRate(timeMs);
@@ -1452,7 +2046,13 @@ float EffectRuntime::reach(const Layer& layer, double timeMs) const {
         if (e.id == "absent.nodeparallelstart" || e.id == "absent.nodelayer" || e.id == "absent.nodeoutside") continue;
         const Definition* d = find(e.id);
         if (e.id == "absent.glow") most += GlowExtent([&](const char* name, int i, float fallback) { return Value(e, d ? &d->defaults : nullptr, name, i, t, fallback); });
-        else if (!d || !d->shader || !d->pointwise) return INFINITY;
+        else if (e.id == "absent.volumetricclouds" || e.id == "absent.pixelsort") continue;
+        else if (e.id == "absent.vaporize") {
+            const float drift = std::max(Value(e, d ? &d->defaults : nullptr, "driftDistance", 0, t, 40), 0.0f);
+            const float px = std::max(Value(e, d ? &d->defaults : nullptr, "pixelSize", 0, t, 2), 1.0f);
+            const float sp = std::max(Value(e, d ? &d->defaults : nullptr, "speckSize", 0, t, 2), 1.0f);
+            most += drift * 2.05f + px * sp * 3.0f + 8.0f;
+        } else if (!d || !d->shader || !d->pointwise) return INFINITY;
     }
     return most;
 }
@@ -1555,7 +2155,7 @@ sk_sp<SkImageFilter> EffectRuntime::staged(const Definition& d, const LayerEffec
                                                   : SkImageFilters::RuntimeShader(b, radius * s, names.data(), inputs.data(), (int)inputs.size());
         return down > 1 ? SkImageFilters::MatrixTransform(SkMatrix::Scale(down, down), linear, std::move(out)) : out;
     };
-    const int rounds = d.repeat.empty() ? 1 : std::clamp((int)std::lround(Value(e, &d.defaults, d.repeat, 0, t, 1)), 1, 10);
+    const int rounds = d.repeat.empty() ? 1 : std::max(1, std::clamp((int)std::lround(Value(e, &d.defaults, d.repeat, 0, t, 1)), 1, 10) / std::max(1, PreviewDivisor()));
     for (int round = 0; round < rounds; round++) {
         std::map<std::string, sk_sp<SkImageFilter>> buffers;
         for (const Pass& p : d.passes) {
@@ -1583,7 +2183,7 @@ sk_sp<SkImageFilter> EffectRuntime::chain(const Scene& scene, const Layer& layer
     const float t = layer.localTime(timeMs), seconds = (float)((layer.steppedMs(timeMs) - layer.startTime) / 1000.0);
     const float reach = std::max({(float)scene.width, (float)scene.height, seen.width(), seen.height()});
     const SkRect copied = seen.makeOffset(-area.left(), -area.top());
-    const SkRect bounds = before >= 0 ? copied.makeOutset(reach, reach) : copied;
+    const SkRect bounds = before >= 0 ? copied.makeOutset(std::min(reach, 2048.0f), std::min(reach, 2048.0f)) : copied;
     const int lift = liftAt(layer);
     int lastWrap = -1;
     for (size_t k = 0; window && k < layer.effects.size(); k++) {
@@ -1707,7 +2307,10 @@ sk_sp<SkImageFilter> EffectRuntime::chain(const Scene& scene, const Layer& layer
                 f = GlowFilter(value, f, withBackdrop);
                 if (first && !lit.contains(bounds) && pointwiseAfter(k + 1)) f = SkImageFilters::Crop(lit, f);
             } else if (e.id == "absent.outline") {
-                f = OutlineFilter(value, f);
+                f = OutlineFilter(value, f, SkRect::MakeXYWH(-area.left(), -area.top(), scene.width, scene.height));
+            } else if (e.id == "absent.volumetricclouds") {
+                f = VolumetricCloudsFilter(value, seconds, area, kept(k), f);
+            } else if (e.id == "absent.pixelsort") {
             } else {
                 f = BuiltInFilter(e.id, value, f, SkRect::MakeXYWH(-area.left(), -area.top(), scene.width, scene.height));
             }
@@ -1783,7 +2386,7 @@ sk_sp<SkImageFilter> EffectRuntime::chain(const Scene& scene, const Layer& layer
                         const SkRect r = seen.makeOffset(-area.left(), -area.top());
                         v = {r.left() * s, r.top() * s, r.right() * s, r.bottom() * s};
                     }
-                    else if (automatic && name == "pixel") v = {tPixel > 0 ? tPixel : 1.0f};
+                    else if (automatic && name == "pixel") v = {e.id == "absent.hexgrid" ? tEffectScale : (tPixel > 0 ? tPixel : 1.0f)};
                     else if (automatic && name == "sourceInset" && (e.id == "absent.box" || e.id == "absent.flip")) v = {any ? 0.0f : sourceInset};
                     else if (automatic && name == "screen") v = {-area.left() * s, -area.top() * s, scene.width * s, scene.height * s};
                     else if (automatic && name == "beat") v = {particles::Envelope(beatNow().since, Value(e, defaults, "decay", 0, t, 0.4f))};
@@ -1880,7 +2483,7 @@ sk_sp<SkImageFilter> EffectRuntime::chain(const Scene& scene, const Layer& layer
                         for (int i = 0; i < passes; i++) source = BoxPass(BoxPass(source, reach, {1, 0}, {-0.5f, 0}), reach, {0, 1}, {0, -0.5f});
                         return source;
                     }
-                    return sigma > 0 ? SkImageFilters::Blur(std::max(0.0f, sigma / std::max(1, PreviewDivisor())), std::max(0.0f, sigma / std::max(1, PreviewDivisor())), SkTileMode::kDecal, source) : source;
+                    return sigma > 0 ? SkImageFilters::Blur(std::min(128.0f, std::max(0.0f, sigma / std::max(1, PreviewDivisor()))), std::min(128.0f, std::max(0.0f, sigma / std::max(1, PreviewDivisor()))), SkTileMode::kDecal, source) : source;
                 };
                 if (d->brightPass) {
                     const float cut = Value(e, defaults, "threshold", 0, t, 0);
@@ -2058,6 +2661,7 @@ bool EffectRuntime::draw(SkCanvas* canvas, const Scene& scene, const Layer& laye
                 while ((int64_t)std::max(1, (int)std::ceil(at.width() / step)) * std::max(1, (int)std::ceil(at.height() / step)) * depth > 20000) step *= 1.05f;
             }
             const int width = std::max(1, (int)std::ceil(at.width() / step)), height = std::max(1, (int)std::ceil(at.height() / step));
+            if ((int64_t)width * height > 4096 * 4096) return false;
             sk_sp<SkImageFilter> before = chain(scene, layer, timeMs, at, bounds, local, placed, nullptr, nullptr, k, from);
             std::vector<uint8_t> pixels;
             const auto capture = [&](SkCanvas* c) {
@@ -2138,6 +2742,77 @@ bool EffectRuntime::draw(SkCanvas* canvas, const Scene& scene, const Layer& laye
     const float own = std::clamp(setting("mix"), 0.0f, 1.0f);
     const bool masked = setting("mask") > 0.5f, spill = setting("spill") > 0.5f;
     const bool punch = masked && spill && !layer.blending.empty() && layer.blending != "normal";
+    const auto chained = [&](auto&&... args) { return this->chain(std::forward<decltype(args)>(args)...); };
+    std::vector<int> lifts;
+    for (size_t i = 0; i < layer.effects.size(); i++) if (!layer.effects[i].hidden && layer.effects[i].id == kLift) lifts.push_back((int)i);
+    if (lifts.size() > 1) {
+        SkIRect taken = SkIRect::MakeEmpty(), subset = SkIRect::MakeEmpty();
+        SkMatrix fromDevice = SkMatrix::I();
+        sk_sp<SkImage> still = held(canvas, scene, layer, timeMs, bounds, &taken, &subset, &fromDevice);
+        if (!still) {
+            SkDevice* device = SkCanvasPriv::TopDevice(canvas);
+            if (device && device->localToDevice().invert(&fromDevice)) {
+                taken = device->localToDevice().mapRect(bounds).roundOut();
+                const sk_sp<SkSpecialImage> snap = taken.intersect(SkIRect::MakeWH(device->width(), device->height())) ? device->snapSpecial(taken, true) : nullptr;
+                if (snap) {
+                    subset = snap->subset();
+                    still = snap->asImage();
+                }
+            }
+        }
+        sk_sp<SkImageFilter> bgLocal = BlankFilter();
+        if (still) {
+            SkPictureRecorder bgRec;
+            SkCanvas* bgC = bgRec.beginRecording(local);
+            bgC->translate(-at.left(), -at.top());
+            bgC->concat(fromDevice);
+            bgC->drawImageRect(still, SkRect::Make(subset), SkRect::Make(taken), SkSamplingOptions(), nullptr, SkCanvas::kStrict_SrcRectConstraint);
+            bgLocal = SkImageFilters::Picture(bgRec.finishRecordingAsPicture(), local);
+        }
+        const float earlyMargin = std::max({(float)scene.width, (float)scene.height, bounds.width(), bounds.height()});
+        sk_sp<SkImageFilter> cur = record(source, nullptr, earlyMargin);
+        int segStart = 0;
+        for (int idx : lifts) {
+            if (idx > segStart) {
+                if (sk_sp<SkImageFilter> seg = chained(scene, layer, timeMs, at, bounds, local, placed, cur, under, idx, segStart)) {
+                    cur = seg->makeWithLocalMatrix(SkMatrix::Translate(-at.left(), -at.top()));
+                }
+            }
+            const LayerEffect& le = layer.effects[idx];
+            const Definition* ld = find(le.id);
+            const auto lv = [&](const char* name) { return Value(le, ld ? &ld->defaults : nullptr, name, 0, t, 0); };
+            const float ownJ = std::clamp(lv("mix"), 0.0f, 1.0f);
+            const bool maskedJ = lv("mask") > 0.5f;
+            sk_sp<SkImageFilter> next = bgLocal;
+            if (ownJ > 0) {
+                sk_sp<SkImageFilter> fg = cur;
+                if (ownJ < 1.0f) {
+                    const float m[20] = {1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, ownJ, 0};
+                    fg = SkImageFilters::ColorFilter(SkColorFilters::Matrix(m), std::move(fg));
+                }
+                next = SkImageFilters::Blend(SkBlendMode::kSrcOver, std::move(next), std::move(fg));
+            }
+            if (maskedJ) next = SkImageFilters::Blend(SkBlendMode::kDstIn, std::move(next), cur);
+            cur = SkImageFilters::Crop(local, std::move(next));
+            segStart = idx + 1;
+        }
+        if (over) cur = SkImageFilters::Blend(SkBlendMode::kSrcOver, std::move(cur), record(over, nullptr, earlyMargin));
+        sk_sp<SkImageFilter> result = chained(scene, layer, timeMs, at, bounds, local, placed, cur, under, -1, lifts.back() + 1);
+        if (!result) result = cur->makeWithLocalMatrix(SkMatrix::Translate(at.left(), at.top()));
+        if (punch) {
+            canvas->save();
+            canvas->clipRect(bounds);
+            canvas->drawColor(SK_ColorTRANSPARENT, SkBlendMode::kSrc);
+            canvas->restore();
+        }
+        SkPaint outPaint;
+        outPaint.setImageFilter(std::move(result));
+        if (masked && spill) outPaint.setBlender(CopyBlender(punch));
+        else outPaint.setBlendMode(masked ? SkBlendMode::kSrcOver : SkBlendMode::kSrc);
+        canvas->saveLayer(&bounds, &outPaint);
+        canvas->restore();
+        return true;
+    }
     sk_sp<SkImageFilter> early;
     if (lift > 0) {
         const float margin = std::max({(float)scene.width, (float)scene.height, bounds.width(), bounds.height()});
@@ -2151,10 +2826,9 @@ bool EffectRuntime::draw(SkCanvas* canvas, const Scene& scene, const Layer& laye
         c->restore();
     };
     const auto hole = [&](SkCanvas* c) {
-        SkPaint out;
-        out.setBlendMode(SkBlendMode::kDstOut);
-        c->saveLayer(&bounds, &out);
-        shaped(c);
+        c->save();
+        c->clipRect(bounds);
+        c->drawColor(SK_ColorTRANSPARENT, SkBlendMode::kSrc);
         c->restore();
     };
     const auto adjust = [&](SkCanvas* c) {
@@ -2171,10 +2845,12 @@ bool EffectRuntime::draw(SkCanvas* canvas, const Scene& scene, const Layer& laye
             c->restore();
         }
     };
-    if (!seesBehind && grab) {
+    if (!seesBehind && diffusing(layer, lift, t) >= 0) {
         sk_sp<SkImage> image;
         sk_sp<SkSpecialImage> backdrop;
         SkRect imageGrid = SkRect::MakeEmpty(), region = bounds;
+        float imageAngle = 0;
+        SkRect imageClip = SkRect::MakeEmpty();
         SkMatrix fromDevice;
         SkIRect taken = SkIRect::MakeEmpty();
         int done = lift;
@@ -2186,6 +2862,30 @@ bool EffectRuntime::draw(SkCanvas* canvas, const Scene& scene, const Layer& laye
             }
             return true;
         };
+        const auto capturePixels = [&](int w, int h, const std::function<void(SkCanvas*)>& paintFn, std::vector<uint8_t>* outPixels) {
+            if (grab) return grab(w, h, paintFn, outPixels);
+            const SkImageInfo info = SkImageInfo::Make(w, h, kRGBA_8888_SkColorType, kPremul_SkAlphaType, SkColorSpace::MakeSRGB());
+            sk_sp<SkSurface> surface = SkSurfaces::Raster(info);
+            if (!surface) return false;
+            surface->getCanvas()->clear(SK_ColorTRANSPARENT);
+            paintFn(surface->getCanvas());
+            outPixels->resize((size_t)w * h * 4);
+            return surface->readPixels(info.makeAlphaType(kUnpremul_SkAlphaType), outPixels->data(), (size_t)w * 4, 0, 0);
+        };
+        const auto drawPrior = [&](SkCanvas* c, SkFilterMode filter) {
+            if (!image) return;
+            if (std::fabs(imageAngle) > 0.01f) {
+                c->save();
+                c->clipRect(imageClip);
+                c->translate(imageClip.centerX(), imageClip.centerY());
+                c->rotate(imageAngle);
+                c->translate(-imageClip.centerX(), -imageClip.centerY());
+                c->drawImageRect(image, imageGrid, SkSamplingOptions(filter));
+                c->restore();
+            } else {
+                c->drawImageRect(image, imageGrid, SkSamplingOptions(filter));
+            }
+        };
         const int first = diffusing(layer, lift, t);
         if (first >= 0 && lift < 0 && bare(0, first)) {
             SkRect measured;
@@ -2193,33 +2893,96 @@ bool EffectRuntime::draw(SkCanvas* canvas, const Scene& scene, const Layer& laye
             if (!region.intersect(measured)) region.setEmpty();
         }
         for (int k = first; k >= 0 && !failed; k = diffusing(layer, done, t)) {
-            if (image) region = bare(done + 1, k) ? imageGrid : bounds;
+            if (image) region = bare(done + 1, k) ? (imageClip.isEmpty() ? imageGrid : imageClip) : bounds;
             const LayerEffect& e = layer.effects[k];
             const Definition* d = find(e.id);
-            const float cell = std::clamp(std::round(Value(e, &d->defaults, "pixel", 0, t, 1)) * std::max(1, PreviewDivisor()), 1.0f, 1024.0f);
+            const auto* defaults = d ? &d->defaults : nullptr;
+            const bool isSort = e.id == "absent.pixelsort";
+            if (!isSort && !grab) break;
+            float cell = 1.0f;
+            float sortAngle = 0.0f;
+            bool sortVert = false;
+            bool sortDesc = false;
+            if (isSort) {
+                const float scale = tPixel > 0 ? tPixel : 1.0f;
+                cell = 1.0f / scale;
+                // Samples coarsens the sort grid: readback, sort and upload all
+                // scale with cell^2, so this is the effect's dominant cost on a
+                // slow device. Only Samples takes part here - Preview Quality
+                // scales the output raster, never the effect maths.
+                const float div = (float)std::max(1, PreviewDivisor());
+                cell *= div;
+                const float maxSide = SmallMemory() ? 1024.0f : 2048.0f;
+                if (region.width() / cell > maxSide) cell = region.width() / maxSide;
+                if (region.height() / cell > maxSide) cell = region.height() / maxSide;
+                if (div > 1.0f) {
+                    const float coarse = 512.0f;
+                    if (region.width() / cell > coarse) cell = region.width() / coarse;
+                    if (region.height() / cell > coarse) cell = region.height() / coarse;
+                }
+                const int dir = std::clamp((int)std::lround(Value(e, defaults, "direction", 0, t, 0)), 0, 2);
+                sortDesc = Value(e, defaults, "order", 0, t, 0) > 0.5f;
+                if (dir == 1) {
+                    sortVert = true;
+                } else if (dir == 2) {
+                    float a = std::fmod(Value(e, defaults, "angle", 0, t, 0), 360.0f);
+                    if (a < -180.0f) a += 360.0f;
+                    if (a > 180.0f) a -= 360.0f;
+                    if (std::fabs(a) < 0.01f) {
+                    } else if (std::fabs(std::fabs(a) - 180.0f) < 0.01f) {
+                        sortDesc = !sortDesc;
+                    } else if (std::fabs(a - 90.0f) < 0.01f) {
+                        sortVert = true;
+                    } else if (std::fabs(a + 90.0f) < 0.01f) {
+                        sortVert = true;
+                        sortDesc = !sortDesc;
+                    } else {
+                        sortAngle = a;
+                    }
+                }
+            } else {
+                cell = std::clamp(std::round(Value(e, defaults, "pixel", 0, t, 1)) * std::max(1, PreviewDivisor()), 1.0f, 1024.0f);
+            }
+            const float snapOriginX = isSort ? 0.0f : at.left();
+            const float snapOriginY = isSort ? 0.0f : at.top();
             const auto snap = [&](float v, float origin, bool up) { return origin + (up ? std::ceil((v - origin) / cell) : std::floor((v - origin) / cell)) * cell; };
-            const SkRect grid = SkRect::MakeLTRB(snap(region.left(), at.left(), false), snap(region.top(), at.top(), false),
-                                                 snap(region.right(), at.left(), true), snap(region.bottom(), at.top(), true));
+            SkRect grid = SkRect::MakeLTRB(snap(region.left(), snapOriginX, false), snap(region.top(), snapOriginY, false),
+                                           snap(region.right(), snapOriginX, true), snap(region.bottom(), snapOriginY, true));
+            const SkRect clipRect = grid;
+            if (std::fabs(sortAngle) > 0.01f) {
+                const float rad = sortAngle * 0.01745329252f, ca = std::fabs(std::cos(rad)), sa = std::fabs(std::sin(rad));
+                const float rw = ca * grid.width() + sa * grid.height(), rh = sa * grid.width() + ca * grid.height();
+                const float maxSide = SmallMemory() ? 1024.0f : 2048.0f;
+                if (rw / cell > maxSide) cell = rw / maxSide;
+                if (rh / cell > maxSide) cell = rh / maxSide;
+                const float cx = grid.centerX(), cy = grid.centerY();
+                grid = SkRect::MakeXYWH(cx - rw * 0.5f, cy - rh * 0.5f, rw, rh);
+            }
             const int gw = std::max(1, (int)std::lround(grid.width() / cell)), gh = std::max(1, (int)std::lround(grid.height() / cell));
             if (lift >= 0 && !image) {
                 SkDevice* device = SkCanvasPriv::TopDevice(canvas);
                 if (device && device->localToDevice().invert(&fromDevice)) {
-                    taken = device->localToDevice().mapRect(grid).roundOut();
+                    taken = device->localToDevice().mapRect(clipRect).roundOut();
                     if (taken.intersect(SkIRect::MakeWH(device->width(), device->height()))) backdrop = device->snapSpecial(taken, true);
                 }
             }
             std::vector<uint8_t> pixels;
             failed = gw <= 0 || gh <= 0 || (int64_t)gw * gh > 4096 * 4096 || (lift >= 0 && !image && !backdrop);
             if (failed) break;
-            sk_sp<SkImageFilter> before = this->chain(scene, layer, timeMs, at, bounds, local, placed, nullptr, under, k, done + 1);
-            const bool read = grab(gw, gh, [&](SkCanvas* c) {
-                c->scale(1 / cell, 1 / cell);
+            sk_sp<SkImageFilter> before = chained(scene, layer, timeMs, at, bounds, local, placed, nullptr, under, k, done + 1);
+            const bool read = capturePixels(gw, gh, [&](SkCanvas* c) {
+                c->scale((float)gw / std::max(grid.width(), 1e-4f), (float)gh / std::max(grid.height(), 1e-4f));
                 c->translate(-grid.left(), -grid.top());
+                if (std::fabs(sortAngle) > 0.01f) {
+                    c->translate(clipRect.centerX(), clipRect.centerY());
+                    c->rotate(-sortAngle);
+                    c->translate(-clipRect.centerX(), -clipRect.centerY());
+                }
                 SkPaint p;
                 p.setImageFilter(before);
-                c->saveLayer(&grid, &p);
+                c->saveLayer(&clipRect, &p);
                 if (image) {
-                    c->drawImageRect(image, imageGrid, SkSamplingOptions(SkFilterMode::kLinear));
+                    drawPrior(c, SkFilterMode::kLinear);
                 } else if (lift < 0) {
                     source(c);
                 } else {
@@ -2235,11 +2998,26 @@ bool EffectRuntime::draw(SkCanvas* canvas, const Scene& scene, const Layer& laye
             backdrop.reset();
             failed = !read || pixels.size() != (size_t)gw * gh * 4;
             if (failed) break;
-            const float strength = Value(e, &d->defaults, "dither", 0, t, 1);
-            Diffuse(&pixels, gw, gh, *palette(e, d, t), method(e, d, t), std::isfinite(strength) ? std::clamp(strength, 0.0f, 8.0f) : 0.0f,
-                    std::clamp(Value(e, &d->defaults, "alpha", 0, t, 1), 0.0f, 1.0f));
+            if (isSort) {
+                const int sortBy = std::clamp((int)std::lround(Value(e, defaults, "sortBy", 0, t, 0)), 0, 5);
+                const float lower = std::clamp(Value(e, defaults, "lower", 0, t, 0.25f), 0.0f, 1.0f);
+                const float upper = std::clamp(Value(e, defaults, "upper", 0, t, 0.8f), 0.0f, 1.0f);
+                const bool outside = Value(e, defaults, "maskMode", 0, t, 0) > 0.5f;
+                const int maxSpan = std::max(2, (int)std::lround(Value(e, defaults, "maxSpan", 0, t, 256) / std::max(cell, 1e-4f)));
+                const float jitter = std::clamp(Value(e, defaults, "jitter", 0, t, 0), 0.0f, 0.5f);
+                const float amount = std::clamp(Value(e, defaults, "amount", 0, t, 1), 0.0f, 1.0f);
+                const bool showMask = Value(e, defaults, "showMask", 0, t, 0) > 0.5f;
+                const float seed = Value(e, defaults, "seed", 0, t, 0);
+                PixelSort(&pixels, gw, gh, sortVert, sortBy, sortDesc, lower, upper, outside, maxSpan, jitter, amount, showMask, seed);
+            } else {
+                const float strength = Value(e, defaults, "dither", 0, t, 1);
+                Diffuse(&pixels, gw, gh, *palette(e, d, t), method(e, d, t), std::isfinite(strength) ? std::clamp(strength, 0.0f, 8.0f) : 0.0f,
+                        std::clamp(Value(e, defaults, "alpha", 0, t, 1), 0.0f, 1.0f));
+            }
             image = OnGpu(Owned(std::move(pixels), gw, gh));
             imageGrid = grid;
+            imageAngle = sortAngle;
+            imageClip = clipRect;
             done = k;
             failed = !image;
         }
@@ -2250,7 +3028,7 @@ bool EffectRuntime::draw(SkCanvas* canvas, const Scene& scene, const Layer& laye
             if (lift >= 0) paint.setBlendMode(masked ? SkBlendMode::kSrcOver : SkBlendMode::kSrc);
             if (lift >= 0 && masked && spill) paint.setBlender(CopyBlender(punch));
             canvas->saveLayer(&bounds, &paint);
-            canvas->drawImageRect(image, imageGrid, SkSamplingOptions(SkFilterMode::kNearest));
+            drawPrior(canvas, std::fabs(imageAngle) > 0.01f ? SkFilterMode::kLinear : SkFilterMode::kNearest);
             canvas->restore();
             return true;
         }

@@ -25,6 +25,7 @@ struct Queued {
     uint32_t duration = 0;
     bool sync = false;
     double time = 0;
+    std::vector<uint8_t> alpha;
 };
 
 class Interleaver {
@@ -63,7 +64,7 @@ private:
     double latest = -1e300;
 };
 
-bool placeInFront(FILE*& data, uint64_t size, const std::vector<const Bytes*>& front, const std::string& temp, const std::string& path);
+bool placeInFront(FILE*& data, uint64_t size, const std::vector<const Bytes*>& front, const std::string& temp, const std::string& path, std::string* error);
 
 std::vector<uint8_t> dolbySpecific(uint32_t codec, const uint8_t* packet, size_t size);
 

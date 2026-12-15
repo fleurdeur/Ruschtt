@@ -61,6 +61,8 @@ public:
     virtual bool finish(const PacketSink& sink) = 0;
     virtual uint32_t configType() const = 0;
     virtual std::vector<uint8_t> config() const = 0;
+    virtual bool interpolating() const { return false; }
+    virtual std::string interpolationError() const { return {}; }
     virtual void stop() {}
 };
 
@@ -69,6 +71,7 @@ std::unique_ptr<SoftDecoder> openVpxDecoder(bool vp8, std::string* error);
 std::unique_ptr<SoftEncoder> openSvtAv1(const EncodeSpec& spec, std::string* error);
 std::unique_ptr<SoftEncoder> openVpxEncoder(const EncodeSpec& spec, std::string* error);
 std::unique_ptr<SoftEncoder> openApvEncoder(const EncodeSpec& spec, std::string* error);
+std::unique_ptr<SoftEncoder> openProResEncoder(const EncodeSpec& spec, std::string* error);
 std::unique_ptr<SoftDecoder> openApvDecoder(std::string* error);
 std::unique_ptr<SoftDecoder> openVc1(uint32_t codec, const std::vector<uint8_t>& config, int width, int height, std::string* error);
 std::unique_ptr<SoftDecoder> openMsmpeg4(uint32_t codec, const std::vector<uint8_t>& config, int width, int height, std::string* error);
@@ -77,6 +80,7 @@ std::unique_ptr<SoftDecoder> openH263(std::string* error);
 std::unique_ptr<SoftDecoder> openDe265(const std::vector<uint8_t>& config, std::string* error);
 std::unique_ptr<SoftDecoder> openMpegVideo(const std::vector<uint8_t>& config, std::string* error);
 std::unique_ptr<SoftEncoder> openOwnH264(const EncodeSpec& spec, std::string* error);
+std::unique_ptr<SoftEncoder> openNvencEncoder(const EncodeSpec& spec, std::string* error);
 std::unique_ptr<SoftDecoder> openMpeg4Video(const std::vector<uint8_t>& esds, int width, int height);
 std::unique_ptr<SoftDecoder> openProRes(uint32_t codec, std::string* error);
 std::unique_ptr<SoftDecoder> openDv();
@@ -87,7 +91,8 @@ bool vp9Shape(const uint8_t* frame, size_t size, StreamShape& shape);
 std::vector<uint8_t> vp9Config(const StreamShape& shape, double fps, int bitrate);
 bool av1Config(const uint8_t* unit, size_t size, std::vector<uint8_t>& config, StreamShape& shape);
 bool h264Layout(const std::vector<uint8_t>& config, H264Layout& layout);
-int h264FieldOf(const H264Layout& layout, const uint8_t* sample, size_t size, uint32_t& frameNumber);
+int h264FieldOf(const H264Layout& layout, const uint8_t* sample, size_t size, uint32_t& frameNumber, bool* unseen = nullptr);
+bool h264FieldKinds(Reader& file, const Track& track, const H264Layout& layout, std::vector<uint8_t>& kind, std::vector<uint32_t>& number);
 bool h264Intra(const H264Layout& layout, const uint8_t* sample, size_t size);
 bool shapeFromConfig(uint32_t configType, const std::vector<uint8_t>& config, StreamShape& shape);
 int mpegChroma(Reader& file, const Track& track);

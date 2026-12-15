@@ -194,7 +194,7 @@ struct MfAac : AacCore {
 
 }
 
-std::unique_ptr<PacketDecoder> openPlatformAudio(const Track& track, const std::vector<uint8_t>&, std::string* error) {
+std::unique_ptr<PacketDecoder> openPlatformAudio(const Track& track, const std::vector<uint8_t>& firstPacket, std::string* error) {
     if (!mediaFoundation() || std::getenv("FFAMP_NO_SYSTEM_AUDIO")) return nullptr;
     auto decoder = std::make_unique<MfAudio>();
     if (track.codec == fourcc("mp4a")) {
@@ -227,6 +227,15 @@ std::unique_ptr<PacketDecoder> openPlatformAudio(const Track& track, const std::
     if (decoder->rate != decoder->expectedRate || decoder->channels != decoder->expectedChannels) {
         if (error) *error = "the system audio decoder would change the rate or channels of this stream";
         return nullptr;
+    }
+    if (!firstPacket.empty()) {
+        std::vector<float> none;
+        decoder->feed(firstPacket, none);
+        decoder->reset();
+        if (decoder->broken) {
+            if (error) *error = "the system audio decoder would change the rate or channels of this stream";
+            return nullptr;
+        }
     }
     return decoder;
 }

@@ -18,11 +18,31 @@ internal data class ApkFacts(
 
 internal data class InstalledApp(val packageName: String, val versionCode: Long, val versionName: String, val variant: String, val signers: Set<String>, val history: Set<String> = emptySet())
 
+/**
+ * Whether [current] (the APK being installed) is allowed to replace the running
+ * [installed] app.
+ *
+ * Qualifies when:
+ *  - the APK carries exactly the installed key set (the normal case);
+ *  - the APK's rotation history names an installed key, or the installed app's
+ *    history names one of the APK's keys — either direction of a signed rotation,
+ *    which is what lets a key change install over the running app instead of
+ *    demanding a reinstall.
+ *
+ * The single-signer-only rule this replaced returned false whenever a device
+ * reported anything other than exactly one signer, which surfaced as
+ * "signed with a different key" even when the keys matched.
+ */
 internal fun signersMatch(installed: Set<String>, current: Set<String>, history: Set<String>, installedHistory: Set<String> = emptySet()): Boolean {
     if (installed.isEmpty() || current.isEmpty()) return false
     if (current == installed) return true
-    if (installed.size != 1 || current.size != 1) return false
-    return installed.first() in history || current.first() in installedHistory
+    // A signed rotation: the APK's history names every installed key and every one
+    // of its own, so the change is provably the same publisher moving forward.
+    // Anything short of that — a superset, a subset, a stray extra signer — is a
+    // different key set and is refused.
+    if (installed.all { it in history } && current.all { it in history }) return true
+    // The installed app has already rotated to this APK's key set.
+    return current.all { it in installedHistory }
 }
 
 internal fun judgeApk(apk: ApkFacts?, installed: InstalledApp, version: String): UpdateFailure? {
@@ -32,11 +52,11 @@ internal fun judgeApk(apk: ApkFacts?, installed: InstalledApp, version: String):
     val apkSigners = norm(apk.signers)
     val apkHistory = norm(apk.history)
     val signerOk = signersMatch(norm(installed.signers), apkSigners, apkHistory, norm(installed.history)) ||
-        // Signed by the published release key itself. Only its holder can produce
-        // such an APK, and the platform installer still enforces that it matches
-        // the installed app, so a device that misreports the installed signers
-        // must not block a genuine release update.
-        RELEASE_SIGNER in apkSigners || RELEASE_SIGNER in apkHistory
+        // Signed by any key this app has been published with. Only their holder
+        // can produce such an APK, and the platform installer still enforces that
+        // it matches the installed app, so a device that misreports the installed
+        // signers must not block a genuine release update.
+        apkSigners.any { it in RELEASE_SIGNERS } || apkHistory.any { it in RELEASE_SIGNERS }
     if (!signerOk) return UpdateFailure.Signature
     if (apk.variant != installed.variant) return UpdateFailure.WrongApp
     if (apk.versionName != version || apk.versionCode <= installed.versionCode || isNewer(version, installed.versionName) != true) return UpdateFailure.NotNewer

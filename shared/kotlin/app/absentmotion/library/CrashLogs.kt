@@ -213,6 +213,9 @@ object CrashLogs {
     @Volatile private var last = ""
     @Volatile private var summarized: Pair<Any, String>? = null
     private var state: MappedByteBuffer? = null
+    @Volatile private var lastPersistAt = 0L
+    @Volatile private var lastLagNoteAt = 0L
+    @Volatile private var lastPressureNoteAt = 0L
     private var worker: ScheduledExecutorService? = null
     private val pending = AtomicBoolean(false)
     private val previous: Snapshot? by lazy { runCatching { readPrevious() }.getOrNull() }
@@ -250,7 +253,7 @@ object CrashLogs {
                     state = runCatching { RandomAccessFile(File(app.filesDir, "crash-state"), "rw").use { it.channel.map(FileChannel.MapMode.READ_WRITE, 0, StateBytes.toLong()) } }.getOrNull()
                     if (PlatformFeatures.desktop) runCatching { recordHsErr(app) }
                 }
-                pool.scheduleWithFixedDelay({ runCatching { sample(); persist() } }, 5, 5, TimeUnit.SECONDS)
+                pool.scheduleWithFixedDelay({ runCatching { sample(); persist(false) } }, 5, 5, TimeUnit.SECONDS)
             }
         }.getOrNull()
     }
@@ -274,16 +277,50 @@ object CrashLogs {
 
     fun memoryWarning(level: Int) = note(if (level == 20) "app hidden" else "low memory warning (level $level)")
 
-    fun opened(scene: Scene) = note("opened project ${projectBrief(scene)}")
+    /** Frame-time watchdog entry point (throttled): preview DRS reports sustained slow frames here. */
+    fun lag(frameMs: Float) {
+        val now = System.currentTimeMillis()
+        if (now - lastLagNoteAt < 60_000L) return
+        lastLagNoteAt = now
+        note("lag: frame ~" + String.format(java.util.Locale.ROOT, "%.0f", frameMs) + "ms")
+    }
 
-    fun closed(scene: Scene) = note("closed project ${projectBrief(scene)}")
+    private fun pressureNote(availMb: Long, totalMb: Long, low: Boolean) {
+        val now = System.currentTimeMillis()
+        if (now - lastPressureNoteAt < 60_000L) return
+        lastPressureNoteAt = now
+        note("memory pressure: " + availMb + "MB free of " + totalMb + "MB" + if (low) " (system low-memory)" else "")
+    }
+
+    fun opened(scene: Scene) = note("opened project ${projectBrief(scene)}, ${projectCountsText(scene)}")
+
+    fun closed(scene: Scene) = note("closed project ${projectBrief(scene)}, ${projectCountsText(scene)}")
 
     private fun sample() {
         val info = ActivityManager.MemoryInfo()
         activities?.getMemoryInfo(info)
-        val rss = runCatching { File("/proc/self/status").useLines { lines -> lines.first { it.startsWith("VmRSS:") }.filter(Char::isDigit).toLong() / 1024 } }
-            .getOrElse { Runtime.getRuntime().run { totalMemory() - freeMemory() } shr 20 }
-        memory.add(MemorySample(rss, info.availMem shr 20, info.lowMemory))
+        var peak = 0L
+        var swap = 0L
+        val rss = runCatching {
+            File("/proc/self/status").useLines { lines ->
+                var value = 0L
+                for (line in lines) {
+                    val v = line.filter(Char::isDigit).toLongOrNull() ?: continue
+                    when {
+                        line.startsWith("VmRSS:") -> value = v / 1024
+                        line.startsWith("VmHWM:") -> peak = v / 1024
+                        line.startsWith("VmSwap:") -> swap = v / 1024
+                    }
+                }
+                value
+            }
+        }.getOrElse { Runtime.getRuntime().run { totalMemory() - freeMemory() } shr 20 }
+        val javaMb = Runtime.getRuntime().run { totalMemory() - freeMemory() } shr 20
+        memory.add(MemorySample(rss, info.availMem shr 20, info.lowMemory, peak, swap, javaMb))
+        val totalMb = info.totalMem shr 20
+        if (info.lowMemory || (totalMb > 0 && (info.availMem shr 20) < totalMb * 12 / 100)) {
+            pressureNote(info.availMem shr 20, totalMb, info.lowMemory)
+        }
     }
 
     private fun gb(bytes: Long) = String.format(java.util.Locale.ROOT, "%.1f GB", bytes / 1073741824.0)
@@ -329,7 +366,13 @@ object CrashLogs {
         return lines.joinToString("\n")
     }
 
-    private fun persist() {
+    private fun persist(force: Boolean = true) {
+        val now = System.currentTimeMillis()
+        if (!force && now - lastPersistAt < 15_000L) {
+            last = snapshot()
+            return
+        }
+        lastPersistAt = now
         val text = snapshot()
         last = text
         val map = state ?: return

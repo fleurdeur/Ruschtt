@@ -486,6 +486,56 @@ int idct1180(const Args&) {
     return all ? 0 : 1;
 }
 
+int alphaEncode(const Args& args) {
+    if (args.plain.empty()) return fail("alphaencode needs an output .mov or .webm");
+    const std::string out = args.plain[0];
+    const bool mov = out.size() > 4 && out.compare(out.size() - 4, 4, ".mov") == 0;
+    int width = 0, height = 0;
+    if (sscanf(args.get("size", "320x240").c_str(), "%dx%d", &width, &height) != 2) return fail("--size WxH");
+    const int fps = int(args.number("fps", 30)), count = int(args.number("frames", 60));
+    EncodeSpec spec;
+    spec.width = width;
+    spec.height = height;
+    spec.timescale = uint32_t(fps);
+    spec.fps = fps;
+    spec.keyInterval = fps;
+    spec.bitrate = int(args.number("bitrate", 4000000));
+    spec.codec = mov ? fourcc("ap4h") : fourcc("vp09");
+    std::string error;
+    auto encoder = AlphaEncoder::open(spec, &error);
+    if (!encoder) return fail(error);
+    auto writer = Writer::open(out, &error);
+    if (!writer) return fail(error);
+    TrackSpec track;
+    track.codec = spec.codec;
+    track.timescale = spec.timescale;
+    track.width = width;
+    track.height = height;
+    track.alpha = true;
+    const int index = writer->add(track);
+    if (index < 0) return fail("the writer refused the track");
+    std::vector<uint8_t> rgba(size_t(width) * size_t(height) * 4);
+    Packet packet;
+    auto drain = [&] {
+        while (encoder->take(packet))
+            if (!writer->writeAlpha(index, packet.data.data(), packet.data.size(), packet.alpha, packet.pts, packet.dts, packet.duration, packet.sync)) return false;
+        return true;
+    };
+    for (int n = 0; n < count; n++) {
+        for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++) {
+                uint8_t* px = &rgba[(size_t(y) * size_t(width) + size_t(x)) * 4];
+                px[0] = uint8_t(255 * x / width);
+                px[1] = uint8_t(255 * y / height);
+                px[2] = uint8_t((n * 8 + x / 4) & 255);
+                px[3] = uint8_t(255 * x / width);
+            }
+        if (!encoder->encodeRGBA(rgba.data(), false, n, 1) || !drain()) return fail("encoding failed");
+    }
+    if (!encoder->finish() || !drain()) return fail("encoding failed");
+    return writer->finish(&error) ? 0 : fail(error);
+}
+
 int listEncoders(const Args&) {
     for (const EncoderInfo& e : encoders()) printf("%s %s %s %s\n", e.name.c_str(), fourccText(e.codec).c_str(), e.kind == Kind::Video ? "video" : "audio", e.hardware ? "hardware" : "software");
     return 0;
@@ -493,6 +543,7 @@ int listEncoders(const Args&) {
 
 Register idct1180Command("idct1180", idct1180);
 Register encodersCommand("encoders", listEncoders);
+Register alphaEncodeCommand("alphaencode", alphaEncode);
 Register probeCommand("probe", probe);
 Register decodeCommand("decode", decode);
 Register framesCommand("frames", frames);

@@ -48,6 +48,14 @@ internal fun thermalMessage(level: ThermalLevel): UiText? = when (level) {
     ThermalLevel.Critical -> txt(R.string.export_thermal_critical)
 }
 
+internal fun exportThermalPauseMs(basePauseMs: Long, workNs: Long): Long {
+    if (basePauseMs <= 0L) return 0L
+    val workMs = workNs / 1_000_000L
+    if (workMs < 4L) return 0L
+    return if (basePauseMs >= 50L) minOf(basePauseMs, (workMs * 2L).coerceAtLeast(4L))
+    else minOf(basePauseMs, (workMs / 2L).coerceAtLeast(1L))
+}
+
 internal fun pauseMs(level: ThermalLevel): Long = when (level) {
     ThermalLevel.Normal -> 0
     ThermalLevel.Warm -> 5

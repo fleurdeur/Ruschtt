@@ -17,7 +17,6 @@
 #include <cmath>
 #include <cstring>
 #include <functional>
-#include <numbers>
 #ifndef _WIN32
 #include <sys/resource.h>
 #endif
@@ -1624,6 +1623,34 @@ bool eac3Substreams() {
     return !want.empty() && got == want;
 }
 
+bool ac3SwappedBounds() {
+    auto reader = Reader::open(fixtures + "/probe/h264_eac3.ts");
+    const Track* track = reader ? reader->first(Kind::Audio) : nullptr;
+    if (!track || track->codec != fourcc("ec-3") || track->samples.empty()) return false;
+    std::vector<uint8_t> frame(track->samples[0].size);
+    if (frame.size() < 8 || (frame.size() & 1) || !reader->read(*track, 0, frame.data())) return false;
+    std::vector<uint8_t> plain = frame;
+    while (plain.size() < 3 * 16384) {
+        plain.insert(plain.end(), frame.begin(), frame.end());
+        uint8_t& type = plain[plain.size() - frame.size() + 2];
+        type = uint8_t((type & 0x07) | 0x40);
+    }
+    std::vector<uint8_t> swapped(plain.size());
+    for (size_t i = 0; i + 1 < plain.size(); i += 2) {
+        swapped[i] = plain[i + 1];
+        swapped[i + 1] = plain[i];
+    }
+    plain.resize(32768);
+    auto straight = openAc3Audio(*track, frame, nullptr);
+    auto turned = openAc3Audio(*track, frame, nullptr);
+    if (!straight || !turned) return false;
+    std::vector<float> want, got;
+    straight->feed(plain, want);
+    turned->feed(swapped, got);
+    printf("samples %zu from the first 32 KB, %zu from the whole byte-swapped packet\n", want.size(), got.size());
+    return !want.empty() && got.size() >= want.size() && std::equal(want.begin(), want.end(), got.begin());
+}
+
 bool mixWide() {
     auto gains = [](int from, int to, uint64_t mask, int lit) {
         ChannelMix mix(from, to, mask);
@@ -2435,7 +2462,8 @@ bool layerOne() {
         for (int s = 0; s < 12; ++s) {
             for (int band : {1, 3}) {
                 const double t = frame * 12 + s;
-                put(uint32_t(std::clamp(int(7.5 + 7 * std::sin(2 * std::numbers::pi * t / (band == 1 ? 5 : 3))), 0, 14)), 4);
+                const double angle = 2 * 3.14159265358979323846 * t / (band == 1 ? 5 : 3);
+                put(uint32_t(std::clamp(7.5 + 7 * std::sin(angle), 0.0, 14.0)), 4);
             }
         }
         std::vector<uint8_t> bytes(192, 0);
@@ -2537,9 +2565,49 @@ bool captureStill() {
     return previewWidth == 320 && stills == 1 && stillWidth == width && stillHeight == height;
 }
 
+bool nvFrucCheck() {
+    absent::EncodeSpec spec;
+    spec.width = 320;
+    spec.height = 180;
+    spec.fps = 30;
+    spec.timescale = 60;
+    spec.bitrate = 800000;
+    spec.keyInterval = 30;
+    spec.interpolate = true;
+    std::string error;
+    auto encoder = absent::VideoEncoder::open(spec, &error);
+    if (!encoder) {
+        printf("nvenc unavailable: %s\n", error.c_str());
+        return true;
+    }
+    const bool fruc = encoder->interpolating();
+    const size_t luma = size_t(spec.width) * size_t(spec.height);
+    std::vector<uint8_t> y(luma, 16);
+    std::vector<uint8_t> uv(size_t(spec.width / 2) * size_t(spec.height / 2) * 2, 128);
+    std::vector<uint8_t> i420(luma + uv.size(), 16);
+    std::memcpy(i420.data() + luma, uv.data(), uv.size());
+    int packets = 0;
+    absent::Packet packet;
+    auto drain = [&] {
+        while (encoder->take(packet)) ++packets;
+    };
+    const int frames = 9;
+    for (int i = 0; i < frames; ++i) {
+        for (size_t p = 0; p < luma; ++p) i420[p] = uint8_t(16 + (i * 7 + p) % 200);
+        if (!encoder->encodeI420(i420.data(), int64_t(i) * 2, 2)) return false;
+        drain();
+    }
+    if (!encoder->finish()) return false;
+    drain();
+    const int expected = fruc ? frames * 2 - 1 : frames;
+    printf("nvenc=%s fruc=%d packets=%d expected=%d config=%u\n", encoder->backend(), fruc ? 1 : 0, packets, expected, unsigned(encoder->config().size()));
+    if (fruc && packets != expected) printf("fruc error: %s\n", encoder->interpolationError().c_str());
+    return packets == expected && encoder->configType() == absent::fourcc("avcC") && !encoder->config().empty();
+}
+
 const std::pair<const char*, std::function<bool()>> kChecks[] = {
-    {"audio-gap", audioGap}, {"coded-gap-ts", codedGapTs}, {"empty-first-gap", emptyFirstGap}, {"aac-marks", aacMarks}, {"eac3-substreams", eac3Substreams}, {"long-silence", longSilence}, {"audio-lost", audioLost}, {"coded-loss", codedLoss}, {"coded-gap", codedGap}, {"audio-negative", audioNegative}, {"audio-held", audioHeld}, {"mix-centre", mixCentre}, {"s16-gain", s16Gain},
-    {"wav-mask", wavMask}, {"flac-channels", flacChannels}, {"channel-order", channelOrder}, {"encoder-names", encoderNames}, {"opus-empty", opusEmpty}, {"aac-empty", aacEmpty}, {"short-files", shortFiles},
+    {"audio-gap", audioGap}, {"coded-gap-ts", codedGapTs}, {"empty-first-gap", emptyFirstGap}, {"aac-marks", aacMarks}, {"eac3-substreams", eac3Substreams}, {"ac3-swapped-bounds", ac3SwappedBounds}, {"long-silence", longSilence}, {"audio-lost", audioLost}, {"coded-loss", codedLoss}, {"coded-gap", codedGap}, {"audio-negative", audioNegative}, {"audio-held", audioHeld}, {"mix-centre", mixCentre}, {"s16-gain", s16Gain},
+    {"wav-mask", wavMask}, {"flac-channels", flacChannels}, {"channel-order", channelOrder}, {"encoder-names", encoderNames}, {"nv-fruc", nvFrucCheck}, {"opus-empty", opusEmpty}, {"aac-empty", aacEmpty}, {"short-files", shortFiles},
     {"aac-rate", aacRate}, {"rf64-size", rf64Size}, {"aifc-flip", aifcFlip}, {"trun-offset", trunOffset}, {"decode-time-limit", decodeTimeLimit},
     {"flac-rate", flacRate}, {"lace-bounds", laceBounds}, {"vorbis-modes", vorbisModes}, {"sps-limits", spsLimits}, {"tag-flags", tagFlags},
     {"pcm-checked", pcmChecked}, {"after-finish", afterFinish}, {"pcm-trim", pcmTrim}, {"long-file", longFile}, {"stream-flags", streamFlags},

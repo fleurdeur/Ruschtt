@@ -73,6 +73,7 @@ public:
     virtual const char* format() const = 0;
     virtual const std::vector<Track>& tracks() const = 0;
     virtual bool read(const Track& track, uint32_t index, uint8_t* out) = 0;
+    virtual bool readHead(const Track& track, uint32_t index, uint8_t* out, size_t count);
     virtual bool readAlpha(const Track& track, uint32_t index, std::vector<uint8_t>& out);
     virtual const std::map<std::string, std::string>& tags() const;
     virtual double statedSeconds() const;
@@ -87,6 +88,7 @@ public:
     const char* format() const override;
     const std::vector<Track>& tracks() const override;
     bool read(const Track& track, uint32_t index, uint8_t* out) override;
+    bool readHead(const Track& track, uint32_t index, uint8_t* out, size_t count) override;
     const std::map<std::string, std::string>& tags() const override;
     const std::vector<uint8_t>& attachedPicture() const override;
 
@@ -114,6 +116,7 @@ struct TrackSpec {
     bool floating = false;
     bool bigEndian = false;
     int64_t delay = 0;
+    bool alpha = false;
 };
 
 class Writer {
@@ -123,6 +126,9 @@ public:
     virtual int add(const TrackSpec& spec) = 0;
     virtual void configure(int track, uint32_t type, const std::vector<uint8_t>& config) = 0;
     virtual bool write(int track, const uint8_t* data, size_t size, int64_t pts, int64_t dts, uint32_t duration, bool sync) = 0;
+    virtual bool writeAlpha(int track, const uint8_t* data, size_t size, const std::vector<uint8_t>& alpha, int64_t pts, int64_t dts, uint32_t duration, bool sync) {
+        return alpha.empty() && write(track, data, size, pts, dts, duration, sync);
+    }
     virtual bool finish(std::string* error = nullptr) = 0;
     virtual void trim(int, int64_t, int64_t) {}
     virtual void tags(const std::map<std::string, std::string>&) {}
@@ -155,6 +161,7 @@ public:
     int add(const TrackSpec& spec) override;
     void configure(int track, uint32_t type, const std::vector<uint8_t>& config) override;
     bool write(int track, const uint8_t* data, size_t size, int64_t pts, int64_t dts, uint32_t duration, bool sync) override;
+    bool writeAlpha(int track, const uint8_t* data, size_t size, const std::vector<uint8_t>& alpha, int64_t pts, int64_t dts, uint32_t duration, bool sync) override;
     bool finish(std::string* error = nullptr) override;
     void tags(const std::map<std::string, std::string>& values) override;
     void trim(int track, int64_t skip, int64_t length) override;
@@ -187,7 +194,7 @@ void keepFewerVideoFrames(bool on);
 
 class VideoDecoder {
 public:
-    static std::unique_ptr<VideoDecoder> open(Reader& file, const Track& track, std::string* error = nullptr, bool software = false);
+    static std::unique_ptr<VideoDecoder> open(Reader& file, const Track& track, std::string* error = nullptr, bool software = false, int maxSide = 0);
     ~VideoDecoder();
     const char* backend() const;
     uint32_t frames() const;
@@ -209,6 +216,7 @@ struct Packet {
     int64_t dts = 0;
     uint32_t duration = 0;
     bool sync = false;
+    std::vector<uint8_t> alpha;
 };
 
 struct EncodeSpec {
@@ -225,6 +233,8 @@ struct EncodeSpec {
     int speed = -1;
     Color color{true};
     bool software = false;
+    bool interpolate = false;
+    bool alpha = false;
 };
 
 class VideoEncoder {
@@ -237,6 +247,8 @@ public:
     bool encodePixelBuffer(void* pixelBuffer, int64_t pts, int64_t duration);
     bool encodeSurface(void* surface, int64_t pts, int64_t duration);
     const char* backend() const;
+    bool interpolating() const;
+    std::string interpolationError() const;
     bool finish();
     void stop();
     bool take(Packet& out);
@@ -245,6 +257,21 @@ public:
 
 private:
     VideoEncoder();
+    struct Impl;
+    std::unique_ptr<Impl> impl;
+};
+
+class AlphaEncoder {
+public:
+    static std::unique_ptr<AlphaEncoder> open(const EncodeSpec& spec, std::string* error = nullptr);
+    ~AlphaEncoder();
+    bool encodeRGBA(const uint8_t* rgba, bool premultiplied, int64_t pts, int64_t duration);
+    bool finish();
+    bool take(Packet& out);
+    const char* backend() const;
+
+private:
+    AlphaEncoder();
     struct Impl;
     std::unique_ptr<Impl> impl;
 };

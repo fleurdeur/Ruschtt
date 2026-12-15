@@ -20,7 +20,7 @@ internal class Ring<T : Any>(private val size: Int) {
 
 internal class Crumb(val time: Long, val text: String)
 
-internal class MemorySample(val appMb: Long, val freeMb: Long, val low: Boolean)
+internal class MemorySample(val appMb: Long, val freeMb: Long, val low: Boolean, val peakMb: Long = 0, val swapMb: Long = 0, val javaMb: Long = 0)
 
 internal class Snapshot(val pid: Int, val doing: String, val context: String)
 
@@ -36,7 +36,28 @@ internal fun parseSnapshot(text: String): Snapshot? {
 internal fun memoryLine(samples: List<MemorySample>): String? {
     if (samples.isEmpty()) return null
     val low = if (samples.any { it.low }) ", low memory" else ""
-    return "Memory, last minute (MB): app ${samples.joinToString(" ") { "${it.appMb}" }}; free ${samples.joinToString(" ") { "${it.freeMb}" }}$low"
+    val last = samples.last()
+    val extra = listOfNotNull(
+        if (last.peakMb > 0) "peak ${last.peakMb}" else null,
+        if (last.swapMb > 0) "swap ${last.swapMb}" else null,
+        if (last.javaMb > 0) "java heap ${last.javaMb}" else null,
+    ).joinToString(", ")
+    return "Memory, last minute (MB): app ${samples.joinToString(" ") { "${it.appMb}" }}; free ${samples.joinToString(" ") { "${it.freeMb}" }}$low" +
+        if (extra.isNotEmpty()) "; now: $extra" else ""
+}
+
+internal fun projectCountsText(scene: Scene): String {
+    val media = HashSet<String>()
+    var effects = 0
+    fun walk(level: Scene) {
+        for (layer in level.layers) {
+            layer.mediaFill?.uri?.let { media += it }
+            effects += layer.effects.size
+            layer.nested?.let { walk(it) }
+        }
+    }
+    walk(scene)
+    return "${media.size} media, $effects effects"
 }
 
 private fun countText(counts: Map<String, Int>): String =

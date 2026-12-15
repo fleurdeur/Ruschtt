@@ -51,9 +51,9 @@ class PictureLoadTest {
     }
 
     @Test fun picturesAreDecodedForTheProjectSizeNotTheLargestGpuTexture() {
-        assertEquals(3840, pictureLimit(16384, 1920))
-        assertEquals(7680, pictureLimit(16384, 3840))
-        assertEquals(16384, pictureLimit(16384, 10000))
+        assertEquals(2048, pictureLimit(16384, 1920))
+        assertEquals(3840, pictureLimit(16384, 3840))
+        assertEquals(10000, pictureLimit(16384, 10000))
         assertEquals(2048, pictureLimit(16384, 0))
         assertEquals(2048, pictureLimit(2048, 1920))
     }

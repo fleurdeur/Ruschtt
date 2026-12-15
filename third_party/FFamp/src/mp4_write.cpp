@@ -962,7 +962,8 @@ bool Mp4Writer::finish(std::string* error) {
         mdat.u32(uint32_t(impl->size + 8));
         mdat.u32(fourcc("mdat"));
     }
-    if (!placeInFront(impl->data, impl->size, {&head, &moov, &mdat}, impl->temp, impl->path)) return fail("writing the output file failed");
+    std::string problem;
+    if (!placeInFront(impl->data, impl->size, {&head, &moov, &mdat}, impl->temp, impl->path, &problem)) return fail(problem.c_str());
     return true;
 }
 

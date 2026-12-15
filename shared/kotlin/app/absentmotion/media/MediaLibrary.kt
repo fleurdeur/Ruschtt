@@ -38,6 +38,7 @@ class MediaLibrary(context: Context, private val engine: EngineThread) {
     private val versions = VersionCache()
     private val pictureBudget = runCatching { android.app.ActivityManager.MemoryInfo().also { appContext.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(it) }.totalMem / 8 }.getOrDefault(0L)
     @Volatile var pinned: Scene? = null
+    @Volatile var fullQuality = false
 
     suspend fun update(scene: Scene) = lock.withLock {
         val kept = listOfNotNull(scene, pinned)
@@ -60,11 +61,17 @@ class MediaLibrary(context: Context, private val engine: EngineThread) {
 
     suspend fun prepare(scene: Scene) = lock.withLock { prepareLocked(scene) }
 
+    suspend fun invalidate() = lock.withLock {
+        loaded.clear()
+        models.clear()
+    }
+
     private suspend fun prepareLocked(scene: Scene) {
         val scenes = listOfNotNull(scene, pinned)
         val canvas = scenes.maxOf { maxOf(it.width, it.height) }
-        val limit = sharedPictureLimit(pictureLimit(engine.maxPictureSize(), canvas, pinned == null && app.absentmotion.library.AppSettings.lighterPreview(appContext)),
-            canvas, scenes.flatMapTo(HashSet()) { it.node.imageUris() }.size, pictureBudget)
+        val limit = if (fullQuality) pictureLimit(engine.maxPictureSize(), canvas, false)
+            else sharedPictureLimit(pictureLimit(engine.maxPictureSize(), canvas, pinned == null && app.absentmotion.library.AppSettings.lighterPreview(appContext)),
+                canvas, scenes.flatMapTo(HashSet()) { it.node.imageUris() }.size, pictureBudget)
         val generation = engine.generation to limit
         val alight = scene.fromAlight
         loadPictures(scene.node.imageUris(), loaded,
@@ -111,12 +118,12 @@ internal const val MIN_PICTURE_LIMIT = 2048
 internal fun pictureIdentity(version: String?, generation: Int?, instance: Long): String? = if (version == null || generation == null) null else "$version@$instance.$generation"
 
 internal fun pictureLimit(maxTexture: Int, canvas: Int, lighter: Boolean = false): Int =
-    minOf(maxTexture, if (lighter) maxOf(MIN_PICTURE_LIMIT / 2, canvas) else maxOf(MIN_PICTURE_LIMIT, 2 * canvas))
+    minOf(maxTexture, if (lighter) maxOf(MIN_PICTURE_LIMIT / 2, canvas) else maxOf(MIN_PICTURE_LIMIT, canvas))
 
 internal fun sharedPictureLimit(limit: Int, canvas: Int, count: Int, budget: Long): Int {
-    val floor = minOf(limit, maxOf(MIN_PICTURE_LIMIT / 2, canvas))
+    val floor = minOf(limit, maxOf(512, canvas / 2))
     var side = limit
-    while (side > floor && budget > 0 && count * 3L * side * side > budget) side = side * 3 / 4
+    while (side > floor && budget > 0 && count * 8L * side * side > budget) side = side * 3 / 4
     return maxOf(side, floor)
 }
 

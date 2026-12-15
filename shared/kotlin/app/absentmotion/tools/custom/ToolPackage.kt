@@ -11,6 +11,7 @@ import java.util.zip.Inflater
 
 internal const val TOOL_API = 2
 internal const val MAX_PACKAGE_BYTES = 2 shl 20
+internal const val MAX_SIGNED_PACKAGE_BYTES = 100L shl 20
 internal const val MAX_UNPACKED_BYTES = 4 shl 20
 internal const val MAX_SOURCE_BYTES = 256 shl 10
 internal const val MAX_WASM_BYTES = 1 shl 20

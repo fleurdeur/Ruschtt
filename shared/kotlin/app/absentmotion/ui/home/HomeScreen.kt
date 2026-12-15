@@ -290,7 +290,7 @@ fun HomeScreen(
                     onDelete = { deletingMany = picked },
                 ) else TopBar(onMenu = { scope.launch { drawer.open() } }, onSettings = { settingsOpen = true }, search, page, { search = it }, settings, onCustomizeTools = { customizingTools = true })
                 val fill = Modifier.weight(1f)
-                if (page == 3) SchnittCommunityHub(fill, engine) { onImportFile(it) }
+                if (page == 3) SchnittCommunityHub(fill, engine, settings::importTheme) { onImportFile(it) }
                 else if (page == 2) ToolsTab(fill, store, settings, customizingTools, { customizingTools = it }, onImportLink = { onImportLink?.invoke() }, onOpen = { id -> version++; onOpen(id) }, onPreset = onTemplateProject, onImportXml = onImportFile)
                 else if (page == 1) TemplatesTab(version + changes, onTemplate, onTemplateProject, fill, query, engine) else {
                     val assets = tab == 1

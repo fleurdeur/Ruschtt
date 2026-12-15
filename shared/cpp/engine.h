@@ -28,6 +28,7 @@ struct PreviewOptions {
     std::vector<int64_t> ids;
     std::vector<SnapGuide> guides;
     float refPx = 0;
+    bool shutterOff = false;
 };
 
 struct Target;

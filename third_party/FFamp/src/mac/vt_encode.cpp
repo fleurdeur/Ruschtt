@@ -3,7 +3,10 @@
 #include <CoreMedia/CoreMedia.h>
 #include <CoreVideo/CoreVideo.h>
 #include <VideoToolbox/VideoToolbox.h>
+#include <chrono>
+#include <condition_variable>
 #include <cstring>
+#include <algorithm>
 #include <deque>
 #include <mutex>
 
@@ -44,12 +47,22 @@ void parameterSets(CMFormatDescriptionRef format, bool hevc, std::vector<uint8_t
 }
 
 struct VideoEncoder::Impl {
+    struct Held {
+        CVPixelBufferRef buffer;
+        int64_t pts;
+        int64_t duration;
+    };
+
     EncodeSpec spec;
     VTCompressionSessionRef session = nullptr;
     mutable std::mutex lock;
     std::deque<Packet> packets;
     std::vector<uint8_t> config;
+    std::vector<Held*> flight;
     bool failed = false;
+    bool forceKey = false;
+    int pending = 0;
+    std::condition_variable drained;
     std::unique_ptr<SoftEncoder> soft;
     std::vector<uint8_t> planar;
     const char* backend = "videotoolbox";
@@ -102,14 +115,99 @@ struct VideoEncoder::Impl {
     }
 
     ~Impl() {
-        if (session) {
-            VTCompressionSessionInvalidate(session);
-            CFRelease(session);
+        dropSession();
+        for (Held* held : flight) {
+            CVPixelBufferRelease(held->buffer);
+            delete held;
         }
     }
 
-    static void output(void* self, void*, OSStatus status, VTEncodeInfoFlags, CMSampleBufferRef sample) {
+    void dropSession() {
+        if (!session) return;
+        VTCompressionSessionInvalidate(session);
+        CFRelease(session);
+        session = nullptr;
+    }
+
+    bool createSession() {
+        CFMutableDictionaryRef source = CFDictionaryCreateMutable(nullptr, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+        number(source, kCVPixelBufferPixelFormatTypeKey, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange);
+        number(source, kCVPixelBufferWidthKey, spec.width);
+        number(source, kCVPixelBufferHeightKey, spec.height);
+        CFMutableDictionaryRef surface = CFDictionaryCreateMutable(nullptr, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+        CFDictionarySetValue(source, kCVPixelBufferIOSurfacePropertiesKey, surface);
+        CFRelease(surface);
+        OSStatus status = VTCompressionSessionCreate(nullptr, spec.width, spec.height, spec.hevc ? kCMVideoCodecType_HEVC : kCMVideoCodecType_H264,
+            nullptr, source, nullptr, output, this, &session);
+        CFRelease(source);
+        if (status != noErr) {
+            session = nullptr;
+            return false;
+        }
+        VTSessionSetProperty(session, kVTCompressionPropertyKey_RealTime, kCFBooleanFalse);
+        VTSessionSetProperty(session, kVTCompressionPropertyKey_ProfileLevel, spec.hevc ? kVTProfileLevel_HEVC_Main_AutoLevel : kVTProfileLevel_H264_High_AutoLevel);
+        VTSessionSetProperty(session, kVTCompressionPropertyKey_AllowFrameReordering, spec.reorder ? kCFBooleanTrue : kCFBooleanFalse);
+        property(session, kVTCompressionPropertyKey_AverageBitRate, spec.bitrate);
+        {
+            const int64_t bytes = int64_t(spec.bitrate) * 10 / 7 / 8, seconds = 1;
+            CFNumberRef limit[2] = {CFNumberCreate(nullptr, kCFNumberSInt64Type, &bytes), CFNumberCreate(nullptr, kCFNumberSInt64Type, &seconds)};
+            CFArrayRef limits = CFArrayCreate(nullptr, reinterpret_cast<const void**>(limit), 2, &kCFTypeArrayCallBacks);
+            VTSessionSetProperty(session, kVTCompressionPropertyKey_DataRateLimits, limits);
+            CFRelease(limits);
+            CFRelease(limit[0]);
+            CFRelease(limit[1]);
+        }
+        property(session, kVTCompressionPropertyKey_MaxKeyFrameInterval, spec.keyInterval);
+        property(session, kVTCompressionPropertyKey_ExpectedFrameRate, int32_t(spec.fps + 0.5));
+        const Color& c = spec.color;
+        CFStringRef primaries = c.known ? CVColorPrimariesGetStringForIntegerCodePoint(c.primaries) : nullptr;
+        CFStringRef transfer = c.known ? CVTransferFunctionGetStringForIntegerCodePoint(c.transfer) : nullptr;
+        CFStringRef matrix = c.known ? CVYCbCrMatrixGetStringForIntegerCodePoint(c.matrix) : nullptr;
+        VTSessionSetProperty(session, kVTCompressionPropertyKey_ColorPrimaries, primaries ? primaries : kCVImageBufferColorPrimaries_ITU_R_709_2);
+        VTSessionSetProperty(session, kVTCompressionPropertyKey_TransferFunction, transfer ? transfer : kCVImageBufferTransferFunction_ITU_R_709_2);
+        VTSessionSetProperty(session, kVTCompressionPropertyKey_YCbCrMatrix, matrix ? matrix : kCVImageBufferYCbCrMatrix_ITU_R_709_2);
+        VTCompressionSessionPrepareToEncodeFrames(session);
+        return true;
+    }
+
+    bool rebuild() {
+        {
+            std::unique_lock<std::mutex> hold(lock);
+            drained.wait_for(hold, std::chrono::seconds(1), [&] { return pending <= 0; });
+        }
+        dropSession();
+        std::vector<Held*> again;
+        {
+            std::lock_guard<std::mutex> hold(lock);
+            pending = 0;
+            again.swap(flight);
+        }
+        std::sort(again.begin(), again.end(), [](const Held* a, const Held* b) { return a->pts < b->pts; });
+        bool ok = createSession();
+        forceKey = true;
+        for (Held* held : again) {
+            ok = ok && encodeOne(held->buffer, held->pts, held->duration) == noErr;
+            CVPixelBufferRelease(held->buffer);
+            delete held;
+        }
+        return ok;
+    }
+
+    static void output(void* self, void* frame, OSStatus status, VTEncodeInfoFlags, CMSampleBufferRef sample) {
         auto* e = static_cast<Impl*>(self);
+        auto* held = static_cast<Held*>(frame);
+        bool known = false;
+        {
+            std::lock_guard<std::mutex> hold(e->lock);
+            --e->pending;
+            auto it = std::find(e->flight.begin(), e->flight.end(), held);
+            known = it != e->flight.end();
+            if (known && status != kVTInvalidSessionErr) e->flight.erase(it);
+        }
+        e->drained.notify_all();
+        if (!known || status == kVTInvalidSessionErr) return;
+        CVPixelBufferRelease(held->buffer);
+        delete held;
         if (status != noErr || !sample) {
             std::lock_guard<std::mutex> hold(e->lock);
             e->failed = true;
@@ -149,12 +247,56 @@ struct VideoEncoder::Impl {
         e->packets.push_back(std::move(packet));
     }
 
+    OSStatus encodeOne(CVPixelBufferRef buffer, int64_t pts, int64_t duration) {
+        if (!session) return kVTInvalidSessionErr;
+        {
+            std::unique_lock<std::mutex> hold(lock);
+            if (!drained.wait_for(hold, std::chrono::seconds(1), [&] { return pending < 32; })) {
+                hold.unlock();
+                VTCompressionSessionCompleteFrames(session, kCMTimeInvalid);
+                hold.lock();
+            }
+            ++pending;
+        }
+        CFMutableDictionaryRef options = nullptr;
+        if (forceKey) {
+            options = CFDictionaryCreateMutable(nullptr, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+            CFDictionarySetValue(options, kVTEncodeFrameOptionKey_ForceKeyFrame, kCFBooleanTrue);
+        }
+        auto* held = new Held{CVPixelBufferRetain(buffer), pts, duration};
+        {
+            std::lock_guard<std::mutex> hold(lock);
+            flight.push_back(held);
+        }
+        OSStatus status = VTCompressionSessionEncodeFrame(session, buffer, CMTimeMake(pts, int32_t(spec.timescale)), CMTimeMake(duration, int32_t(spec.timescale)), options, held, nullptr);
+        if (options) CFRelease(options);
+        if (status != noErr) {
+            bool mine = false;
+            {
+                std::lock_guard<std::mutex> hold(lock);
+                --pending;
+                auto it = std::find(flight.begin(), flight.end(), held);
+                mine = it != flight.end();
+                if (mine) flight.erase(it);
+            }
+            if (mine) {
+                CVPixelBufferRelease(held->buffer);
+                delete held;
+            }
+        } else {
+            forceKey = false;
+        }
+        return status;
+    }
+
     bool submit(CVPixelBufferRef buffer, int64_t pts, int64_t duration) {
-        OSStatus status = VTCompressionSessionEncodeFrame(session, buffer, CMTimeMake(pts, int32_t(spec.timescale)), CMTimeMake(duration, int32_t(spec.timescale)), nullptr, nullptr, nullptr);
+        OSStatus status = encodeOne(buffer, pts, duration);
+        if (status == kVTInvalidSessionErr && rebuild()) status = encodeOne(buffer, pts, duration);
         return status == noErr;
     }
 
     bool submitI420(const uint8_t* data, int64_t pts, int64_t duration) {
+        if (!session && !rebuild()) return false;
         CVPixelBufferPoolRef pool = VTCompressionSessionGetPixelBufferPool(session);
         CVPixelBufferRef buffer = nullptr;
         if (!pool || CVPixelBufferPoolCreatePixelBuffer(nullptr, pool, &buffer) != kCVReturnSuccess) return false;
@@ -228,43 +370,7 @@ std::unique_ptr<VideoEncoder> VideoEncoder::open(const EncodeSpec& spec, std::st
         return std::move(encoder);
     };
     if (spec.software) return software();
-    CFMutableDictionaryRef source = CFDictionaryCreateMutable(nullptr, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
-    number(source, kCVPixelBufferPixelFormatTypeKey, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange);
-    number(source, kCVPixelBufferWidthKey, spec.width);
-    number(source, kCVPixelBufferHeightKey, spec.height);
-    CFMutableDictionaryRef surface = CFDictionaryCreateMutable(nullptr, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
-    CFDictionarySetValue(source, kCVPixelBufferIOSurfacePropertiesKey, surface);
-    CFRelease(surface);
-    OSStatus status = VTCompressionSessionCreate(nullptr, spec.width, spec.height, e.spec.hevc ? kCMVideoCodecType_HEVC : kCMVideoCodecType_H264,
-        nullptr, source, nullptr, Impl::output, &e, &e.session);
-    CFRelease(source);
-    if (status != noErr) {
-        e.session = nullptr;
-        return software();
-    }
-    VTSessionSetProperty(e.session, kVTCompressionPropertyKey_RealTime, kCFBooleanFalse);
-    VTSessionSetProperty(e.session, kVTCompressionPropertyKey_ProfileLevel, e.spec.hevc ? kVTProfileLevel_HEVC_Main_AutoLevel : kVTProfileLevel_H264_High_AutoLevel);
-    VTSessionSetProperty(e.session, kVTCompressionPropertyKey_AllowFrameReordering, spec.reorder ? kCFBooleanTrue : kCFBooleanFalse);
-    property(e.session, kVTCompressionPropertyKey_AverageBitRate, spec.bitrate);
-    {
-        const int64_t bytes = int64_t(spec.bitrate) * 10 / 7 / 8, seconds = 1;
-        CFNumberRef limit[2] = {CFNumberCreate(nullptr, kCFNumberSInt64Type, &bytes), CFNumberCreate(nullptr, kCFNumberSInt64Type, &seconds)};
-        CFArrayRef limits = CFArrayCreate(nullptr, reinterpret_cast<const void**>(limit), 2, &kCFTypeArrayCallBacks);
-        VTSessionSetProperty(e.session, kVTCompressionPropertyKey_DataRateLimits, limits);
-        CFRelease(limits);
-        CFRelease(limit[0]);
-        CFRelease(limit[1]);
-    }
-    property(e.session, kVTCompressionPropertyKey_MaxKeyFrameInterval, spec.keyInterval);
-    property(e.session, kVTCompressionPropertyKey_ExpectedFrameRate, int32_t(spec.fps + 0.5));
-    const Color& c = spec.color;
-    CFStringRef primaries = c.known ? CVColorPrimariesGetStringForIntegerCodePoint(c.primaries) : nullptr;
-    CFStringRef transfer = c.known ? CVTransferFunctionGetStringForIntegerCodePoint(c.transfer) : nullptr;
-    CFStringRef matrix = c.known ? CVYCbCrMatrixGetStringForIntegerCodePoint(c.matrix) : nullptr;
-    VTSessionSetProperty(e.session, kVTCompressionPropertyKey_ColorPrimaries, primaries ? primaries : kCVImageBufferColorPrimaries_ITU_R_709_2);
-    VTSessionSetProperty(e.session, kVTCompressionPropertyKey_TransferFunction, transfer ? transfer : kCVImageBufferTransferFunction_ITU_R_709_2);
-    VTSessionSetProperty(e.session, kVTCompressionPropertyKey_YCbCrMatrix, matrix ? matrix : kCVImageBufferYCbCrMatrix_ITU_R_709_2);
-    VTCompressionSessionPrepareToEncodeFrames(e.session);
+    if (!e.createSession()) return software();
     return encoder;
 }
 
@@ -289,9 +395,19 @@ bool VideoEncoder::encodeSurface(void* surface, int64_t pts, int64_t duration) {
 
 const char* VideoEncoder::backend() const { return impl->backend; }
 
+bool VideoEncoder::interpolating() const { return impl->soft && impl->soft->interpolating(); }
+
+std::string VideoEncoder::interpolationError() const { return impl->soft ? impl->soft->interpolationError() : std::string(); }
+
 bool VideoEncoder::finish() {
     if (impl->soft) return impl->soft->finish(impl->keep());
-    OSStatus status = VTCompressionSessionCompleteFrames(impl->session, kCMTimeInvalid);
+    OSStatus status = impl->session ? VTCompressionSessionCompleteFrames(impl->session, kCMTimeInvalid) : kVTInvalidSessionErr;
+    bool lost = false;
+    {
+        std::lock_guard<std::mutex> hold(impl->lock);
+        lost = !impl->flight.empty();
+    }
+    if ((status == kVTInvalidSessionErr || lost) && impl->rebuild()) status = VTCompressionSessionCompleteFrames(impl->session, kCMTimeInvalid);
     std::lock_guard<std::mutex> hold(impl->lock);
     return status == noErr && !impl->failed;
 }

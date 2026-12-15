@@ -102,13 +102,14 @@ class StylizeEffectsTest {
     float2 c = center * size;
     float length_ = max(reach, 0.0);
     float sum = 0.0;
-    for (int i = 0; i < 48; i++) {
+    int step = clamp(int(amDivisor + 0.5), 1, 48);
+    for (int i = 0; i < 48; i += step) {
         float t = float(i) / 47.0;
         half4 s = image.eval(c + (coord - c) * (1.0 - length_ * t / (1.0 + length_)));
         float l = s.a > 0.0 ? luma(float3(s.rgb) / float(s.a)) * float(s.a) : 0.0;
         sum += max(l - threshold, 0.0) / max(1.0 - threshold, 0.001) * (1.0 - t);
     }
-    float g = clamp(sum / 24.0 * intensity * float(color.a), 0.0, 1.0);
+    float g = clamp(sum / (24.0 / float(step)) * intensity * float(color.a), 0.0, 1.0);
     float a = float(src.a);
     float3 base = a > 0.0 ? float3(src.rgb) / a : float3(0.0);
     float3 light = float3(color.rgb) * g;

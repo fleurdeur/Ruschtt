@@ -8,6 +8,7 @@
 #include "h2645_parse.h"
 #include "h264data.h"
 #include "h264_ps.h"
+#include "h274.h"
 #include "golomb.h"
 #include "mpegutils.h"
 #include "rectangle.h"
@@ -745,6 +746,9 @@ static int finalize_frame(H264Context *h, AVFrame *dst, H264Picture *out, int *g
 
             av_image_copy(dst_data, linesizes, src_data, linesizes,
                           f->format, f->width, f->height>>1);
+
+            if (out->needs_fg && (!out->fg || ff_h274_apply_film_grain(out->f_grain, out->f, out->fg) < 0))
+                out->needs_fg = 0;
         }
 
         ret = output_frame(h, dst, out);

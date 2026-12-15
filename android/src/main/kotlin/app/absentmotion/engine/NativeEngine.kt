@@ -70,6 +70,7 @@ class NativeEngine(internal val backend: Backend) : AutoCloseable {
         handle, target, timeMs, scale, dx, dy, background, selectedId, handles,
         view.pixels, view.divisor, view.sampleDivisor, view.gridSpacing, view.solo, view.soloIds.takeIf { it.isNotEmpty() }?.toLongArray(),
         view.guides.flatMap { listOf(if (it.vertical) 1f else 0f, it.at, if (it.wide) 1f else 0f) }.toFloatArray(), view.refPx,
+        view.shutterOff,
     )
 
     fun setCameraView(on: Boolean) = nativeSetCameraView(handle, on)
@@ -107,6 +108,8 @@ class NativeEngine(internal val backend: Backend) : AutoCloseable {
 
     fun setPreviewDivisor(divisor: Int) = nativeSetPreviewDivisor(handle, divisor)
 
+    fun setMemoryTight(tight: Boolean) = nativeSetMemoryTight(handle, tight)
+
     fun shapeIcon(xml: String, size: Int, color: Int): ByteArray? = nativeShapeIcon(handle, xml.toByteArray(), size, color)
 
     fun setModel(uri: String, mesh: app.absentmotion.media.Mesh?): Boolean =
@@ -123,14 +126,11 @@ class NativeEngine(internal val backend: Backend) : AutoCloseable {
             System.loadLibrary("amengine")
         }
 
-        // Rust core first (rust/ruschtt-core, port of shared/cpp/easing.cpp);
-        // the C++ amengine implementation remains the fallback/reference.
-        fun ease(easing: String, us: FloatArray): FloatArray = RuschttRust.ease(easing, us) ?: nativeEase(easing, us)
+        fun ease(easing: String, us: FloatArray): FloatArray = nativeEase(easing, us)
 
-        fun blipTimes(text: String, speed: Float, pause: Float, every: Int): FloatArray =
-            RuschttRust.blipTimes(text, speed, pause, every) ?: nativeBlipTimes(text.toByteArray(), speed, pause, every)
+        fun blipTimes(text: String, speed: Float, pause: Float, every: Int): FloatArray = nativeBlipTimes(text.toByteArray(), speed, pause, every)
 
-        fun ease(easing: String, u: Float): Float = if (easing.isEmpty()) u else ease(easing, floatArrayOf(u))[0]
+        fun ease(easing: String, u: Float): Float = if (easing.isEmpty()) u else nativeEase(easing, floatArrayOf(u))[0]
 
         fun captionCpuLevel(): Int = nativeCaptionCpuLevel()
 
@@ -180,7 +180,7 @@ class NativeEngine(internal val backend: Backend) : AutoCloseable {
         @JvmStatic private external fun nativeRenderScene(
             engine: Long, target: Long, timeMs: Double, scale: Float, dx: Float, dy: Float, background: Int,
             selectedId: Long, handles: Int, pixels: Boolean, pixelDivisor: Int, sampleDivisor: Int, gridSpacing: Float, solo: Int, soloIds: LongArray?,
-            guides: FloatArray, refPx: Float,
+            guides: FloatArray, refPx: Float, shutterOff: Boolean,
         ): Int
         @JvmStatic private external fun nativeSetCameraView(engine: Long, on: Boolean)
         @JvmStatic private external fun nativeSetAccurateBlur(engine: Long, on: Boolean)
@@ -205,6 +205,7 @@ class NativeEngine(internal val backend: Backend) : AutoCloseable {
         @JvmStatic private external fun nativeStill(engine: Long, timeMs: Double, width: Int, height: Int): ByteArray?
         @JvmStatic private external fun nativePreviewStill(engine: Long, timeMs: Double, width: Int, height: Int, accurateBlur: Boolean): ByteArray?
     @JvmStatic private external fun nativeSetPreviewDivisor(engine: Long, divisor: Int)
+        @JvmStatic private external fun nativeSetMemoryTight(engine: Long, tight: Boolean)
         @JvmStatic private external fun nativeShapeIcon(engine: Long, xml: ByteArray, size: Int, color: Int): ByteArray?
         @JvmStatic private external fun nativeSetModel(uri: ByteArray, positions: FloatArray?, normals: FloatArray?, uvs: FloatArray?,
                                                       colors: IntArray?, triangles: IntArray?, slots: IntArray?, twoSided: Boolean,

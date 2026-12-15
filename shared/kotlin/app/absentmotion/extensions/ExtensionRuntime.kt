@@ -103,6 +103,51 @@ object ExtensionRuntime {
         }
     }
 
+    /**
+     * A settings override declared by an extension. Extensions describe intent
+     * through properties; the app validates every key against its own allow-list
+     * before anything is applied, so a bundle can never reach a property the
+     * manifest does not grant through one of the `settings.write` /
+     * `project.settings` capabilities.
+     */
+    fun settingOverrides(): Map<String, String> {
+        val state = loaded() ?: return emptyMap()
+        val out = LinkedHashMap<String, String>()
+        for (extension in state.installed) {
+            if (!extension.enabled) continue
+            val caps = extension.manifest.capabilities
+            if ("settings.write" !in caps && "project.settings" !in caps) continue
+            for (prop in extension.manifest.properties) {
+                if (!prop.id.startsWith("setting.")) continue
+                val key = prop.id.removePrefix("setting.")
+                if (!key.matches(Regex("[A-Za-z][A-Za-z0-9.]{0,63}"))) continue
+                out[key] = state.values[extension.id to prop.id] ?: prop.default
+            }
+        }
+        return out
+    }
+
+    /**
+     * Timeline visual overrides. A bundle may restyle or re-animate the timeline
+     * itself (`timeline.tracks`) without touching playback logic.
+     */
+    fun timelineStyle(): JSONObject? {
+        val state = loaded() ?: return null
+        for (extension in state.installed) {
+            if (!extension.enabled || "timeline.tracks" !in extension.manifest.capabilities) continue
+            val values = state.values
+            val rows = extension.property("rows")?.let { it.number(values[extension.id to it.id]).toInt() }
+            val density = extension.property("density")?.let { it.choice(values[extension.id to it.id]) }
+            val accent = extension.property("accent")?.let { it.value(values[extension.id to it.id]) }
+            if (rows == null && density == null && accent == null) continue
+            return JSONObject()
+                .put("rows", rows ?: 0)
+                .put("density", density ?: "")
+                .put("accent", accent ?: "")
+        }
+        return null
+    }
+
     fun theme(base: Palette): Palette {
         val css = loaded()?.themeCss.orEmpty()
         return if (css.isBlank()) base else ExtensionCss.apply(base, css)

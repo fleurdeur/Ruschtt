@@ -383,7 +383,10 @@ private fun DrawScope.drawGraph(g: Geo, samples: FloatArray, handles: List<Easin
     drawPath(path, Am.Accent, style = Stroke(8f, cap = StrokeCap.Round, join = StrokeJoin.Round))
     drawCircle(Am.Accent, 8f, Offset(left, bottom))
     drawCircle(Am.Accent, 8f, Offset(right, top))
-    if (showHandles) for (h in handles) drawCircle(if (h.param) Yellow else Am.OnDark, 33.5f, Offset(g.x(h.x), g.y(h.y)))
+    if (showHandles) {
+    val handleRadius = minOf(19f, 6.5.dp.toPx() / g.k)
+    for (h in handles) drawCircle(if (h.param) Yellow else Am.OnDark, handleRadius, Offset(g.x(h.x), g.y(h.y)))
+    }
 }
 
 @Composable

@@ -63,6 +63,9 @@ data class ExtensionProperty(
     companion object {
         private const val MAX_VALUE = 512
 
+        /** A selector can describe every blend mode or easing curve in the app. */
+        private const val MAX_CHOICES = 64
+
         fun parse(json: JSONObject): ExtensionProperty {
             val id = json.optString("id").trim()
             require(id.matches(Regex("[A-Za-z][A-Za-z0-9_.-]{0,47}"))) { "bad property id: $id" }
@@ -73,7 +76,7 @@ data class ExtensionProperty(
             if (kind == ExtensionPropertyKind.Choice) {
                 require(options.isNotEmpty()) { "$id: choice needs options" }
                 require(options.size == values.size) { "$id: options and values differ in length" }
-                require(options.size <= 24) { "$id: too many choices" }
+                require(options.size <= MAX_CHOICES) { "$id: too many choices" }
             }
             val rawDefault = when (kind) {
                 ExtensionPropertyKind.Toggle -> json.optBoolean("default", true).toString()
@@ -107,8 +110,32 @@ data class ExtensionManifest(
 
     companion object {
         const val SCHEMA = 1
-        private val KnownCapabilities = setOf(
+
+        /** Capabilities are cheap to check, so allow a bundle to describe its full surface. */
+        const val MAX_CAPABILITIES = 32
+
+        /** Enough for a complete effect, preset or property panel. */
+        const val MAX_PROPERTIES = 64
+
+        /**
+         * Capabilities an extension may declare. Every entry here is a
+         * declaration-only grant: the app decides what to do with it and never
+         * executes extension-supplied code. Adding a capability only widens what
+         * their manifest can describe, never what it can run.
+         */
+        val KnownCapabilities: Set<String> = linkedSetOf(
+            // Original surface.
             "timeline.follow", "theme.css", "icons.home", "effects.custom", "layout.tools", "automation.safe",
+            // Project and document settings.
+            "project.settings", "project.read", "project.write",
+            // Composition and effect surface.
+            "effects.parameters", "effects.stack", "effects.presets", "effects.browse",
+            // Timeline and layer surface.
+            "timeline.read", "timeline.write", "timeline.markers", "timeline.tracks", "layers.read", "layers.write",
+            // Broad property surface: any animatable property in the scene.
+            "properties.read", "properties.write", "properties.animate",
+            // App-wide behaviour and presentation.
+            "settings.read", "settings.write", "palette.custom", "shortcuts.custom", "workspace.layout",
         )
 
         fun parse(json: JSONObject): ExtensionManifest {
@@ -120,10 +147,10 @@ data class ExtensionManifest(
             require(name.isNotBlank()) { "extension name is empty" }
             val category = ExtensionCategory.of(json.optString("category")) ?: error("unknown extension category")
             val capabilities = json.optJSONArray("capabilities").strings()
-            require(capabilities.size <= 8) { "too many capabilities" }
+            require(capabilities.size <= MAX_CAPABILITIES) { "too many capabilities" }
             require(capabilities.all { it in KnownCapabilities }) { "unknown extension capability" }
             val props = json.optJSONArray("properties") ?: JSONArray()
-            require(props.length() <= 24) { "too many extension properties" }
+            require(props.length() <= MAX_PROPERTIES) { "too many extension properties" }
             val parsed = List(props.length()) { ExtensionProperty.parse(props.getJSONObject(it)) }
             require(parsed.map { it.id }.toSet().size == parsed.size) { "duplicate extension property" }
             return ExtensionManifest(

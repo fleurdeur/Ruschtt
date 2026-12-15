@@ -271,7 +271,7 @@ private:
             return found == fMasks.end() ? nullptr : found->second;
         };
     }
-    int frame(Target*, int64_t presentTimeNs, bool sync, const std::function<void(SkCanvas*)>& paint);
+    int frame(Target*, int64_t presentTimeNs, bool sync, const std::function<void(SkCanvas*)>& paint, double timeMs);
     bool grab(int width, int height, const std::function<void(SkCanvas*)>& paint, std::vector<uint8_t>* rgba);
     bool readSurface(SkSurface* surface, const SkImageInfo& out, bool tidy, std::vector<uint8_t>* rgba);
     bool offscreen(int width, int height, bool premultiplied, const std::function<void(SkCanvas*)>& paint,
@@ -570,6 +570,7 @@ bool EngineImpl::initGl(std::string* error) {
     if (!PipelineDir().empty()) glOptions.fPersistentCache = &gDiskPipelines;
     fGanesh = GrDirectContexts::MakeGL(gl, glOptions);
     if (!fGanesh) { *error = "Ganesh OpenGL context creation failed"; return false; }
+    fGanesh->setResourceCacheLimit(size_t(192) << 20);
     fInfo = std::string("{\"backend\":\"gl\",\"device\":\"") + Printable((const char*)glGetString(GL_RENDERER)) +
             "\",\"vendor\":\"" + Printable((const char*)glGetString(GL_VENDOR)) + "\",\"api\":\"" +
             Printable((const char*)glGetString(GL_VERSION)) + "\",\"displayTiming\":" + (fPresentationTime && recordable ? "true" : "false") +
@@ -625,6 +626,7 @@ bool EngineImpl::init(std::string* error) {
         LOGE("%s at Vulkan %u.%u", error->c_str(), VK_API_VERSION_MAJOR(version), VK_API_VERSION_MINOR(version));
     }
     if (!ready) return false;
+    if (fGanesh) fGanesh->setResourceCacheLimit(size_t(192) << 20);
 
     LOGI("engine ready: %s", fInfo.c_str());
     return true;
@@ -1093,7 +1095,9 @@ bool EngineImpl::setPicture(const std::string& uri, int64_t layerId, AHardwareBu
 
 bool EngineImpl::setVideoFrame(const std::string& uri, int64_t layerId, int64_t pts, AHardwareBuffer* buffer, int colorStandard, int colorRange, const FrameCrop& crop) {
     const auto key = std::make_pair(uri, layerId);
-    auto image = buffer ? this->copyFrame(buffer, true, colorStandard, colorRange, crop, &key) : nullptr;
+    AHardwareBuffer_Desc desc{};
+    if (buffer) AHardwareBuffer_describe(buffer, &desc);
+    auto image = buffer ? this->copyFrame(buffer, desc.format != AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM || !(desc.usage & AHARDWAREBUFFER_USAGE_CPU_WRITE_MASK), colorStandard, colorRange, crop, &key) : nullptr;
     if (!image) return false;
     auto& slot = fVideoFrames[{uri, layerId}];
     slot.frames[pts] = std::move(image);
@@ -1320,12 +1324,16 @@ int EngineImpl::renderScene(Target* target, double timeMs, float scale, float dx
     return this->frame(target, 0, false, [&](SkCanvas* canvas) {
         const LayerEffects fx = this->layerEffects();
         SetFastShutterBlur(!fAccurateBlur);
+        SetShutterOff(view.shutterOff);
         SetPreviewDivisor(view.sampleDivisor);
+        SetShutterDivisor(view.pixelDivisor);
         RenderPreview(canvas, target->width, target->height, fScene, timeMs, scale, dx, dy, background,
                       selectedId, handles, view, fCameraView, this->pictures(), fx);
         SetPreviewDivisor(1);
+        SetShutterDivisor(1);
+        SetShutterOff(false);
         SetFastShutterBlur(false);
-    });
+    }, timeMs);
 }
 
 int EngineImpl::renderFrame(Target* target, double timeMs, uint32_t background, int64_t presentTimeNs) {
@@ -1336,7 +1344,7 @@ int EngineImpl::renderFrame(Target* target, double timeMs, uint32_t background, 
         canvas->scale((float)target->width / fScene.width, (float)target->height / fScene.height);
         const LayerEffects fx = this->layerEffects();
         DrawScene(canvas, fScene, timeMs, this->pictures(), &fx);
-    });
+    }, timeMs);
 }
 
 SkSurface* EngineImpl::bufferSurface(AHardwareBuffer* buffer) {
@@ -1437,7 +1445,7 @@ void EngineImpl::releaseBuffers() {
 void EngineImpl::flushPartial() {
     if (!fGraphite || fGpuFailed) return;
     thread_local int breaks = 0;
-    if (++breaks % 8 != 0) return;
+    if (++breaks % (MemoryTight() ? 1 : 4) != 0) return;
     std::unique_ptr<skgpu::graphite::Recording> recording = fRecorder->snap();
     if (!recording) return;
     if (!fGraphite->insertRecording({recording.get()}) || !fGraphite->submit(skgpu::graphite::SyncToCpu::kNo)) {
@@ -1453,10 +1461,16 @@ void EngineImpl::syncPipelines() {
 }
 
 void EngineImpl::trim() {
+    if (fGanesh) fGanesh->setResourceCacheLimit(MemoryTight() ? (size_t(64) << 20) : (size_t(192) << 20));
     fTrails.clear();
+    fPictures.clear();
+    fMasks.clear();
+    fVideoFrames.clear();
+    fMosh.clear();
+    ClearModels();
     fEffects.forgetHeld();
+    fEffects.forgetStatics();
     fUploads.clear();
-    for (auto& [key, video] : fVideoFrames) video.flows.clear();
     while (!fImported.empty()) this->forgetImported(fImported.begin()->first);
     this->syncPipelines();
     if (fGanesh && !fGpuFailed) {
@@ -1552,8 +1566,10 @@ bool EngineImpl::previewStill(double timeMs, int width, int height, bool accurat
         canvas->scale((float)width / fScene.width, (float)height / fScene.height);
         const LayerEffects fx = this->layerEffects();
         SetFastShutterBlur(!accurateBlur);
+        SetShutterOff(false);
         DrawScene(canvas, fScene, timeMs, this->pictures(), &fx);
         SetFastShutterBlur(false);
+        SetShutterOff(false);
     }, rgba);
     SetFastShutterBlur(false);
     return made;
@@ -1698,7 +1714,7 @@ int EngineImpl::failGpu(Target* target) {
 }
 
 int EngineImpl::frame(Target* target, int64_t presentTimeNs, bool sync,
-                      const std::function<void(SkCanvas*)>& paint) {
+                      const std::function<void(SkCanvas*)>& paint, double timeMs) {
     if (fGpuFailed || !target || std::none_of(fTargets.begin(), fTargets.end(),
             [&](const auto& t) { return t.get() == target; }) || (this->gl() ? target->eglSurface == EGL_NO_SURFACE : !target->swapchain)) return -1000;
     if (presentTimeNs > 0 && !(this->gl() ? fPresentationTime != nullptr : fDisplayTiming)) {
@@ -1734,7 +1750,7 @@ int EngineImpl::frame(Target* target, int64_t presentTimeNs, bool sync,
     if (fBackend == Backend::kGraphite) {
         {
             SkAutoCanvasRestore restore(surface->getCanvas(), true);
-            const bool grabbing = fEffects.grabs(fScene.layers);
+            const bool grabbing = fEffects.grabs(fScene.layers, timeMs);
             sk_sp<SkSurface> layer = target->encoder || grabbing || fAccurateBlur ? SkSurfaces::RenderTarget(fRecorder.get(), surface->imageInfo()) : nullptr;
             if (layer) {
                 const std::function<void()> flush = [this] { this->flushPartial(); };

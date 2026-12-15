@@ -56,5 +56,5 @@
    "step": 1
   }
  ],
- "sksl": "uniform shader image;\nuniform float2 size;\nuniform float time;\nuniform float beat;\nuniform float beatTime;\nuniform float beatIndex;\nuniform float strength;\nuniform float decay;\nuniform float beats;\nuniform float offset;\nuniform float bpm;\nhalf4 main(float2 xy) {\n    float k = strength * beat;\n    if (k < 0.001) return image.eval(xy);\n    float2 c = size * 0.5;\n    half4 sum = half4(0.0);\n    for (int i = 0; i < 16; i++) {\n        sum += image.eval(c + (xy - c) * (1.0 - k * float(i) / 15.0));\n    }\n    return sum / 16.0;\n}\n"
+ "sksl": "uniform shader image;\nuniform float amDivisor;\nuniform float2 size;\nuniform float time;\nuniform float beat;\nuniform float beatTime;\nuniform float beatIndex;\nuniform float strength;\nuniform float decay;\nuniform float beats;\nuniform float offset;\nuniform float bpm;\nhalf4 main(float2 xy) {\n    float k = strength * beat;\n    if (k < 0.001) return image.eval(xy);\n    float2 c = size * 0.5;\n    half4 sum = half4(0.0);\n    int step = clamp(int(amDivisor + 0.5), 1, 16);\n    for (int i = 0; i < 16; i += step) {\n        sum += image.eval(c + (xy - c) * (1.0 - k * float(i) / 15.0));\n    }\n    return sum / (16.0 / float(step));\n}\n"
 }

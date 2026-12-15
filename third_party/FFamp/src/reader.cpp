@@ -44,6 +44,14 @@ const std::vector<uint8_t>& Reader::attachedPicture() const {
 
 bool Reader::readAlpha(const Track&, uint32_t, std::vector<uint8_t>&) { return false; }
 
+bool Reader::readHead(const Track& track, uint32_t index, uint8_t* out, size_t count) {
+    if (index >= track.samples.size() || count > track.samples[index].size) return false;
+    std::vector<uint8_t> whole(track.samples[index].size);
+    if (!read(track, index, whole.data())) return false;
+    std::copy_n(whole.begin(), count, out);
+    return true;
+}
+
 const Track* Reader::first(Kind kind) const {
     for (const Track& t : tracks()) if (t.kind == kind && !t.samples.empty()) return &t;
     return nullptr;

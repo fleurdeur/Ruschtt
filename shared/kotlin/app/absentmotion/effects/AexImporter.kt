@@ -25,7 +25,7 @@ object AexImporter {
     private const val STORE = "custom-effects.json"
     private const val FOLDER = "custom-effects"
 
-    data class Info(val name: String, val vendor: String, val version: String, val category: String, val url: String, val note: String)
+    data class Info(val name: String, val vendor: String, val version: String, val category: String, val url: String, val note: String, val matchName: String = "")
 
     data class Bundled(val id: String, val json: JSONObject, val file: File)
 
@@ -77,13 +77,16 @@ object AexImporter {
         runCatching { target.writeBytes(bytes) }
         append(context, JSONObject()
             .put("id", id).put("name", info.name).put("vendor", info.vendor).put("version", info.version)
-            .put("category", info.category).put("url", info.url).put("note", info.note).put("file", target.path))
+            .put("category", info.category).put("url", info.url).put("note", info.note).put("matchName", info.matchName).put("file", target.path))
         return custom(id, info, bytes.toString(Charsets.ISO_8859_1).take(16 shl 20))
     }
 
     /** Reads the PiPL resource from a PE32/PE32+ file.  Falls back to strings. */
     fun read(bytes: ByteArray, fileName: String): Info {
-        val piplText = if (bytes.size >= 2 && bytes[0] == 'M'.code.toByte() && bytes[1] == 'Z'.code.toByte()) pipl(bytes) else ""
+        val isPe = bytes.size >= 2 && bytes[0] == 'M'.code.toByte() && bytes[1] == 'Z'.code.toByte()
+        val piplData = if (isPe) piplData(bytes) else ByteArray(0)
+        val props = if (piplData.isNotEmpty()) parsePiplProps(piplData) else emptyMap()
+        val piplText = if (piplData.isNotEmpty()) piplData.toString(Charsets.ISO_8859_1) else ""
         val text = if (piplText.isNotBlank()) piplText + " " + bytes.toString(Charsets.ISO_8859_1) else bytes.toString(Charsets.ISO_8859_1)
         val raw = Regex("[ -~]{3,}").findAll(text).map { it.value }.toList()
         val stem = fileName.substringBeforeLast('.').ifBlank { "Imported AEX" }
@@ -91,23 +94,26 @@ object AexImporter {
         val cleanName = { value: String -> value.length in 3..48 && value.any(Char::isLetter) &&
             value.all { it.isLetterOrDigit() || it == ' ' || it == '-' || it == '_' || it == '.' } && noise.none { it in value.lowercase() } }
         val nameAt = raw.indexOfFirst { it.contains("eman") }
-        val name = raw.getOrNull(nameAt + 1)?.substringBefore("MIB8")?.substringBefore("8BIM")?.trim()?.takeIf(cleanName)
+        val name = props["name"]?.takeIf { it.isNotBlank() }
+            ?: raw.getOrNull(nameAt + 1)?.substringBefore("MIB8")?.substringBefore("8BIM")?.trim()?.takeIf(cleanName)
             ?: raw.firstOrNull { it.equals(stem, true) }
             ?: raw.firstOrNull { cleanName(it) && it.first().isUpperCase() }
             ?: stem
+        val matchName = props["eMNA"] ?: "" 
         val vendor = raw.firstOrNull { it.equals("Dragoy", true) || it.contains("dragoy", true) }
             ?: raw.firstOrNull { it.contains("studios", true) || it.contains("software", true) || it.contains("creative", true) }.orEmpty()
         val url = raw.firstOrNull { it.startsWith("http://") || it.startsWith("https://") }.orEmpty()
         val version = Regex("""\b\d+\.\d+(?:\.\d+)?\b""").find(fileName + " " + raw.joinToString(" "))?.value.orEmpty()
+        val categoryText = name + " " + (props["catg"] ?: "")
         val category = when {
-            name.contains("trace", true) || name.contains("contour", true) || name.contains("line", true) -> "trace"
-            name.contains("glow", true) || name.contains("light", true) -> "glow"
-            name.contains("blur", true) -> "blur"
-            name.contains("color", true) || name.contains("hue", true) -> "color"
-            name.contains("warp", true) || name.contains("distort", true) -> "distort"
+            categoryText.contains("trace", true) || categoryText.contains("contour", true) || categoryText.contains("line", true) -> "trace"
+            categoryText.contains("glow", true) || categoryText.contains("light", true) -> "glow"
+            categoryText.contains("blur", true) -> "blur"
+            categoryText.contains("color", true) || categoryText.contains("hue", true) -> "color"
+            categoryText.contains("warp", true) || categoryText.contains("distort", true) -> "distort"
             else -> "effect"
         }
-        return Info(name.trim(), vendor.trim(), version, category, url.trim(), if (text.isBlank()) "Name and strings only; no PiPL resource" else "PiPL resource read from AEX")
+        return Info(name.trim(), vendor.trim(), version, category, url.trim(), if (text.isBlank()) "Name and strings only; no PiPL resource" else "PiPL resource read from AEX", matchName.trim())
     }
 
     fun custom(id: String, info: Info, text: String): EffectDefinition {
@@ -163,11 +169,17 @@ object AexImporter {
             val entry = imported.optJSONObject(index) ?: return@mapNotNull null
             val id = entry.optString("id", "aex")
             val info = Info(entry.optString("name", "Imported AEX"), entry.optString("vendor"), entry.optString("version"),
-                entry.optString("category"), entry.optString("url"), entry.optString("note"))
+                entry.optString("category"), entry.optString("url"), entry.optString("note"), entry.optString("matchName"))
             val text = entry.optString("file").takeIf { it.isNotBlank() }?.let { path ->
                 runCatching { File(path).inputStream().use { it.readAtMost(16 shl 20) }.toString(Charsets.ISO_8859_1) }.getOrNull()
             }.orEmpty()
-            custom(id, info, text)
+            val mapped = info.matchName.takeIf { it.isNotBlank() }
+                ?.let { resolveMatchName(it, catalog.definitions.map { d -> d.id }) }
+                ?.let { mid -> catalog.definitions.firstOrNull { it.id == mid } }
+            if (mapped != null) mapped.copy(
+                category = "custom",
+                description = mapped.description + " Matched from AEX \"" + info.name + "\" (matchName " + info.matchName + ").",
+            ) else custom(id, info, text)
         }.distinctBy { it.id }
         if (extra.isEmpty()) return catalog
         return catalog.copy(definitions = catalog.definitions + extra.filter { def -> catalog.definitions.none { it.id == def.id } }, categoryNames = catalog.categoryNames + ("custom" to "Imported"))
@@ -182,10 +194,12 @@ object AexImporter {
         return found
     }
 
-    private fun pipl(bytes: ByteArray): String = runCatching {
+    private fun pipl(bytes: ByteArray): String = piplData(bytes).toString(Charsets.ISO_8859_1)
+
+    private fun piplData(bytes: ByteArray): ByteArray = runCatching {
         val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
         val pe = b.getInt(0x3c)
-        if (b.getInt(pe) != 0x00004550) return@runCatching ""
+        if (b.getInt(pe) != 0x00004550) return@runCatching ByteArray(0)
         val coff = pe + 4
         val sections = b.getShort(coff + 2).toInt() and 0xffff
         val optionalSize = b.getShort(coff + 16).toInt() and 0xffff
@@ -206,7 +220,7 @@ object AexImporter {
             }
             return null
         }
-        val base = offset(resourceRva) ?: return@runCatching ""
+        val base = offset(resourceRva) ?: return@runCatching ByteArray(0)
         val count = b.getShort(base + 12).toInt() and 0xffff
         fun name(field: Int, at: Int): String? {
             if ((field and 0x80000000.toInt()) == 0) return null
@@ -232,11 +246,67 @@ object AexImporter {
             val dataEntry = base + (b.getInt(langEntry + 4) and 0x7fffffff)
             val rva = b.getInt(dataEntry)
             val size = b.getInt(dataEntry + 4)
-            val dataOffset = offset(rva) ?: return@runCatching ""
-            return@runCatching String(bytes, dataOffset, size.coerceIn(0, bytes.size - dataOffset), Charsets.ISO_8859_1)
+            val dataOffset = offset(rva) ?: return@runCatching ByteArray(0)
+            return@runCatching bytes.copyOfRange(dataOffset, dataOffset + size.coerceIn(0, bytes.size - dataOffset))
         }
-        ""
-    }.getOrDefault("")
+        ByteArray(0)
+    }.getOrDefault(ByteArray(0))
+
+    /**
+     * Parses a PiPL resource's property table: big-endian count at +6, then
+     * 16-byte headers (byte-reversed 4-char key, value length at +12, data
+     * padded to a multiple of 4). Values for name/catg/eMNA are Pascal
+     * strings; kind is a reversed 4-char code. Keys are returned in their
+     * readable (un-reversed) form.
+     */
+    internal fun parsePiplProps(data: ByteArray): Map<String, String> {
+        if (data.size < 10) return emptyMap()
+        fun i32(at: Int): Int = ((data[at].toInt() and 0xff) shl 24) or ((data[at + 1].toInt() and 0xff) shl 16) or
+            ((data[at + 2].toInt() and 0xff) shl 8) or (data[at + 3].toInt() and 0xff)
+        val count = i32(6).coerceIn(0, 256)
+        val out = LinkedHashMap<String, String>()
+        var at = 10
+        repeat(count) {
+            if (at + 16 > data.size) return out
+            val key = String(charArrayOf(data[at + 3].toInt().toChar(), data[at + 2].toInt().toChar(), data[at + 1].toInt().toChar(), data[at].toInt().toChar()))
+            val len = i32(at + 12)
+            val valueAt = at + 16
+            if (len < 0 || valueAt + len > data.size) return out
+            val value = when (key) {
+                "kind" -> String(charArrayOf(
+                    data[valueAt + 3].toInt().toChar(), data[valueAt + 2].toInt().toChar(),
+                    data[valueAt + 1].toInt().toChar(), data[valueAt].toInt().toChar()))
+                else -> {
+                    val n = data[valueAt].toInt() and 0xff
+                    val take = minOf(n, len - 1).coerceAtLeast(0)
+                    String(data, valueAt + 1, take, Charsets.ISO_8859_1)
+                }
+            }
+            out[key] = value
+            at = valueAt + ((len + 3) and -4)
+        }
+        return out
+    }
+
+    private val matchNamePrefixes = listOf("adbe", "videocopilot", "redgiant", "borisfx", "genarts", "newblue", "pixelanarchy", "aescripts")
+
+    /**
+     * Resolves an AE matchName (e.g. "ADBE Gaussian Blur", "VIDEOCOPILOT OpticalFlares")
+     * to a Ruschtt definition id present in [ids], by normalized comparison
+     * against full ids, pack-prefixed ids and bare slugs.
+     */
+    internal fun resolveMatchName(matchName: String, ids: Iterable<String>): String? {
+        fun norm(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
+        var bare = norm(matchName)
+        for (prefix in matchNamePrefixes) if (bare.startsWith(prefix)) { bare = bare.removePrefix(prefix); break }
+        if (bare.isEmpty()) return null
+        return ids.firstOrNull { id ->
+            val full = norm(id)
+            val slug = norm(id.substringAfterLast('.'))
+            val unAe = slug.removePrefix("ae")
+            full == bare || slug == bare || unAe == bare || full == "nova$bare" || slug == "ae$bare"
+        }
+    }
 
     private fun digest(text: String): String =
         MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }

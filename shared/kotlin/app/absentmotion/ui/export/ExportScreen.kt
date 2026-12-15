@@ -222,6 +222,7 @@ import app.absentmotion.export.betterChoice
 import app.absentmotion.export.bitrateChoices
 import app.absentmotion.export.fitBitrate
 import app.absentmotion.export.channelsLabel
+import app.absentmotion.export.canBeClear
 import app.absentmotion.export.codecChoices
 import app.absentmotion.export.codecWarning
 import app.absentmotion.export.containerChoices
@@ -1247,6 +1248,9 @@ private fun VideoFields(
     }
     Field(stringResource(R.string.export_format)) { Segments(containerChoices(s, check), s.container, { it.label }, onReason) { onChange(withContainer(s, it, check)) } }
     Field(stringResource(R.string.export_codec)) { Segments(codecChoices(s, check), s.codec, { it.shortName }, onReason) { onChange(s.copy(codec = it)) } }
+    if (canBeClear(s.container, s.codec)) Field(stringResource(R.string.export_transparent_background)) {
+        ExportSwitch(s.transparent, { onChange(s.copy(transparent = it)) }, Am.OnNavy, Navy)
+    }
     FrameRateField(rates, s, onChange)
     SmoothingFields(scene, s, w, h, onChange, onReason, onHelp)
     val context = LocalContext.current
@@ -2302,4 +2306,16 @@ private fun PresetStill(scene: Scene, engine: EngineThread, modifier: Modifier) 
     Box(modifier, Alignment.Center) {
         picture?.let { Image(it, null, Modifier.fillMaxSize().padding(10.dp), contentScale = ContentScale.Fit) }
     }
+}
+
+@Composable
+private fun ExportSwitch(checked: Boolean, onChange: (Boolean) -> Unit, thumb: Color, track: Color) {
+    if (app.absentmotion.ui.editor.panels.NativeSwitch.draw?.invoke(checked, true, if (track.alpha < 1f) thumb else track, Modifier, onChange) == true) return
+    Switch(
+        checked, onChange,
+        colors = SwitchDefaults.colors(
+            checkedThumbColor = thumb, checkedTrackColor = track, checkedBorderColor = Color.Transparent,
+            uncheckedThumbColor = Am.Thumb, uncheckedTrackColor = Am.SwitchOff, uncheckedBorderColor = Color.Transparent,
+        ),
+    )
 }

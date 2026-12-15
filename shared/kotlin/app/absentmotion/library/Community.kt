@@ -199,8 +199,15 @@ enum class CommunityKind(
     Preset("preset", "presets", 1L shl 20),
     Effect("effect", "effects", AddedEffectMaxBytes.toLong()),
     Brush("brush", "brushes", app.absentmotion.brushes.BrushFileMaxBytes.toLong()),
-    Tool("tool", "tools", 2L shl 20)
+    Tool("tool", "tools", app.absentmotion.tools.custom.MAX_SIGNED_PACKAGE_BYTES),
+    Theme("theme", "themes", app.absentmotion.ui.theme.Themes.MAX_BYTES.toLong())
 }
+
+internal fun communityThemeText(file: File): String {
+    if (file.length() !in 1L..CommunityKind.Theme.maxBytes) throw CommunityDamagedException("Theme file exceeds size limit")
+    return file.readText().also { app.absentmotion.ui.theme.ThemeFile.parse(it) }
+}
+
 
 internal const val OfficialPackMaxBytes = 8L shl 20
 
@@ -301,7 +308,7 @@ internal fun safeLegacyCommunityPath(path: String, kind: CommunityKind): Boolean
     val prefix = when (kind) {
         CommunityKind.Bundle -> "xml/"
         CommunityKind.Preset -> "presets/"
-        CommunityKind.Effect, CommunityKind.Brush, CommunityKind.Tool -> return false
+        CommunityKind.Effect, CommunityKind.Brush, CommunityKind.Tool, CommunityKind.Theme -> return false
     }
     if (!path.startsWith(prefix)) return false
     val rest = path.removePrefix(prefix)
@@ -380,6 +387,7 @@ fun parseCommunityIndex(text: String, versionCode: Int): CommunityIndex {
             CommunityKind.Effect.id -> CommunityKind.Effect
             CommunityKind.Brush.id -> CommunityKind.Brush
             CommunityKind.Tool.id -> CommunityKind.Tool
+            CommunityKind.Theme.id -> CommunityKind.Theme
             else -> continue
         }
         val minVersion = obj.optInt("minVersion", 0)
@@ -388,7 +396,7 @@ fun parseCommunityIndex(text: String, versionCode: Int): CommunityIndex {
         if (!NAME_REGEX.matches(name)) continue
         val folder = "${kind.folder}/$name/"
         val file = obj.optString("file", "")
-        if (!safeCommunityPath(file, folder) || (kind == CommunityKind.Effect && !isAddedEffectFile(file)) || (kind == CommunityKind.Brush && !file.endsWith(".ambrush")) || (kind == CommunityKind.Tool && !file.endsWith(".amtool"))) continue
+        if (!safeCommunityPath(file, folder) || (kind == CommunityKind.Effect && !isAddedEffectFile(file)) || (kind == CommunityKind.Brush && !file.endsWith(".ambrush")) || (kind == CommunityKind.Tool && !file.endsWith(".amtool")) || (kind == CommunityKind.Theme && !file.endsWith(".json"))) continue
         val rawThumb = if (kind != CommunityKind.Bundle || obj.isNull("thumbnail")) "" else obj.optString("thumbnail", "")
         if (rawThumb.isNotEmpty() && !safeCommunityPath(rawThumb, folder)) continue
         val bytes = obj.optLong("bytes", -1L)
@@ -554,6 +562,9 @@ internal class CommunityClient(
 
     fun download(item: CommunityItem): File = download(item, preview = false)
 
+    fun themePreview(item: CommunityItem): app.absentmotion.ui.theme.Theme =
+        app.absentmotion.ui.theme.ThemeFile.parse(communityThemeText(download(item, preview = true)))
+
     private fun download(item: CommunityItem, preview: Boolean): File {
         if (item.minVersion > BuildConfig.VERSION_CODE) throw CommunityItemUnavailable()
         val folder = "${item.kind.folder}/${item.name}/"
@@ -566,6 +577,7 @@ internal class CommunityClient(
                 (item.kind != CommunityKind.Effect || isAddedEffectFile(item.file)) &&
                 (item.kind != CommunityKind.Brush || item.file.endsWith(".ambrush")) &&
                 (item.kind != CommunityKind.Tool || item.file.endsWith(".amtool")) &&
+                (item.kind != CommunityKind.Theme || item.file.endsWith(".json")) &&
                 item.bytes in 1..communityLimit(item.kind, item.file, item.official) &&
                 isSha256(item.sha256)
         }
@@ -575,7 +587,7 @@ internal class CommunityClient(
         val source = if (preview) CommunityFeed.source else communityDownloadSource(item)
         val dir = File(cacheDir, if (source == CommunityReleaseSource) "community/release-files" else "community/files")
         cacheWrite { if (!dir.isDirectory && !dir.mkdirs()) throw IOException() }
-        val target = if (item.kind == CommunityKind.Effect || item.kind == CommunityKind.Brush || item.kind == CommunityKind.Tool) File(dir, "${item.kind.id}-${item.sha256}.${item.file.substringAfterLast('.')}")
+        val target = if (item.kind == CommunityKind.Effect || item.kind == CommunityKind.Brush || item.kind == CommunityKind.Tool || item.kind == CommunityKind.Theme) File(dir, "${item.kind.id}-${item.sha256}.${item.file.substringAfterLast('.')}")
             else File(dir, "${item.name}.${if (item.file.endsWith(".absproj")) "absproj" else "xml"}")
         return synchronized(downloads.getOrPut(target.absolutePath) { Any() }) { fetch(item, target, source) }
     }
@@ -674,13 +686,14 @@ private fun bundleScene(file: File, root: File): Scene? {
     return Importer(store, access = MediaAccess.forPhone(root)).import { file.inputStream() }.singleOrNull()?.let { store.load(it.id) }
 }
 
-fun addCommunityPreset(file: File, store: PresetStore, access: MediaAccess): String {
+fun addCommunityPreset(file: File, store: PresetStore, access: MediaAccess, migration: app.absentmotion.compat.EffectMigration? = null): String {
     if (!file.isFile) throw IllegalArgumentException("Preset file does not exist")
     val size = file.length()
     if (size <= 0L || size > CommunityKind.Preset.maxBytes) {
         throw IllegalArgumentException("Preset file exceeds size limit")
     }
-    val scene = communityScene(file, access)
+    val parsed = communityScene(file, access)
+    val scene = migration?.migrate(parsed)?.scene ?: parsed
     if (scene.node.name != "scene" || scene.layers.isEmpty()) {
         throw IllegalArgumentException("Preset does not contain any layers")
     }

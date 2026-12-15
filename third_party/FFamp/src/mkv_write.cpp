@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cerrno>
 #include <cstring>
 #include "portable.h"
 
@@ -21,6 +22,7 @@ const uint32_t kVideo = 0xE0, kPixelWidth = 0xB0, kPixelHeight = 0xBA, kAudio = 
 const uint32_t kColour = 0x55B0, kMatrix = 0x55B1, kRange = 0x55B9, kTransfer = 0x55BA, kPrimaries = 0x55BB, kProjection = 0x7670, kPoseRoll = 0x7675;
 const uint32_t kTags = 0x1254C367, kTag = 0x7373, kTargets = 0x63C0, kSimpleTag = 0x67C8, kTagName = 0x45A3, kTagString = 0x4487;
 const uint32_t kCluster = 0x1F43B675, kTimestamp = 0xE7, kSimpleBlock = 0xA3, kBlockGroup = 0xA0, kBlock = 0xA1, kDiscardPadding = 0x75A2;
+const uint32_t kAlphaMode = 0x53C0, kReferenceBlock = 0xFB, kBlockAdditions = 0x75A1, kBlockMore = 0xA6, kBlockAddId = 0xEE, kBlockAdditional = 0xA5;
 const uint32_t kCues = 0x1C53BB6B, kCuePoint = 0xBB, kCueTime = 0xB3, kCueTrackPositions = 0xB7, kCueTrack = 0xF7, kCueClusterPosition = 0xF1;
 
 void id(Bytes& b, uint32_t value) {
@@ -67,6 +69,14 @@ void wide(Bytes& b, uint32_t element, uint64_t value) {
     id(b, element);
     b.u8(0x88);
     b.u64(value);
+}
+
+void signedNumber(Bytes& b, uint32_t element, int64_t value) {
+    id(b, element);
+    int bytes = 1;
+    while (bytes < 8 && (value < -(int64_t(1) << (8 * bytes - 1)) || value >= (int64_t(1) << (8 * bytes - 1)))) ++bytes;
+    b.u8(0x80 | bytes);
+    for (int i = bytes - 1; i >= 0; --i) b.u8(uint32_t(uint64_t(value) >> (8 * i)));
 }
 
 void real(Bytes& b, uint32_t element, double value) {
@@ -157,6 +167,7 @@ struct Out {
     std::vector<int64_t> stamps;
     uint32_t firstDuration = 0;
     bool trims = false;
+    int64_t last = 0;
 };
 
 uint64_t frameNanos(const Out& t) {
@@ -229,7 +240,7 @@ struct MkvWriter::Impl {
         clusterOpen = false;
     }
 
-    void block(int track, const uint8_t* bytes, size_t count, int64_t time, bool key, int64_t discard) {
+    void block(int track, const uint8_t* bytes, size_t count, int64_t time, bool key, int64_t discard, const std::vector<uint8_t>& alpha = {}) {
         const bool video = tracks[track].spec.kind == Kind::Video;
         const bool lead = video || std::none_of(tracks.begin(), tracks.end(), [](const Out& t) { return t.spec.kind == Kind::Video; });
         if (clusterOpen && ((video && key) || time - clusterTime > 30000 || time - clusterTime < -30000 || cluster.d.size() > (4u << 20) || (lead && !video && time - clusterTime >= 2000))) flush();
@@ -241,17 +252,31 @@ struct MkvWriter::Impl {
         Bytes body;
         length(body, uint64_t(track + 1));
         body.u16(uint32_t(int16_t(time - clusterTime)));
-        body.u8(key && discard == 0 ? 0x80 : 0);
-        if (discard) {
-            size_t group = start(cluster, kBlockGroup);
+        const bool group = discard || !alpha.empty();
+        body.u8(key && !group ? 0x80 : 0);
+        const int64_t before = tracks[track].last;
+        tracks[track].last = time;
+        if (group) {
+            size_t at = start(cluster, kBlockGroup);
             id(cluster, kBlock);
             length(cluster, body.d.size() + count);
             cluster.raw(body.d.data(), body.d.size());
             cluster.raw(bytes, count);
-            id(cluster, kDiscardPadding);
-            cluster.u8(0x88);
-            cluster.u64(uint64_t(discard));
-            stop(cluster, group);
+            if (!key) signedNumber(cluster, kReferenceBlock, std::min<int64_t>(before - time, -1));
+            if (!alpha.empty()) {
+                size_t additions = start(cluster, kBlockAdditions);
+                size_t more = start(cluster, kBlockMore);
+                number(cluster, kBlockAddId, 1);
+                binary(cluster, kBlockAdditional, alpha.data(), alpha.size());
+                stop(cluster, more);
+                stop(cluster, additions);
+            }
+            if (discard) {
+                id(cluster, kDiscardPadding);
+                cluster.u8(0x88);
+                cluster.u64(uint64_t(discard));
+            }
+            stop(cluster, at);
         } else {
             id(cluster, kSimpleBlock);
             length(cluster, body.d.size() + count);
@@ -277,7 +302,7 @@ struct MkvWriter::Impl {
             t.held.time = time;
             t.held.any = true;
         } else {
-            block(track, packet.data.data(), packet.data.size(), time, t.spec.kind == Kind::Audio || packet.sync, 0);
+            block(track, packet.data.data(), packet.data.size(), time, t.spec.kind == Kind::Audio || packet.sync, 0, packet.alpha);
         }
         return !failed;
     }
@@ -326,6 +351,10 @@ void MkvWriter::configure(int track, uint32_t type, const std::vector<uint8_t>& 
 }
 
 bool MkvWriter::write(int track, const uint8_t* data, size_t size, int64_t pts, int64_t dts, uint32_t duration, bool sync) {
+    return writeAlpha(track, data, size, {}, pts, dts, duration, sync);
+}
+
+bool MkvWriter::writeAlpha(int track, const uint8_t* data, size_t size, const std::vector<uint8_t>& alpha, int64_t pts, int64_t dts, uint32_t duration, bool sync) {
     if (track < 0 || track >= int(impl->tracks.size()) || impl->failed || !impl->data) return false;
     const Out& t = impl->tracks[track];
     if (!t.spec.timescale) return false;
@@ -337,6 +366,7 @@ bool MkvWriter::write(int track, const uint8_t* data, size_t size, int64_t pts, 
     packet.dts = dts;
     packet.duration = duration;
     packet.sync = sync;
+    packet.alpha = alpha;
     packet.time = double(dts + t.spec.delay) / t.spec.timescale;
     if (!impl->queue.push(std::move(packet))) impl->failed = true;
     return !impl->failed;
@@ -396,6 +426,7 @@ bool MkvWriter::finish(std::string* error) {
             size_t video = start(tracks, kVideo);
             number(tracks, kPixelWidth, uint64_t(spec.width));
             number(tracks, kPixelHeight, uint64_t(spec.height));
+            if (spec.alpha) number(tracks, kAlphaMode, 1);
             if (spec.color.known) {
                 size_t colour = start(tracks, kColour);
                 if (spec.color.matrix != 2) number(tracks, kMatrix, uint64_t(spec.color.matrix));
@@ -495,11 +526,12 @@ bool MkvWriter::finish(std::string* error) {
         wide(head, kSeekPosition, position);
     }
 
-    if (!placeInFront(m.data, m.size, {&head, &info, &tracks, &tagged, &cues}, m.temp, m.path)) return fail("writing the output file failed");
+    std::string problem;
+    if (!placeInFront(m.data, m.size, {&head, &info, &tracks, &tagged, &cues}, m.temp, m.path, &problem)) return fail(problem.c_str());
     return true;
 }
 
-bool placeInFront(FILE*& data, uint64_t size, const std::vector<const Bytes*>& front, const std::string& temp, const std::string& path) {
+bool placeInFront(FILE*& data, uint64_t size, const std::vector<const Bytes*>& front, const std::string& temp, const std::string& path, std::string* error) {
     uint64_t shift = 0;
     for (const Bytes* part : front) shift += part->d.size();
     std::vector<uint8_t> block(size_t(1) << 20);
@@ -512,11 +544,14 @@ bool placeInFront(FILE*& data, uint64_t size, const std::vector<const Bytes*>& f
     }
     ok = ok && fseeko(data, 0, SEEK_SET) == 0;
     for (const Bytes* part : front) ok = ok && fwrite(part->d.data(), 1, part->d.size(), data) == part->d.size();
-    ok = fclose(data) == 0 && ok;
+    std::string why = ok ? std::string() : "moving the data: " + std::string(std::strerror(errno));
+    if (fclose(data) != 0 && ok) why = "closing the file: " + std::string(std::strerror(errno));
     data = nullptr;
-    ok = ok && renameFile(temp, path);
-    if (!ok) removeFile(temp);
-    return ok;
+    if (why.empty() && !renameFile(temp, path)) why = "renaming the finished file: " + systemProblem();
+    if (why.empty()) return true;
+    removeFile(temp);
+    if (error) *error = "writing the output file failed (" + why + ")";
+    return false;
 }
 
 std::unique_ptr<Writer> Writer::open(const std::string& path, std::string* error) {

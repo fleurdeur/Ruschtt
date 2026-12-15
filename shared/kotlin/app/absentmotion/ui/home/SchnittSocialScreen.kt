@@ -175,9 +175,9 @@ internal val M3Pause: androidx.compose.ui.graphics.vector.ImageVector by lazy {
 // ---------------------------------------------------------------- hub
 
 @Composable
-fun SchnittCommunityHub(modifier: Modifier = Modifier, engine: (() -> EngineThread)? = null, onImportFile: (Uri) -> Unit) {
+fun SchnittCommunityHub(modifier: Modifier = Modifier, engine: (() -> EngineThread)? = null, onTheme: ((String) -> Unit)? = null, onImportFile: (Uri) -> Unit) {
     // One community screen: the social feed (posts, profiles, activity).
-    SchnittSocialScreen(modifier, engine) { file -> onImportFile(Uri.fromFile(file)) }
+    SchnittSocialScreen(modifier, engine, onTheme) { file -> onImportFile(Uri.fromFile(file)) }
 }
 
 // ---------------------------------------------------------------- helpers
@@ -359,7 +359,7 @@ private suspend fun googleIdToken(activity: Activity): Pair<String?, String?> = 
 // ---------------------------------------------------------------- main screen
 
 @Composable
-internal fun SchnittSocialScreen(modifier: Modifier = Modifier, engine: (() -> EngineThread)? = null, onImportFile: (File) -> Unit) {
+internal fun SchnittSocialScreen(modifier: Modifier = Modifier, engine: (() -> EngineThread)? = null, onTheme: ((String) -> Unit)? = null, onImportFile: (File) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var me by remember { mutableStateOf<SchnittMe?>(null) }
@@ -550,7 +550,7 @@ internal fun SchnittSocialScreen(modifier: Modifier = Modifier, engine: (() -> E
 
         Box(Modifier.fillMaxSize()) {
             if (feedTab == "presets") {
-                CommunityTab(Modifier.fillMaxSize(), engine) { onImportFile(it) }
+                CommunityTab(Modifier.fillMaxSize(), engine, onTheme) { onImportFile(it) }
             } else if (loading) {
                 Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(color = Am.Accent) }
             } else if (items.isEmpty()) {

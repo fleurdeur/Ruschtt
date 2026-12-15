@@ -933,6 +933,12 @@ bool Mp4Reader::read(const Track& track, uint32_t index, uint8_t* out) {
     return fread(out, 1, s.size, impl->file) == s.size;
 }
 
+bool Mp4Reader::readHead(const Track& track, uint32_t index, uint8_t* out, size_t count) {
+    if (index >= track.samples.size() || count > track.samples[index].size) return false;
+    if (fseeko(impl->file, int64_t(track.samples[index].offset), SEEK_SET) != 0) return false;
+    return fread(out, 1, count, impl->file) == count;
+}
+
 std::unique_ptr<Mp4Reader> Mp4Reader::open(const std::string& path, std::string* error) {
     auto fail = [&](const char* text) {
         if (error) *error = text;

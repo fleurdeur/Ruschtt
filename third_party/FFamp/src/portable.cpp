@@ -4,6 +4,8 @@
 #include <windows.h>
 #else
 #include <sys/stat.h>
+#include <cerrno>
+#include <cstring>
 #endif
 
 namespace absent {
@@ -41,7 +43,17 @@ FILE* openFile(const std::string& path, const char* mode) {
 
 void removeFile(const std::string& path) { _wremove(native(path).c_str()); }
 
-bool renameFile(const std::string& from, const std::string& to) { return MoveFileExW(native(from).c_str(), native(to).c_str(), MOVEFILE_REPLACE_EXISTING) != 0; }
+bool renameFile(const std::string& from, const std::string& to) {
+    const std::wstring source = native(from), target = native(to);
+    for (int tries = 0;; ++tries) {
+        if (MoveFileExW(source.c_str(), target.c_str(), MOVEFILE_REPLACE_EXISTING)) return true;
+        const DWORD why = GetLastError();
+        if (tries >= 40 || (why != ERROR_ACCESS_DENIED && why != ERROR_SHARING_VIOLATION && why != ERROR_LOCK_VIOLATION)) return false;
+        Sleep(250);
+    }
+}
+
+std::string systemProblem() { return "Windows error " + std::to_string(GetLastError()); }
 
 bool sameFile(const std::string& a, const std::string& b) {
     if (a == b) return true;
@@ -69,6 +81,8 @@ FILE* openFile(const std::string& path, const char* mode) { return fopen(path.c_
 void removeFile(const std::string& path) { remove(path.c_str()); }
 
 bool renameFile(const std::string& from, const std::string& to) { return rename(from.c_str(), to.c_str()) == 0; }
+
+std::string systemProblem() { return std::strerror(errno); }
 
 bool sameFile(const std::string& a, const std::string& b) {
     struct stat first, second;

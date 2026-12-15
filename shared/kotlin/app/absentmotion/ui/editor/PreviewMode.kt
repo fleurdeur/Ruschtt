@@ -74,9 +74,12 @@ internal fun PreviewModePanel(state: EditorState, modifier: Modifier = Modifier,
         ModeCell(cell, true, { state.settings.useProxies = !proxies }, stringResource(R.string.preview_use_proxies)) {
             Text(stringResource(if (proxies) R.string.preview_proxy else R.string.preview_original), color = if (proxies) Am.Accent else Color.White, fontSize = deskSp(10f), maxLines = 1)
         }
-        val fullBlur = state.settings.fullMotionBlur
-        ModeCell(cell, true, { state.settings.fullMotionBlur = !fullBlur }) {
-            Text(stringResource(if (fullBlur) R.string.preview_full_blur else R.string.preview_fast_blur), color = if (fullBlur) Am.Accent else Color.White, fontSize = deskSp(10f),
+        // Blur cycles none -> fast -> full. None skips the shutter sampling and
+        // the blur effect maths entirely, which is the cheapest preview setting
+        // on a slow device.
+        val blur = state.settings.motionBlurMode
+        ModeCell(cell, true, { state.settings.motionBlurMode = (blur + 1) % 3 }, stringResource(blurLabel(blur))) {
+            Text(stringResource(blurLabel(blur)), color = if (blur == 0) Am.Accent else Color.White, fontSize = deskSp(10f),
                 lineHeight = 11.sp, maxLines = 2, textAlign = TextAlign.Center)
         }
         PreRenderCell(state, cell)
@@ -118,6 +121,12 @@ internal fun PreviewModePanel(state: EditorState, modifier: Modifier = Modifier,
     }
     }
     SamplesDialog(state)
+}
+
+private fun blurLabel(mode: Int) = when (mode) {
+    0 -> R.string.preview_no_blur
+    2 -> R.string.preview_full_blur
+    else -> R.string.preview_fast_blur
 }
 
 @Composable

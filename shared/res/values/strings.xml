@@ -108,6 +108,7 @@
     <string name="community_by">by %1$s</string>
     <string name="transform_3d_rotation">3D rotation</string>
     <string name="transform_free_rotate">Free rotate</string>
+    <string name="transform_enable_xyz_rotation">Enable XYZ rotation</string>
     <string name="transform_double_tap_pivot">Double-tap to move the pivot</string>
     <string name="transform_double_tap_layer">Double-tap to move the layer</string>
     <string name="transform_double_click_pivot">Double-click to move the pivot</string>
@@ -222,10 +223,32 @@
     <string name="settings_about">About</string>
     <string name="settings_report_issue">Report issue</string>
     <string name="settings_suggest_feature">Suggest a feature</string>
+    <string name="join_discord">Join Discord</string>
     <string name="alight_reimport_tip">Old Alight Motion import: import it again from Alight Motion for the latest look.</string>
     <string name="settings_help">Help</string>
     <string name="tutorial_settings_start">Start the tutorial</string>
     <string name="tutorial_settings_continue">Continue the tutorial</string>
+    <string name="tutorials_title">Tutorials</string>
+    <string name="tutorial_start">Start</string>
+    <string name="tutorial_course_basics">Beginner tutorial</string>
+    <string name="tutorial_course_basics_about">The basics, in about 5 minutes.</string>
+    <string name="tutorial_course_keyframes">Keyframes tutorial</string>
+    <string name="tutorial_course_keyframes_about">Make a picture move with keyframes.</string>
+    <string name="tutorial_course_shakes">Shakes tutorial</string>
+    <string name="tutorial_course_shakes_about">Add a shake to a picture.</string>
+    <string name="tutorial_kf_welcome_title">Keyframes</string>
+    <string name="tutorial_kf_welcome_body">A keyframe saves a setting at one moment. Add two at different moments and the picture moves between them.</string>
+    <string name="tutorial_kf_finish_title">It moves!</string>
+    <string name="tutorial_kf_finish_body">Every setting with a diamond can be keyframed: size, rotation, color, effects and more. The curve between two keyframes sets how the motion feels.</string>
+    <string name="tutorial_shakes_welcome_title">Shakes</string>
+    <string name="tutorial_shakes_welcome_body">A shake gives a hit, a beat or a word some punch. Let\'s add one to a picture.</string>
+    <string name="tutorial_shake_title">Add a shake</string>
+    <string name="tutorial_shake_body">Select the picture, tap the round Animate button, then tap Shake and pick one.</string>
+    <string name="desk_tour_shake_body">Select the picture, click Animate, then open Shake and pick one.</string>
+    <string name="tutorial_play_title">Watch it</string>
+    <string name="tutorial_play_body">Tap ▶ to play the project from the start and watch.</string>
+    <string name="tutorial_shakes_finish_title">Nice shake!</string>
+    <string name="tutorial_shakes_finish_body">Change Duration under the choices to make a shake faster or slower, or try another one.</string>
     <string name="tutorial_settings_restart">Start the tutorial again</string>
     <string name="tutorial_offer_title">Take the 5-minute tour?</string>
     <string name="tutorial_offer_body">Learn the basics by making a short animation in a practice project. Your own projects stay untouched.</string>
@@ -535,6 +558,8 @@
     <string name="home_delete_asset">Delete Asset</string>
     <string name="home_empty_assets">No assets saved yet</string>
     <string name="home_empty_projects">No projects yet</string>
+    <string name="home_empty_projects_body">There are no projects here. Create one to start animating.</string>
+    <string name="home_create_project">Create a project</string>
     <string name="home_asset_prompt_first">Reuse your best work,</string>
     <string name="home_asset_prompt_bold">create an asset</string>
     <string name="home_new_project">New project</string>
@@ -670,6 +695,12 @@
     <string name="backup_restoring_title">Restoring a backup</string>
     <string name="backup_restore_stopped">Restore stopped. Nothing was changed; restore the same backup again to start over.</string>
     <string name="backup_all_projects">Back up all projects</string>
+    <string name="backup_webdav">WebDAV</string>
+    <string name="backup_webdav_url">Server folder URL</string>
+    <string name="backup_webdav_user">Username</string>
+    <string name="backup_webdav_password">Password</string>
+    <string name="backup_webdav_upload">Upload</string>
+    <string name="backup_webdav_done">Uploaded to %1$s</string>
     <string name="backup_backing_up_title">Backing up all projects</string>
     <string name="backup_result_title">Backup</string>
     <string name="backup_restore_result_title">Restore</string>
@@ -758,6 +789,7 @@
     <string name="report_title">Copy and Report</string>
     <string name="report_copied">The details are copied. Paste them into your report.</string>
     <string name="report_github">GitHub issue</string>
+    <string name="report_discord">Discord</string>
     <string name="report_telegram">Telegram</string>
     <string name="report_form">Bug report form</string>
     <string name="report_open_failed">A project could not be opened.</string>
@@ -1218,6 +1250,7 @@
     <string name="menu_convert_to_outline">Convert to Outline</string>
     <string name="menu_extract_audio">Extract Audio</string>
     <string name="menu_mark_beats">Mark Beats</string>
+    <string name="menu_unmark_beats">Unmark beats</string>
     <string name="menu_remove_all_bookmarks">Remove All Bookmarks</string>
     <string name="menu_no_new_beats">No new beats found</string>
     <string name="menu_beats_not_found">Beats could not be found</string>
@@ -1577,6 +1610,8 @@
     <string name="camera_move_dolly_zoom">Dolly Zoom</string>
     <string name="camera_move_handheld">Handheld</string>
     <string name="drag_to_move_along_z">Drag up or down to move along Z</string>
+    <string name="drag_left_or_right">Drag left or right</string>
+    <string name="drag_up_or_down">Drag up or down</string>
     <string name="border_stroke">Stroke</string>
     <string name="shadow_title">Shadow</string>
     <string name="border_stroke_start">Start</string>
@@ -1848,6 +1883,8 @@
     <string name="ai_noise_wind_hint">Cuts low rumble and wind, then cleans up the rest</string>
     <string name="ai_noise_mixed">Music or mixed sound</string>
     <string name="ai_noise_mixed_hint">A gentle clean-up that keeps more of the original</string>
+    <string name="ai_noise_quality">Quality</string>
+    <string name="ai_noise_fast">Fast</string>
     <string name="ai_mark_restore">Undo this AI change and bring back the original</string>
     <string name="ai_remove_background_video">Remove Background (video)</string>
     <string name="ai_split_parts">Split into Parts</string>
@@ -2301,6 +2338,7 @@
     <string name="tilt_z_rotation">Z ROTATION</string>
     <string name="preview_full_blur">Full\nBlur</string>
     <string name="preview_fast_blur">Fast\nBlur</string>
+    <string name="preview_no_blur">No\nBlur</string>
     <string name="settings_preview_copies">Use preview copies of large videos</string>
     <string name="settings_ffamp">FFamp media engine</string>
     <string name="settings_ffamp_note">Experimental, arm64 only. FFamp reads more containers and codecs, with a safe fallback to the platform reader.</string>
@@ -3024,6 +3062,8 @@
     <string name="settings_app_font">App font</string>
     <string name="settings_home_picture">Background picture</string>
     <string name="settings_quick_customize">Customize quick settings</string>
+    <string name="quick_unsaved_title">Save the changes to quick settings?</string>
+    <string name="tools_unsaved_title">Save the changes to tools?</string>
     <string name="accent_default">Default</string>
     <string name="accent_blue">Blue</string>
     <string name="accent_green">Green</string>
@@ -3199,6 +3239,8 @@
     <string name="added_effect_remove_from_category">Remove from %1$s</string>
     <string name="added_effect_show_creator_category">Show as a category</string>
     <string name="added_effect_remove_creator_category">Remove from categories</string>
+    <string name="added_effect_show_in_categories">Show in effect categories</string>
+    <string name="added_effect_remove_from_categories">Remove from effect categories</string>
     <plurals name="community_download_count">
         <item quantity="one">%1$s download</item>
         <item quantity="other">%1$s downloads</item>
@@ -3218,9 +3260,16 @@
     <string name="project_link_qr_import_count">Import %1$d</string>
     <string name="project_link_qr_importing">Importing %1$s</string>
     <string name="project_link_qr_none">No Alight Motion or Ruschtt QR code in this picture</string>
+    <string name="project_link_qr_missed">No Alight Motion or AbsentMotion QR code in: %1$s</string>
     <string name="project_link_qr_picture">QR from a picture</string>
     <string name="tools_importer">Alight Motion importer</string>
     <string name="tools_importer_about">Import projects from links and QR codes</string>
+    <string name="tools_frame_grab">Frame Grab</string>
+    <string name="tools_frame_grab_about">Copy or save the frame at the playhead in full quality</string>
+    <string name="frame_grab_copied">Copied to the clipboard</string>
+    <string name="frame_grab_copy_failed">Could not copy the frame</string>
+    <string name="frame_grab_save_failed">Could not save the frame</string>
+    <string name="frame_grab_failed">Could not make the frame</string>
     <string name="media_fill_select">Select media</string>
     <string name="media_fill_fill">Fill</string>
     <string name="media_fill_fit">Fit</string>
@@ -3683,6 +3732,13 @@
 <string name="face_tracking_none_here">No face found in this frame. Try another one.</string>
 <string name="face_tracking_lost">The face could not be followed in this clip.</string>
 <string name="face_tracking_cancelled">Face tracking canceled.</string>
+    <string name="object_tracking_pick">Pick Object</string>
+    <string name="object_tracking_none">No object picked yet.</string>
+    <string name="object_tracking_ready">The video follows the object you picked.</string>
+    <string name="object_tracking_video_only">Object Tracking works on video layers.</string>
+    <string name="object_tracking_drag">Drag a box around the object the video should follow.</string>
+    <string name="object_tracking_lost">The object could not be followed in this clip.</string>
+    <string name="object_tracking_cancelled">Object tracking canceled.</string>
 <string name="stabilizer_analyze">Analyze</string>
 <string name="stabilizer_analyzing">Analyzing… %1$s%%</string>
 <string name="stabilizer_none">The clip is not analyzed yet.</string>
@@ -3780,6 +3836,7 @@
 <string name="update_abi_armv7">ARMv7 (armeabi-v7a)</string>
 <string name="update_abi_universal">Universal</string>
 <string name="community_filter_tools">Tools</string>
+    <string name="community_filter_themes">Themes</string>
 <string name="ctool_add_from_file">Add from file</string>
 <string name="ctool_add_title">Add this tool?</string>
 <string name="ctool_added">%1$s was added. Find it in Tools.</string>
@@ -3845,8 +3902,57 @@
 <string name="timing_in">In</string>
 <string name="timing_out">Out</string>
 <string name="timing_change">Change</string>
+<string name="update_history">Earlier releases</string>
 <string name="update_ios_body">Download the new .ipa from absentmotion.com and install it the same way you installed this one. Your projects stay.</string>
 <string name="update_open_website">Open website</string>
+    <string name="fx_bumpmap2_name">Bump Map 2</string>
+    <string name="fx_bumpmap2_description">Lights the layer with a movable highlight and a choice of six surface textures.</string>
+    <string name="fx_bumpmap2_texture_label">Texture</string>
+    <string name="fx_bumpmap2_texture_option0">None</string>
+    <string name="fx_bumpmap2_texture_option1">Canvas Weave</string>
+    <string name="fx_bumpmap2_texture_option2">Crumpled Leather</string>
+    <string name="fx_bumpmap2_texture_option3">Cracked Earth</string>
+    <string name="fx_bumpmap2_texture_option4">Rough Plaster</string>
+    <string name="fx_bumpmap2_texture_option5">Wood Planks</string>
+    <string name="fx_bumpmap2_texture_option6">Paneled Stucco</string>
+    <string name="fx_bumpmap2_texture_scale_label">Texture Scale</string>
+    <string name="fx_bumpmap2_texture_stretch_label">Texture Stretch</string>
+    <string name="fx_bumpmap2_texture_angle_label">Texture Angle</string>
+    <string name="fx_bumpmap2_texture_crop_label">Texture Crop</string>
+    <string name="fx_bumpmap2_mirror_label">Mirror</string>
+    <string name="fx_bumpmap2_coloring_label">Coloring</string>
+    <string name="fx_bumpmap2_coloring_option0">Black</string>
+    <string name="fx_bumpmap2_coloring_option1">Layer Color</string>
+    <string name="fx_bumpmap2_coloring_option2">Texture Color</string>
+    <string name="fx_bumpmap2_texture_color_label">Texture Color</string>
+    <string name="fx_bumpmap2_shading_type_label">Shading Type</string>
+    <string name="fx_bumpmap2_shading_type_option0">Diffuse</string>
+    <string name="fx_bumpmap2_shading_type_option1">Diffuse and Specular</string>
+    <string name="fx_bumpmap2_light_intensity_label">Light Intensity</string>
+    <string name="fx_bumpmap2_shine_label">Shine</string>
+    <string name="fx_bumpmap2_spec_label">Specular</string>
+    <string name="fx_bumpmap2_ambient_label">Ambient</string>
+    <string name="fx_bumpmap2_light_color_label">Light Color</string>
+    <string name="fx_bumpmap2_shine_color_label">Shine Color</string>
+    <string name="fx_bumpmap2_light_direction_label">Light Direction</string>
+    <string name="fx_bumpmap2_light_depth_label">Light Depth</string>
+    <string name="fx_bumpmap2_height_label">Height</string>
+    <string name="fx_bumpmap2_smoothing_label">Smoothing</string>
+    <string name="export_hardware_interpolation">Hardware interpolation</string>
+    <string name="export_hardware_interpolation_hint">NvOFFRUC doubles the frame rate with NVIDIA Optical Flow. The file keeps its length; older NVIDIA cards fall back to normal encoding.</string>
+    <string name="export_less_than_minute">Less than 1 minute</string>
+    <string name="ios_export_note_software_iphone">No hardware video encoder works on this iPhone, so this export uses the slower software encoder.</string>
+    <string name="ios_export_note_software_ipad">No hardware video encoder works on this iPad, so this export uses the slower software encoder.</string>
+    <string name="ios_export_no_encoder_iphone">This iPhone cannot encode %1$s at %2$s. Choose another codec or a smaller size.</string>
+    <string name="ios_export_no_encoder_ipad">This iPad cannot encode %1$s at %2$s. Choose another codec or a smaller size.</string>
+    <string name="ios_media_error_mpeg4_asp_iphone">This DivX or Xvid video uses features (such as B-frames) that this iPhone cannot play. The sound plays, but there is no picture.</string>
+    <string name="ios_media_error_mpeg4_asp_ipad">This DivX or Xvid video uses features (such as B-frames) that this iPad cannot play. The sound plays, but there is no picture.</string>
+    <string name="settings_allow_landscape">Allow landscape</string>
+    <string name="settings_scrim_closes">Tap the dimmed background to close a window</string>
+    <string name="project_link_paste">Paste link</string>
+    <string name="project_link_scan_image">Scan QR image</string>
+    <string name="project_link_scan_camera">Scan QR with camera</string>
+    <string name="ctool_bad_audio">%1$s is not a sound file this app can play.</string>
     <string name="beat_mid">Mids</string>
     <string name="beat_high">Treble</string>
     <string name="beat_link">Beat Link</string>
@@ -3863,6 +3969,8 @@
     <string name="loop_elastic">Elastic</string>
     <string name="loop_repeat">Repeat</string>
     <string name="loop_ping_pong">Ping-Pong</string>
+    <string name="loop_alternating">Alt</string>
+    <string name="easing_loop_controls">Loop controls</string>
     <string name="loop_live">Live</string>
     <string name="loop_live_off">Off</string>
     <string name="bone_dynamics">Bone Dynamics</string>
@@ -3903,6 +4011,41 @@
     <string name="animation_category_light" translatable="false">Light &amp; Colour</string>
     <string name="animation_category_shake" translatable="false">Shake</string>
     <string name="animation_category_warp" translatable="false">Warp</string>
+    <string name="sprite_controller_title">2D Sprite Controller</string>
+    <string name="sprite_state_idle">Idle</string>
+    <string name="sprite_state_down">Walk Down</string>
+    <string name="sprite_state_up">Walk Up</string>
+    <string name="sprite_state_left">Walk Left</string>
+    <string name="sprite_state_right">Walk Right</string>
+    <string name="sprite_state_action">Action</string>
+    <string name="sprite_add_state">Add State</string>
+    <string name="sprite_add_frames">Add Sprites</string>
+    <string name="sprite_slice_sheet">Sprite Sheet</string>
+    <string name="sprite_override_label">Timeline State</string>
+    <string name="sprite_auto">Auto</string>
+    <string name="sprite_fps">FPS</string>
+    <string name="sprite_loop">Loop</string>
+    <string name="sprite_flip_h">Flip H</string>
+    <string name="sprite_trigger">Trigger</string>
+    <string name="sprite_trigger_none">Manual</string>
+    <string name="sprite_trigger_left">Left</string>
+    <string name="sprite_trigger_right">Right</string>
+    <string name="sprite_trigger_up">Up</string>
+    <string name="sprite_trigger_down">Down</string>
+    <string name="sprite_rename_state">State Name</string>
+    <string name="sprite_sheet_cols">Columns</string>
+    <string name="sprite_sheet_rows">Rows</string>
+    <string name="sprite_sheet_hint">Tap cells to pick frames in order, or tap a row.</string>
+    <string name="sprite_sheet_row">Row %1$s</string>
+    <string name="sprite_sheet_add">Add (%1$s)</string>
+    <string name="sprite_sheet_clear">Clear</string>
+    <string name="sprite_import_failed">Could not load image</string>
+    <string name="export_transparent_background">Transparent background</string>
+    <string name="sprite_open_controller">Open Controller</string>
+    <string name="sprite_record">Record</string>
+    <string name="sprite_run">Run</string>
+    <string name="sprite_sprint">Sprint</string>
+    <string name="sprite_needs_picture">Sprites work on picture layers.</string>
     <string name="motion_aggressive_twitch" translatable="false">Aggressive Twitch</string>
     <string name="motion_block_glitch" translatable="false">Block Glitch</string>
     <string name="motion_blur_slide_left" translatable="false">Blur Slide Left</string>
@@ -3936,6 +4079,7 @@
     <string name="motion_spin_blur" translatable="false">Spin Blur</string>
     <string name="motion_stretch_blur" translatable="false">Stretch Blur</string>
     <string name="motion_sway" translatable="false">Sway</string>
+    <string name="animation_category_all">All</string>
     <string name="motion_swing" translatable="false">Swing</string>
     <string name="motion_swing_3d" translatable="false">3D Swing</string>
     <string name="motion_tumble_3d" translatable="false">3D Tumble</string>
@@ -3955,6 +4099,42 @@
     <string name="transition_flash_cut" translatable="false">Flash Cut</string>
     <string name="transition_glitch_snap" translatable="false">Glitch Snap</string>
     <string name="transition_slide_bounce" translatable="false">Slide Bounce</string>
+    <string name="quick_effects_title">Quick Effects</string>
+    <string name="quick_effects_search">Search effects…</string>
+    <string name="quick_effects_hint">↑↓ Navigate · Enter Apply · Esc Close</string>
+    <string name="quick_effects_keep_open">Keep open</string>
+    <string name="quick_effects_no_matches">No effects match “%1$s”</string>
+    <string name="desk_key_toggle_bookmark">Toggle bookmark</string>
+    <string name="desk_key_toggle_hide">Hide / show layer</string>
+    <string name="desk_key_toggle_lock">Lock / unlock layer</string>
+    <string name="desk_key_group_layers">Group selected layers</string>
+    <string name="desk_key_graph_editor">Graph editor</string>
+    <string name="desk_key_toggle_grid">Toggle grid</string>
+    <string name="desk_key_canvas_zoom_in">Zoom preview in</string>
+    <string name="desk_key_canvas_zoom_out">Zoom preview out</string>
+    <string name="desk_key_canvas_reset">Reset preview zoom</string>
+    <string name="smooth_slowmo">Smooth Slowmo</string>
+    <string name="smooth_slowmo_about">Create ultra-smooth AI slow motion for video clips.</string>
+    <string name="smooth_slowmo_pick">Choose a video to slow down</string>
+    <string name="smooth_slowmo_speed">Speed</string>
+    <string name="smooth_slowmo_fps">Frame rate</string>
+    <string name="smooth_slowmo_model">AI model</string>
+    <string name="smooth_slowmo_model_low">Standard (Fast)</string>
+    <string name="smooth_slowmo_model_low_about">Lighter RIFE model — faster on phones and older devices.</string>
+    <string name="smooth_slowmo_model_high">Pro (Best)</string>
+    <string name="smooth_slowmo_model_high_about">Larger RIFE model — sharpest motion with fewer artifacts.</string>
+    <string name="smooth_slowmo_get_title">Download an AI model</string>
+    <string name="smooth_slowmo_get_about">%1$s needs an AI model first.</string>
+    <string name="smooth_slowmo_get_standard">Quicker to make and fine for most clips.</string>
+    <string name="smooth_slowmo_get_pro">Sharper motion, but takes much longer to make on your device.</string>
+    <string name="smooth_slowmo_downloading">Downloading %1$s</string>
+    <string name="smooth_slowmo_start">Create Smooth Slowmo</string>
+    <string name="smooth_slowmo_running">Creating slow motion… %1$d%%</string>
+    <string name="smooth_slowmo_apply">Apply to clip</string>
+    <string name="smooth_slowmo_again">Create again</string>
+    <string name="smooth_slowmo_summary">%1$s → %2$s · %3$dfps · %4$dx%5$d</string>
+    <string name="smooth_slowmo_compare_hint">Switch between the original clip and the smooth slow-motion result.</string>
+    <string name="smooth_slowmo_done_facts">%1$s · %2$s · %3$dfps</string>
     <string name="transition_spin_whip" translatable="false">Spin Whip</string>
     <string name="transition_whip_pan_shake" translatable="false">Whip Pan Shake</string>
     <string name="transition_zoom_punch" translatable="false">Zoom Punch</string>
@@ -3979,6 +4159,7 @@
     <string name="ai_model_split" translatable="false">Split into layers</string>
     <string name="split_part_background" translatable="false">Background</string>
     <string name="split_part_n" translatable="false">Part %1$d</string>
+    <string name="split_group">%1$s parts</string>
     <string name="split_add_all" translatable="false">Add all %1$d</string>
     <string name="split_keep" translatable="false">Keep %1$s</string>
     <string name="split_layers_about" translatable="false">Finds the parts of a picture and makes each one its own layer.</string>
@@ -3989,8 +4170,46 @@
     <string name="split_save_all" translatable="false">Save all %1$d</string>
     <string name="split_show_all" translatable="false">All parts</string>
     <string name="split_tap_part" translatable="false">Tap a part</string>
+    <string name="project_link_scan_from">Scan from…</string>
+    <string name="project_link_import_from_pc">Import from PC</string>
+    <string name="project_link_import_from_phone">Import from phone</string>
+    <string name="project_link_imported">%1$s has been imported</string>
+    <string name="caption_advanced">Advanced</string>
+    <string name="caption_language_search">Search languages</string>
     <string name="split_try_again" translatable="false">Try again</string>
     <string name="samples_thirty_second" translatable="false">1/32</string>
+    <string name="calibration_title">Calibration</string>
+    <string name="calibration_check_ram">Checking memory…</string>
+    <string name="calibration_check_storage">Checking storage…</string>
+    <string name="calibration_check_cpu">Checking processor…</string>
+    <string name="calibration_check_gpu">Checking graphics…</string>
+    <string name="calibration_check_display">Checking display…</string>
+    <string name="calibration_check_engine">Checking engine…</string>
+    <string name="calibration_eta">Elapsed %1$s · about %2$s left</string>
+    <string name="calibration_ram">Memory</string>
+    <string name="calibration_storage">Storage</string>
+    <string name="calibration_cpu">Processor</string>
+    <string name="calibration_gpu">Graphics</string>
+    <string name="calibration_display">Display</string>
+    <string name="calibration_engine">Engine</string>
+    <string name="calibration_device">Device</string>
+    <string name="calibration_free_suffix">free</string>
+    <string name="calibration_suggestions">Smart suggestions</string>
+    <string name="calibration_reason_ram_low">Low memory detected: higher Samples and Fast Blur keep heavy effects smooth.</string>
+    <string name="calibration_reason_ram_medium">Balanced memory: a small Samples bump helps heavy effects.</string>
+    <string name="calibration_reason_gpu_mali">Mali GPU: tile-based rendering is slower with full-shader effects, so Samples helps more here.</string>
+    <string name="calibration_reason_storage_low">Storage is nearly full: stop keeping media copies and clear proxy cache to reclaim space.</string>
+    <string name="calibration_apply_suggestions">Apply suggestions</string>
+    <string name="calibration_samples">Samples (effect maths)</string>
+    <string name="calibration_quality">Preview Quality</string>
+    <string name="calibration_blur">Motion blur in preview</string>
+    <string name="calibration_keep_copies">Keep media copies</string>
+    <string name="calibration_clear_proxies">Clear proxy cache</string>
+    <string name="calibration_cleared">Freed %1$s</string>
+    <string name="calibration_apply">Apply</string>
+    <string name="calibration_restart">Restart Ruschtt</string>
+    <string name="calibration_restart_note">Applied. Restart Ruschtt to pick up the new memory and quality settings everywhere.</string>
+    <string name="calibration_later">Later</string>
 </resources>
 
 

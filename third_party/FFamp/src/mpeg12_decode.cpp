@@ -141,7 +141,7 @@ struct MpegDecoder : SoftDecoder {
     int qscale = 1;
     Motion last;
     alignas(16) int16_t block[64] = {};
-    alignas(16) uint8_t scratch[16 * 16 * 3 * 2];
+    alignas(16) uint8_t scratch[16 * 16 * 4 * 2];
 
     const char* name() const override { return "ffamp-mpeg2"; }
 

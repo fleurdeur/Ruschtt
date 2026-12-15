@@ -117,7 +117,7 @@ class Exporter(context: Context, private val engine: EngineThread, private val s
                         val shape = if (kind == ExportKind.Frame) s.copy(image = ImageKind.Png) else s
                         imageProblem(shape.image, android.os.Build.VERSION.SDK_INT)?.let { throw ExportError(it) }
                         checkPicture(scene.width, scene.height)
-                        val pixels = engine.exportSession(scene) { still(scene.frameStart(frame), scene.width, scene.height) } ?: throw ExportError(txt(R.string.export_error_draw_still))
+                        val pixels = engine.exportSession(scene, fullQuality = true) { still(scene.frameStart(frame), scene.width, scene.height) } ?: throw ExportError(txt(R.string.export_error_draw_still))
                         save(saved, null, "$name.${shape.image.ext}", shape.image.mime, targetFor(kind)) { encode(pixels, scene.width, scene.height, shape, null, it) }
                         ExportResult(saved, shape.image.mime, store.location("Pictures/$AppFolder")).verified(kind, scene, shape, false)
                     }
@@ -152,7 +152,7 @@ class Exporter(context: Context, private val engine: EngineThread, private val s
             ExportKind.Frame, ExportKind.FrameAs -> {
                 val shape = if (kind == ExportKind.Frame) s.copy(image = ImageKind.Png) else s
                 checkPicture(scene.width, scene.height)
-                val pixels = engine.exportSession(scene) { still(scene.frameStart(frame), scene.width, scene.height) } ?: error("Cannot draw the frame")
+                val pixels = engine.exportSession(scene, fullQuality = true) { still(scene.frameStart(frame), scene.width, scene.height) } ?: error("Cannot draw the frame")
                 ByteCounter().also { encode(pixels, scene.width, scene.height, shape, null, it) }.bytes
             }
             ExportKind.Audio -> measureAudioBytes(s, (scene.totalTime + 1) * 1000L, { ExportAudio.mixFor?.invoke(scene, audioRate(s)) }, context.cacheDir)
@@ -248,7 +248,7 @@ class Exporter(context: Context, private val engine: EngineThread, private val s
         val frames = frameCount(scene, s.fps)
         val lanes = workLanes(width.toLong() * height * 6)
         val coders = java.util.concurrent.ConcurrentLinkedQueue<GifFrameCoder>()
-        engine.exportSession(scene, s.smoothing, s.fps) {
+        engine.exportSession(scene, s.smoothing, s.fps, fullQuality = true) {
             out.buffered().use { stream ->
                 val writer = GifWriter(stream, width, height)
                 coroutineScope {
@@ -286,7 +286,7 @@ class Exporter(context: Context, private val engine: EngineThread, private val s
         val bitmaps = java.util.concurrent.ConcurrentLinkedQueue<Bitmap>()
         val uris = arrayOfNulls<Uri>(frames)
         try {
-            engine.exportSession(scene, s.smoothing, s.fps) {
+            engine.exportSession(scene, s.smoothing, s.fps, fullQuality = true) {
                 coroutineScope {
                     val saving = ArrayDeque<Deferred<Unit>>()
                     for (k in 0 until frames) {
@@ -329,7 +329,7 @@ class Exporter(context: Context, private val engine: EngineThread, private val s
         val width = (scene.width * scale).roundToInt().coerceAtLeast(1)
         val height = (scene.height * scale).roundToInt().coerceAtLeast(1)
         val time = details.thumbMs.coerceIn(0, (scene.totalTime - 1).coerceAtLeast(0))
-        val pixels = engine.exportSession(scene) { still(time, width, height) } ?: throw ExportError(txt(R.string.export_error_draw_still))
+        val pixels = engine.exportSession(scene, fullQuality = true) { still(time, width, height) } ?: throw ExportError(txt(R.string.export_error_draw_still))
         val (cropped, side) = cropSquare(pixels, width, height, ThumbSquare(square.left * scale, square.top * scale, square.side * scale))
         val picture = java.io.ByteArrayOutputStream().also {
             app.absentmotion.platform.encodeRgba(cropped, side, side, ExportSettings(shortSide = side, fps = scene.fps, image = ImageKind.Webp, imageQuality = 85), null, it)

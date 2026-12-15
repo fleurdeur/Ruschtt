@@ -12,6 +12,7 @@ size_t annexB(const uint8_t* in, size_t size, int lengthSize, uint8_t* out, size
 
 struct SoftPicture {
     std::vector<uint8_t> i420;
+    std::vector<uint8_t> alpha;
     int width = 0;
     int height = 0;
     int64_t stamp = 0;

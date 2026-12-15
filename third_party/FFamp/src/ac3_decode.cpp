@@ -1448,6 +1448,7 @@ struct Ac3Audio : PacketDecoder {
                 swapped[2 * k + 1] = buf[2 * k];
             }
             buf = swapped;
+            bufSize = words * 2;
         }
         int skip = 0;
         bool gotIndependent = false;

@@ -33,7 +33,7 @@ enum class EditorPanel(@StringRes val title: Int) {
     EditShape(R.string.edit_panel_shape_options), EditText(R.string.edit_panel_edit_text),
     BorderShadow(R.string.edit_panel_frame_shadow), Blending(R.string.edit_panel_opacity_blend), Effects(R.string.edit_panel_effects), Camera(R.string.edit_panel_camera_options), Model(R.string.edit_panel_model_options), Crop(R.string.layer_tool_crop),
     Edge(R.string.cutout_edge), Light(R.string.light_options), Frame(R.string.layer_tool_frame),
-    Textures(R.string.model_textures), Pose(R.string.model_pose), ThreeD(R.string.three_d_layer),
+    Textures(R.string.model_textures), Pose(R.string.model_pose), ThreeD(R.string.three_d_layer), SpriteController(R.string.sprite_controller_title),
 }
 
 data class KeyTarget(val ref: PropRef, val default: String, val type: String = "float")
@@ -87,6 +87,8 @@ class LayerPoints(
     val scene: Boolean = false,
     val move: (Int, app.absentmotion.model.Pt) -> Unit,
 )
+
+private const val LANDING_MS = 120_000L
 
 class EditorState(
     val projectId: String,
@@ -248,6 +250,8 @@ class EditorState(
     fun togglePlayback() { playing = !(playing || countInRemaining > 0) }
 
     var panel by mutableStateOf(EditorPanel.Tools)
+
+    var transformTab by mutableIntStateOf(0)
 
     var exportOpen by mutableStateOf(false)
     internal var tutorialAnimation by mutableStateOf<Long?>(null)
@@ -510,6 +514,22 @@ class EditorState(
 
     var addingMedia by mutableStateOf(false)
 
+    private class Landing(val slot: Int, val before: Set<Long>, val left: Int, val until: Long)
+    private var landing: Landing? = null
+
+    fun landNext(slot: Int?, count: Int) {
+        landing = if (slot == null || count <= 0) null else Landing(slot, scene.layers.mapTo(HashSet()) { it.id }, count, System.currentTimeMillis() + LANDING_MS)
+    }
+
+    private fun Scene.landing(): Scene {
+        val land = landing ?: return this
+        if (System.currentTimeMillis() > land.until) { landing = null; return this }
+        val fresh = layers.filter { it.id !in land.before }.map { it.id }
+        if (fresh.isEmpty()) return this
+        landing = if (land.left > fresh.size) Landing(land.slot + fresh.size, land.before + fresh, land.left - fresh.size, land.until) else null
+        return landed(fresh, land.slot)
+    }
+
     private val history = EditHistory({ root }, ::apply)
 
     val selected: Layer? get() = selectedId?.let { scene.layerAt(it, sampleMs) }
@@ -562,6 +582,7 @@ class EditorState(
     var volumeOpen by mutableStateOf(false)
 
     var easingOpen by mutableStateOf(false)
+    var quickEffectsOpen by mutableStateOf(false)
 
     var loopOpen by mutableStateOf(false)
 
@@ -605,7 +626,7 @@ class EditorState(
         // Faster edits: matte/outline/face/stab following only runs when the
         // changed scene actually contains those node kinds (editFlags walk).
         val flags = direct.node.editFlags()
-        var changed = direct
+        var changed = direct.landing()
         if (flags and app.absentmotion.model.EDIT_FLAG_GROUPS != 0) changed = changed.withMattesFollowing(before)
         if (flags and app.absentmotion.model.EDIT_FLAG_OUTLINE != 0) changed = changed.withOutlinesFollowing(before)
         if (flags and (app.absentmotion.model.EDIT_FLAG_FACE or app.absentmotion.model.EDIT_FLAG_STAB) != 0) {

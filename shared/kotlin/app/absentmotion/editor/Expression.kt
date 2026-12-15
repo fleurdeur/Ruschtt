@@ -419,6 +419,25 @@ internal fun Scene.bakeExpression(layerId: Long, ref: PropRef, text: String, lab
         offset += step
     }
     if (offsets.lastOrNull() != span) offsets += span
+    // Continuity at the apply instant: whatever the expression returns at the
+    // playhead, the property must still show its pre-apply value there, so
+    // baked values shift by (current - expression(apply inputs)). Without
+    // this an absolute expression teleports the layer the moment it applies.
+    val applyOff = (at.coerceIn(0f, 1f) * span).roundToInt()
+    val applyT = applyOff.toFloat() / span
+    val applyFrame = ((start + applyOff) * fps.coerceIn(1, 240) / 1000f).roundToInt()
+    fun applyInputs(i: Int): FloatArray = floatArrayOf(
+        applyOff / 1000f, applyT, applyFrame.toFloat(), fps.toFloat(), width.toFloat(), height.toFloat(), i.toFloat(), valueFor(i),
+        if (pick != null) pickSourceValue(pick, i, start + applyOff) else 0f,
+    )
+    val deltas = FloatArray(bakeCount) { i ->
+        if (i >= source.size) 0f
+        else if (js) valueFor(i) - Expressions.evaluateJs(source[i], listOf(applyInputs(i))).getOrElse(0) { 0f }
+        else {
+            val sources = if (pick != null) mapOf(pick.varName to pickSourceValue(pick, i, start + applyOff)) else emptyMap()
+            valueFor(i) - Expressions.evaluate(source[i], applyOff / 1000f, applyT, applyFrame, fps, width, height, i, valueFor(i), sources)
+        }
+    }
     // One QuickJS call per component evaluates every baked frame at once, so
     // a JavaScript expression costs one engine start instead of one per frame.
     val jsValues: List<FloatArray>? = if (js) (0 until bakeCount).map { i ->
@@ -440,10 +459,10 @@ internal fun Scene.bakeExpression(layerId: Long, ref: PropRef, text: String, lab
             // value; re-evaluating the last part there would overwrite (and
             // jump) untouched components of the same property.
             if (i >= source.size) toStored(valueFor(i))
-            else if (jsValues != null) toStored(jsValues.getOrElse(i) { FloatArray(offsets.size) }.getOrElse(k) { 0f })
+            else if (jsValues != null) toStored(jsValues.getOrElse(i) { FloatArray(offsets.size) }.getOrElse(k) { 0f } + deltas[i])
             else {
                 val sources = if (pick != null) mapOf(pick.varName to pickSourceValue(pick, i, start + off)) else emptyMap()
-                toStored(Expressions.evaluate(source[i], off / 1000f, t, frameNumber, fps, width, height, i, valueFor(i), sources))
+                toStored(Expressions.evaluate(source[i], off / 1000f, t, frameNumber, fps, width, height, i, valueFor(i), sources) + deltas[i])
             }
         }
         Keyframe(t, formatFloats(values), gen = "expression")

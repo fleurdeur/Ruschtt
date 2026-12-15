@@ -176,7 +176,10 @@ object VideoProxies {
     fun has(context: Context, uri: String): Boolean =
         !clearing && uri !in removing && ProxyRules.key(uri, mediaVersion(context, uri), shortSide(context))?.let { File(dir(context), "$it.mp4").isFile } == true
 
-    fun makeable(context: Context, uri: String): Boolean = !PlatformFeatures.desktop || runCatching { !sourceInfo(context, uri).hdr }.getOrDefault(true)
+    fun makeable(context: Context, uri: String): Boolean = PlatformFeatures.proxies && !alphaVideo(context, uri) && (!PlatformFeatures.desktop || runCatching { !sourceInfo(context, uri).hdr }.getOrDefault(true))
+
+    private fun alphaVideo(context: Context, uri: String): Boolean =
+        runCatching { sourceInfo(context, uri).alpha }.getOrDefault(false) || !PlatformFeatures.desktop && runCatching { ffampAlpha(context, Uri.parse(openableUri(uri))) }.getOrDefault(false)
 
     fun among(context: Context, uris: Collection<String>): Set<String> = uris.filterTo(HashSet()) { has(context, it) }
 
@@ -326,6 +329,11 @@ object VideoProxies {
         val failed = File(folder, "$base.failed")
         val off = File(folder, "$base.off")
         if (cancelled()) return
+        if (alphaVideo(context, uri)) {
+            (listOf(done) + ProxyRules.SHORT_SIDES.mapNotNull { ProxyRules.key(uri, version, it) }.map { File(folder, "$it.mp4") }).forEach { it.delete() }
+            settled += uri
+            return
+        }
         if (force) off.delete() else if (off.isFile) { settled += uri; return }
         val failures = ProxyRules.failures(failed.takeIf { it.isFile }?.readText())
         if (done.isFile) kept(key, uri)
@@ -449,7 +457,7 @@ private fun sdrFromHdr(context: Context, uri: String): Boolean {
     }
 }
 
-private class SourceInfo(val width: Int, val height: Int, val hdr: Boolean, val fps: Int, val durationUs: Long, val rotation: Int)
+private class SourceInfo(val width: Int, val height: Int, val hdr: Boolean, val fps: Int, val durationUs: Long, val rotation: Int, val alpha: Boolean = false)
 
 private fun sourceInfo(context: Context, uri: String): SourceInfo {
     val extractor = MediaExtractor()

@@ -39,6 +39,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import app.absentmotion.library.CrashLogs
 import kotlinx.coroutines.delay
 
 private const val MIB = 1L shl 20
@@ -521,6 +522,7 @@ object PreviewCache {
                 val per = built.count.coerceAtLeast(1)
                 Log.i(TAG, "render %s frames=%d of %d size=%dx%d bytes=%d avg=%d budget=%d ms=%.0f perFrame=%.1f still=%.1f encode=%.1f".format(
                     outcome, built.count, range.count(), width, height, built.bytes, built.bytes / per, budget, ms, ms / per, stillNs / 1e6 / per, encodeNs / 1e6 / per))
+                CrashLogs.note("preview cache $outcome: ${built.count}/${range.count()} frames, ${ms.toLong()}ms, store ${built.bytes / 1048576}MB, still avg ${stillNs / per / 1_000_000}ms/frame")
                 finish(app, next.copy(resources = resources), built, width, height, outcome, scene.lastFrame, scene.fps)
             } finally {
                 if (building === made) building = null

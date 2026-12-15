@@ -127,6 +127,32 @@ def veil(path, width, height, judge):
     return ok
 
 
+def made_frame(n, width, height):
+    x = numpy.arange(width)[None, :].repeat(height, 0)
+    y = numpy.arange(height)[:, None].repeat(width, 1)
+    return numpy.stack([255 * x // width, 255 * y // height, (n * 8 + x // 4) & 255, 255 * x // width], axis=-1)
+
+
+def roundtrip(path, width, height, count, colour, judge):
+    raw = subprocess.run([AMEDIA, "decode", path, "--bgra"], capture_output=True).stdout
+    got = numpy.frombuffer(raw, dtype=numpy.uint8).reshape(-1, height, width, 4)[..., [2, 1, 0, 3]].astype(numpy.int32)
+    seen = numpy.frombuffer(subprocess.run([FFMPEG, "-nostdin", "-v", "error"] + judge + ["-i", path, "-pix_fmt", "rgba", "-f", "rawvideo", "-"],
+                                           capture_output=True).stdout, dtype=numpy.uint8).reshape(-1, height, width, 4).astype(numpy.int32)
+    if len(got) != count or len(seen) != count:
+        print(f"{os.path.basename(path)}: {len(got)} frames here and {len(seen)} in the judge, {count} were made")
+        return False
+    worst_alpha = worst_judge = worst_colour = 0.0
+    for n in range(count):
+        want = made_frame(n, width, height)
+        solid = want[..., 3] > 64
+        worst_alpha = max(worst_alpha, float(numpy.abs(got[n, ..., 3] - want[..., 3]).max()))
+        worst_judge = max(worst_judge, float(numpy.abs(seen[n, ..., 3] - want[..., 3]).max()))
+        for frame in (got[n], seen[n]):
+            worst_colour = max(worst_colour, float(numpy.sqrt(((frame[..., :3] - want[..., :3])[solid] ** 2).mean())))
+    print(f"{os.path.basename(path)}: {count} frames, alpha off by at most {worst_alpha:.0f} here and {worst_judge:.0f} in the judge, colour where solid off by {worst_colour:.2f} rms")
+    return worst_alpha <= 2 and worst_judge <= 2 and worst_colour <= colour
+
+
 def concealed(path, width, height, lost):
     size = width * height * 3 // 2
     whole = subprocess.run([AMEDIA, "decode", path], capture_output=True).stdout
@@ -153,6 +179,8 @@ if __name__ == "__main__":
         ok = late(rest[0], int(rest[1]), int(rest[2]), float(rest[3]))
     elif kind == "veil":
         ok = veil(rest[0], int(rest[1]), int(rest[2]), rest[3:] if len(rest) > 3 else None)
+    elif kind == "roundtrip":
+        ok = roundtrip(rest[0], int(rest[1]), int(rest[2]), int(rest[3]), float(rest[4]), rest[5:])
     elif kind == "concealed":
         ok = concealed(rest[0], int(rest[1]), int(rest[2]), [int(n) for n in rest[3:]])
     else:

@@ -1,5 +1,6 @@
 package app.absentmotion.ui.editor.panels
 
+import app.absentmotion.ui.editor.LocalRail
 import app.absentmotion.ui.editor.deskSp
 import app.absentmotion.globalState
 import app.absentmotion.ui.adaptive.deskLayout
@@ -147,6 +148,9 @@ internal fun EffectSettings(state: EditorState, layer: Layer, instance: XmlNode,
             ) { Text(stringResource(R.string.face_guide_detect), color = Am.Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
         }
     }
+    if (definition.key == "spritecontroller") Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp)) {
+        app.absentmotion.ui.home.AccentPill(stringResource(R.string.sprite_open_controller), Modifier.fillMaxWidth(), enabled) { state.playing = false; state.panel = app.absentmotion.editor.EditorPanel.SpriteController }
+    }
     val mix = definition.key in PieceEffects && (definition.key != "particles" || instance.effectProperty("depth")?.valueAt(layer.t) == "true")
     if (mix && !deskLayout) MixPiecesRow(state, layer, enabled)
     fun raw(param: EffectParam): String =
@@ -212,8 +216,8 @@ private fun EffectRow(state: EditorState, layer: Layer, instance: XmlNode, defin
     }
 }
 
-private val MovesTheLayer = setOf("autoshake", "echo", "facetrack", "movealongpath", "offset", "oscillate", "parenthelper", "pulseopacity", "pulsesize",
-    "randomdisplace", "randomjitter", "rastertransform", "scaleassist", "shutterblur", "spin", "stabilizer", "stretchaxis", "swing", "timequant", "eyeblink", "hairflow")
+private val MovesTheLayer = setOf("autoshake", "echo", "facetrack", "movealongpath", "objecttrack", "offset", "oscillate", "parenthelper", "pulseopacity", "pulsesize",
+    "randomdisplace", "randomjitter", "rastertransform", "scaleassist", "shutterblur", "spin", "stabilizer", "stretchaxis", "swing", "timequant", "eyeblink", "hairflow", "spritecontroller", "collider2d")
 
 private val EffectParam.tall: Boolean get() = kind == "float" || kind == "angle" || kind == "point"
 
@@ -264,7 +268,8 @@ private fun sectionTitle(key: String): String = when (key) {
 }
 
 @Composable
-private fun SectionBar(title: String, open: Boolean, on: Boolean?, enabled: Boolean, onSwitch: (Boolean) -> Unit, onToggle: () -> Unit) {
+internal fun SectionBar(title: String, open: Boolean, on: Boolean?, enabled: Boolean, onSwitch: (Boolean) -> Unit, onToggle: () -> Unit) {
+    val rail = LocalRail.current
     Column(Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.35f)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x40000000)))
         Row(Modifier.fillMaxWidth().height(37.dp).background(Color(0x1F000000))

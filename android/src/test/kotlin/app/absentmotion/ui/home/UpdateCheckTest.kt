@@ -68,12 +68,23 @@ class UpdateCheckTest {
         assertEquals("$HOME_PAGE/releases/tag/$tag", parseRelease(json, "foss")?.link)
     }
 
+    @Test fun universalAndEveryAbiAreOfferedInBothFlavours() {
+        val tag = "v3.4.0"
+        fun asset(name: String, size: Int) = "{\"name\":\"$name\",\"size\":$size,\"browser_download_url\":\"$HOME_PAGE/releases/download/$tag/$name\"}"
+        fun names(release: Release?) = release?.alternatives?.map { it.name }
+        val fossJson = "{\"tag_name\":\"$tag\",\"html_url\":\"$HOME_PAGE/releases/tag/$tag\",\"assets\":[${asset("app-arm64-v8a.apk", 1001)},${asset("app-armeabi-v7a.apk", 1002)},${asset("app-universal.apk", 1003)}]}"
+        assertEquals(listOf("app-arm64-v8a.apk", "app-armeabi-v7a.apk", "app-universal.apk"), names(parseRelease(fossJson, "foss", abi = "arm64-v8a")))
+        val compatJson = "{\"tag_name\":\"$tag\",\"html_url\":\"$HOME_PAGE/releases/tag/$tag\",\"assets\":[${asset("app-compatible-arm64-v8a.apk", 2001)},${asset("app-compatible-armeabi-v7a.apk", 2002)},${asset("app-universal.apk", 2003)}]}"
+        assertEquals(listOf("app-compatible-arm64-v8a.apk", "app-compatible-armeabi-v7a.apk", "app-universal.apk"), names(parseRelease(compatJson, "compat", abi = "arm64-v8a")))
+        assertEquals(listOf("app-compatible-armeabi-v7a.apk", "app-universal.apk"), names(parseRelease(compatJson, "compat32", abi = "armeabi-v7a")))
+    }
+
     @Test fun aMissingOrForeignApkFallsBackToTheReleasePage() {
         val tag = "v3.4.0"
         fun one(name: String, url: String) =
             parseRelease("""{"tag_name":"$tag","html_url":"$HOME_PAGE/releases/tag/$tag","assets":[{"name":"$name","size":1000,"browser_download_url":"$url"}]}""", "foss")?.download
         assertNull(one("Ruschtt-3.4.0-play.apk", "$HOME_PAGE/releases/download/$tag/Ruschtt-3.4.0-play.apk"))
-        assertNull(one("Ruschtt-3.4.0-foss.apk", "https://example.com/Schnitt-3.4.0-foss.apk"))
+        assertNull(one("Ruschtt-3.4.0-foss.apk", "https://example.com/Ruschtt-3.4.0-foss.apk"))
         assertNull(one("Ruschtt-3.4.0-foss.apk", "$HOME_PAGE/releases/download/v3.3.0/Ruschtt-3.4.0-foss.apk"))
         assertNull(one("Ruschtt-3.3.0-foss.apk", "$HOME_PAGE/releases/download/$tag/Ruschtt-3.3.0-foss.apk"))
         assertNull(one("Ruschtt-3.4.0-foss.apk", "intent://scan#Intent;end"))
@@ -123,7 +134,7 @@ class UpdateCheckTest {
         assertNull(outdatedHint(true, "3.1.0", "3.2.0", null))
         assertNull(outdatedHint(true, "3.1.0", "nightly", page))
         assertNull(outdatedHint(true, "", "3.2.0", page))
-        assertNull(outdatedHint(true, "3.1.0", "3.2.0", "https://example.com/Schnitt.apk"))
+        assertNull(outdatedHint(true, "3.1.0", "3.2.0", "https://example.com/Ruschtt.apk"))
     }
 
     @Test fun theAnswerSaysWhatToShow() {

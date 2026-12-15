@@ -94,6 +94,10 @@ public:
         picture.stamp = p.stamp;
         picture.rgb = rgbPlanes(p);
         pictureToI420(p, picture.i420);
+        if (p.alpha) {
+            picture.alpha.resize(size_t(p.width) * size_t(p.height));
+            for (int y = 0; y < p.height; ++y) memcpy(picture.alpha.data() + size_t(y) * size_t(p.width), p.alpha + size_t(y) * p.alphaStride, size_t(p.width));
+        }
         held.push_back(std::move(picture));
     }
     void release(std::vector<SoftPicture>& out, bool all, int64_t later) {

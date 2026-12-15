@@ -365,16 +365,17 @@ bool h264Intra(const H264Layout& layout, const uint8_t* sample, size_t size) {
     return false;
 }
 
-int h264FieldOf(const H264Layout& layout, const uint8_t* sample, size_t size, uint32_t& frameNumber) {
+int h264FieldOf(const H264Layout& layout, const uint8_t* sample, size_t size, uint32_t& frameNumber, bool* unseen) {
     bool top = false, bottom = false, whole = false;
     size_t at = 0;
     while (size - at > size_t(layout.lengthSize)) {
         size_t length = 0;
         for (int i = 0; i < layout.lengthSize; ++i) length = (length << 8) | sample[at++];
-        if (length > size - at) break;
+        const bool cut = length > size - at;
+        if (cut && (!unseen || size - at < 65)) break;
         const int type = length ? sample[at] & 31 : 0;
         if (type == 1 || type == 5) {
-            const std::vector<uint8_t> header = unescaped(sample + at + 1, length - 1, 64);
+            const std::vector<uint8_t> header = unescaped(sample + at + 1, std::min(length, size - at) - 1, 64);
             Bits b{header.data(), header.size()};
             b.ue();
             b.ue();
@@ -388,10 +389,33 @@ int h264FieldOf(const H264Layout& layout, const uint8_t* sample, size_t size, ui
             else if (low) bottom = true;
             else top = true;
         }
+        if (cut) break;
         at += length;
     }
+    if (unseen) *unseen = !whole && !top && !bottom;
     if (whole || top == bottom) return 0;
     return top ? 1 : 2;
+}
+
+bool h264FieldKinds(Reader& file, const Track& track, const H264Layout& layout, std::vector<uint8_t>& kind, std::vector<uint32_t>& number) {
+    const auto& samples = track.samples;
+    kind.assign(samples.size(), 0);
+    number.assign(samples.size(), 0);
+    std::vector<uint8_t> bytes;
+    bool fields = false;
+    for (uint32_t i = 0; i < samples.size(); ++i) {
+        if (i == 256 && !fields) return false;
+        const size_t head = std::min<size_t>(samples[i].size, 4096);
+        bytes.resize(head);
+        bool unseen = true;
+        if (file.readHead(track, i, bytes.data(), head)) kind[i] = uint8_t(h264FieldOf(layout, bytes.data(), head, number[i], head < samples[i].size ? &unseen : nullptr));
+        if (head < samples[i].size && unseen) {
+            bytes.resize(samples[i].size);
+            if (file.read(track, i, bytes.data())) kind[i] = uint8_t(h264FieldOf(layout, bytes.data(), bytes.size(), number[i]));
+        }
+        fields = fields || kind[i];
+    }
+    return fields;
 }
 
 }

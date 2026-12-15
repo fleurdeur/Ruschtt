@@ -235,3 +235,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 - `src/tools_encode.cpp` (`joinClips`): the frame timing of `libavfilter/vf_fps.c`, `libavfilter/avf_concat.c` and the variable frame rate rule of `fftools/ffmpeg_filter.c`; Copyright 2007 Bobby Bingham, Copyright 2012 Robert Nagy, Copyright 2012 Anton Khirnov, Copyright 2018 Calvin Walton, Copyright (c) 2012 Nicolas George, the FFmpeg project (`ffmpeg_filter.c` names no holder); LGPL-2.1-or-later.
 - `src/tools_copy.cpp` (`ParameterSets`): `libavcodec/bsf/h264_mp4toannexb.c`; Copyright (c) 2007 Benoit Fouet; LGPL-2.1-or-later.
 - `src/read_common.cpp` (`pictureType`, `flacPicture`, the APIC frames of `id3v2`): `libavformat/id3v2.c`, `libavformat/flac_picture.c`; Copyright (c) 2003 Fabrice Bellard (`flac_picture.c`: Copyright (c) 2001 Fabrice Bellard); LGPL-2.1-or-later.
+
+- `src/windows/nvEncodeAPI.h`: NVIDIA Video Codec SDK 12.2 header; Copyright (c) 2010-2024 NVIDIA Corporation; MIT.
+

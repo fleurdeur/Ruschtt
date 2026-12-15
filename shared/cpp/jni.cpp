@@ -243,12 +243,13 @@ JNIEXPORT jint JNICALL JNI_FN(nativeRenderScene)(JNIEnv* env, jclass, jlong engi
                                                  jfloat scale, jfloat dx, jfloat dy, jint background,
                                                  jlong selectedId, jint handles, jboolean pixels, jint pixelDivisor, jint sampleDivisor,
                                                  jfloat gridSpacing, jint solo, jlongArray soloIds,
-                                                 jfloatArray guides, jfloat refPx) {
+                                                 jfloatArray guides, jfloat refPx, jboolean shutterOff) {
     am::PreviewOptions view;
     view.pixels = pixels;
     view.pixelDivisor = pixelDivisor;
     view.sampleDivisor = sampleDivisor;
     view.refPx = refPx;
+    view.shutterOff = shutterOff;
     view.gridSpacing = gridSpacing;
     view.solo = solo;
     if (soloIds) {
@@ -431,6 +432,10 @@ JNIEXPORT jbyteArray JNICALL JNI_FN(nativePreviewStill)(JNIEnv* env, jclass, jlo
 
 JNIEXPORT void JNICALL JNI_FN(nativeSetPreviewDivisor)(JNIEnv* env, jclass, jlong engine, jint divisor) {
     am::SetPreviewDivisor(divisor);
+}
+
+JNIEXPORT void JNICALL JNI_FN(nativeSetMemoryTight)(JNIEnv* env, jclass, jlong engine, jboolean tight) {
+    am::SetMemoryTight(tight == JNI_TRUE);
 }
 
 JNIEXPORT jbyteArray JNICALL JNI_FN(nativeShapeIcon)(JNIEnv* env, jclass, jlong engine, jbyteArray xml, jint size,

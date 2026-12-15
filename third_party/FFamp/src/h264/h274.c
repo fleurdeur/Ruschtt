@@ -143,7 +143,7 @@ static av_always_inline void generate(int8_t *out, int out_stride,
     const uint16_t avg = avg_8x8_c(in, in_stride);
     int16_t scale;
     uint8_t h, v;
-    int8_t s = -1;
+    int s = -1;
 
     for (int i = 0; i < h274->num_intensity_intervals[c]; i++) {
         if (avg >= h274->intensity_interval_lower_bound[c][i] &&

@@ -97,6 +97,10 @@ internal fun UpdateDialog() {
     UpdateCard(HomeIcons.ArrowDown, stringResource(R.string.update_available, release.version), close) {
         UpdateOfferContent(
             available, Updates.installed(context), warnMetered(available, remember(available) { Updater.metered(context) }), Updates.source.label,
+            // Every release the check saw besides the offered one, newest first,
+            // so the in-app area lists the version history instead of one line.
+            history = Updates.releases.filter { it.version != release.version },
+            onOpenRelease = { open(it.link) },
             onChangelog = { open(release.link) }, onLater = close, onDownload = { chosen ->
                 if (chosen.apk != null) start(chosen) else { close(); open(release.link) }
             },

@@ -35,10 +35,22 @@ class ExpressionBakeTest {
         val before = scene("40,60")
         val baked = before.bakeExpression(1, PropRef.Location, "value + 10", current = floatArrayOf(40f, 60f))
         val keys = baked.locationKeys()
-        assertEquals(50f, keys.first()[0])
+        // Continuity: applying must not jump — the +10 is relative to the
+        // value at the apply instant, so the baked result stays at 40.
+        assertEquals(40f, keys.first()[0])
         assertEquals(60f, keys.first()[1])
-        assertEquals(50f, keys.last()[0])
+        assertEquals(40f, keys.last()[0])
         assertEquals(60f, keys.last()[1])
+    }
+
+    @Test fun applyingAnAbsoluteExpressionDoesNotMoveTheLayer() {
+        val before = scene("40,60")
+        val baked = before.bakeExpression(1, PropRef.Location, "100, 200", current = floatArrayOf(40f, 60f), at = 0.5f)
+        val keys = baked.locationKeys()
+        assertEquals(40f, keys.first()[0], 0.01f)
+        assertEquals(60f, keys.first()[1], 0.01f)
+        assertEquals(40f, keys.last()[0], 0.01f)
+        assertEquals(60f, keys.last()[1], 0.01f)
     }
 
     @Test fun theLastKeyframeMatchesTheFirstForACyclicExpression() {
@@ -67,7 +79,8 @@ class ExpressionBakeTest {
     @Test fun anExistingElementKeepsItsComponentCount() {
         val keys = scene("40,60").bakeExpression(1, PropRef.Location, "1, 2, 3", current = floatArrayOf(40f, 60f)).locationKeys()
         assertEquals(2, keys.first().size)
-        assertEquals(1f, keys.first()[0])
-        assertEquals(2f, keys.first()[1])
+        // Continuity shift: constants bake relative to the apply instant.
+        assertEquals(40f, keys.first()[0])
+        assertEquals(60f, keys.first()[1])
     }
 }

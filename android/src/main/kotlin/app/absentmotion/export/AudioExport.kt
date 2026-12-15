@@ -259,3 +259,13 @@ private suspend fun encodeAudio(
         }
     }
 }
+
+internal fun joinBounded(threads: List<Thread>, totalMs: Long): Boolean {
+    val deadline = System.nanoTime() + totalMs * 1_000_000L
+    for (thread in threads) {
+        val leftMs = (deadline - System.nanoTime()) / 1_000_000L
+        if (leftMs <= 0) break
+        runCatching { thread.join(leftMs) }
+    }
+    return threads.none { it.isAlive }
+}

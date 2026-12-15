@@ -65,5 +65,5 @@
    "step": 1
   }
  ],
- "sksl": "uniform shader image;\nuniform float2 size;\nuniform float time;\nuniform float beat;\nuniform float beatTime;\nuniform float beatIndex;\nuniform float strength;\nuniform float decay;\nuniform float beats;\nuniform float offset;\nuniform float bpm;\nuniform float angle;\nhalf4 main(float2 xy) {\n    float a = radians(angle);\n    float2 d = float2(cos(a), sin(a)) * strength * beat * min(size.x, size.y);\n    half4 r = image.eval(xy + d);\n    half4 g = image.eval(xy);\n    half4 b = image.eval(xy - d);\n    return half4(r.r, g.g, b.b, max(max(r.a, g.a), b.a));\n}\n"
+ "sksl": "uniform shader image;\nuniform float2 size;\nuniform float time;\nuniform float beat;\nuniform float beatTime;\nuniform float beatIndex;\nuniform float strength;\nuniform float decay;\nuniform float beats;\nuniform float offset;\nuniform float bpm;\nuniform float angle;\nhalf4 main(float2 xy) {\n    float a = radians(angle);\n    float2 d = float2(cos(a), sin(a)) * strength * beat * min(size.x, size.y);\n    if (abs(d.x) + abs(d.y) <= 0.01) return image.eval(xy);\n    half4 r = image.eval(xy + d);\n    half4 g = image.eval(xy);\n    half4 b = image.eval(xy - d);\n    return half4(r.r, g.g, b.b, max(max(r.a, g.a), b.a));\n}\n"
 }

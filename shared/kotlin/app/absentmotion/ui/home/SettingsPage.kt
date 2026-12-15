@@ -257,6 +257,9 @@ private fun AppCard(settings: AppSettings, onWhatsNew: () -> Unit) {
             CardButton(stringResource(R.string.update_check_now), Modifier.weight(1f), primary = true, busy = Updates.checking) { Updates.check(context, settings, manual = true) }
             if (notes) CardButton(stringResource(R.string.settings_whats_new), Modifier.weight(1f), primary = false, onClick = onWhatsNew)
         }
+        var calibrate by remember { mutableStateOf(false) }
+        CardButton(stringResource(R.string.calibration_title), Modifier.fillMaxWidth(), primary = false) { calibrate = true }
+        if (calibrate) CalibrationDialog(settings) { calibrate = false }
     }
 }
 

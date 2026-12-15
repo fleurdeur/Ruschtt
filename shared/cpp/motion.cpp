@@ -21,11 +21,14 @@ constexpr double kTau = 6.283185307179586;
 const char* const kMotionIds[] = {"absent.autoshake", "absent.randomdisplace", "absent.randomjitter", "absent.oscillate",
                                   "absent.swing", "absent.spin", "absent.pulsesize", "absent.pulseopacity",
                                   "absent.echo", "absent.videofeedback", "absent.timequant", "absent.shutterblur", "absent.motionblur", "absent.movealongpath",
-                                  "absent.scaleassist", "absent.parenthelper", "absent.facetrack", "absent.stabilizer"};
+                                  "absent.scaleassist", "absent.parenthelper", "absent.facetrack", "absent.objecttrack", "absent.stabilizer",
+                                  "absent.spritecontroller", "absent.collider2d"};
 
 thread_local bool gFastShutter = false;
 thread_local bool gShutterAnyTime = false;
+thread_local bool gShutterOff = false;
 thread_local int gPreviewDivisor = 1;
+thread_local int gShutterDivisor = 1;
 
 const Anim* Find(const LayerEffect& e, const char* name) {
     for (const Property& p : e.props) {
@@ -616,7 +619,7 @@ void ApplyMotion(const Layer& l, double timeMs, Placement* p, size_t from) {
                 const float k = (float)std::max(0.0, (lo + hi) / 2 + (hi - lo) / 2 * w);
                 p->scale = {p->scale.fX * k, p->scale.fY * k};
             }
-        } else if (id == "facetrack") {
+        } else if (id == "facetrack" || id == "objecttrack") {
             FaceTrack(l, e, t, p);
         } else if (id == "scaleassist") {
             const float s = Param(e, "scale", t, 1), damp = Param(e, "damp", t, 1);
@@ -774,6 +777,8 @@ bool EchoOf(const Layer& l, double timeMs, Echo* echo) {
 }
 
 bool ShutterBlurOf(const Layer& l, double timeMs, ShutterBlur* blur) {
+    // "No Blur": the layer draws once, with no shutter path at all.
+    if (gShutterOff) return false;
     for (const LayerEffect& e : l.effects) {
         if (e.hidden || (e.id != "absent.shutterblur" && e.id != "absent.motionblur")) continue;
         const float t = l.localTime(timeMs);
@@ -781,13 +786,13 @@ bool ShutterBlurOf(const Layer& l, double timeMs, ShutterBlur* blur) {
         if (e.id == "absent.shutterblur") {
             blur->angle = std::clamp(Param(e, "shutter", t, 180), 0.0f, 360.0f);
             blur->samples = std::clamp((int)std::lround(Param(e, "samples", t, 8)), 2, 32);
-            blur->samples = std::max(2, blur->samples / std::max(1, gPreviewDivisor));
+            blur->samples = std::max(2, blur->samples / std::max(1, gShutterDivisor));
             return blur->angle > 0;
         }
         const float tune = std::clamp(Param(e, "tune", t, 1), 0.0f, 4.0f);
         blur->angle = 360 * tune;
         blur->samples = std::clamp((int)std::lround(8 * tune), 8, 32);
-        blur->samples = std::max(2, blur->samples / std::max(1, gPreviewDivisor));
+        blur->samples = std::max(2, blur->samples / std::max(1, gShutterDivisor));
         blur->adaptive = true;
         blur->anyTime = true;
         blur->position = Param(e, "position", t, 1) >= 0.5f;
@@ -802,9 +807,17 @@ void SetFastShutterBlur(bool fast) { gFastShutter = fast; }
 
 void SetPreviewDivisor(int divisor) { gPreviewDivisor = std::max(1, divisor); }
 
+void SetShutterDivisor(int divisor) { gShutterDivisor = std::max(1, divisor); }
+
+int ShutterDivisor() { return gShutterDivisor; }
+
 int PreviewDivisor() { return gPreviewDivisor; }
 
 void SetShutterAnyTime(bool on) { gShutterAnyTime = on; }
+
+void SetShutterOff(bool off) { gShutterOff = off; }
+
+bool ShutterOff() { return gShutterOff; }
 
 bool ShutterAnyTime() { return gShutterAnyTime; }
 

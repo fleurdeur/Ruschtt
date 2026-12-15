@@ -14,6 +14,8 @@ struct VpxEncoder : SoftEncoder {
     bool started = false;
     unsigned long deadline = VPX_DL_REALTIME;
     std::vector<uint8_t> record;
+    int keyInterval = 0;
+    int64_t frames = 0;
 
     ~VpxEncoder() override {
         if (started) vpx_codec_destroy(&context);
@@ -44,7 +46,8 @@ struct VpxEncoder : SoftEncoder {
             image.planes[i] = const_cast<uint8_t*>(p.plane[i]);
             image.stride[i] = int(p.stride[i]);
         }
-        if (vpx_codec_encode(&context, &image, pts, static_cast<unsigned long>(std::max<int64_t>(duration, 1)), 0, deadline) != VPX_CODEC_OK) return false;
+        const vpx_enc_frame_flags_t flags = keyInterval && frames++ % keyInterval == 0 ? VPX_EFLAG_FORCE_KF : 0;
+        if (vpx_codec_encode(&context, &image, pts, static_cast<unsigned long>(std::max<int64_t>(duration, 1)), flags, deadline) != VPX_CODEC_OK) return false;
         drain(sink);
         return true;
     }
@@ -86,10 +89,19 @@ std::unique_ptr<SoftEncoder> openVpxEncoder(const EncodeSpec& spec, std::string*
     settings.rc_buf_optimal_sz = settings.rc_buf_sz * 5 / 6;
     settings.kf_min_dist = 0;
     settings.kf_max_dist = unsigned(std::max(spec.keyInterval, 1));
+    if (spec.alpha) {
+        settings.g_lag_in_frames = 0;
+        settings.kf_mode = VPX_KF_DISABLED;
+        settings.rc_dropframe_thresh = 0;
+    }
     std::unique_ptr<VpxEncoder> encoder(new VpxEncoder);
     if (vpx_codec_enc_init(&encoder->context, vpx_codec_vp9_cx(), &settings, 0) != VPX_CODEC_OK) return fail("the VP9 encoder refused these settings");
     encoder->started = true;
     encoder->deadline = realtime ? VPX_DL_REALTIME : VPX_DL_GOOD_QUALITY;
+    if (spec.alpha) {
+        encoder->keyInterval = std::max(spec.keyInterval, 1);
+        vpx_codec_control(&encoder->context, VP8E_SET_ENABLEAUTOALTREF, 0);
+    }
     int columns = 0;
     while (columns < 6 && (spec.width >> (columns + 1)) >= 256 && (1u << (columns + 1)) <= settings.g_threads) ++columns;
     vpx_codec_control(&encoder->context, VP8E_SET_CPUUSED, std::clamp(speed, 0, 9));
