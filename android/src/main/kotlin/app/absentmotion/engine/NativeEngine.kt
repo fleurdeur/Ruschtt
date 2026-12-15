@@ -126,11 +126,19 @@ class NativeEngine(internal val backend: Backend) : AutoCloseable {
             System.loadLibrary("amengine")
         }
 
-        fun ease(easing: String, us: FloatArray): FloatArray = nativeEase(easing, us)
+        // Rust core first (rust/ruschtt-core, ports of shared/cpp/easing.cpp
+        // and textanim.cpp); the C++ amengine implementations remain fallback.
+        fun ease(easing: String, us: FloatArray): FloatArray = RuschttRust.ease(easing, us) ?: nativeEase(easing, us)
 
-        fun blipTimes(text: String, speed: Float, pause: Float, every: Int): FloatArray = nativeBlipTimes(text.toByteArray(), speed, pause, every)
+        fun blipTimes(text: String, speed: Float, pause: Float, every: Int): FloatArray =
+            RuschttRust.blipTimes(text, speed, pause, every) ?: nativeBlipTimes(text.toByteArray(), speed, pause, every)
 
-        fun ease(easing: String, u: Float): Float = if (easing.isEmpty()) u else nativeEase(easing, floatArrayOf(u))[0]
+        fun ease(easing: String, u: Float): Float {
+            if (easing.isEmpty()) return u
+            // Allocation-free Rust single-sample path (hot during scrubbing).
+            val r = RuschttRust.easeOne(easing, u)
+            return if (r.isFinite()) r else nativeEase(easing, floatArrayOf(u))[0]
+        }
 
         fun captionCpuLevel(): Int = nativeCaptionCpuLevel()
 

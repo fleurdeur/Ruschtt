@@ -28,3 +28,18 @@
   unit at a time behind `cargo test` + parity checks, wire, rebuild APK.
 - Load next: the `rust-anything` skill (whole-app.md) — this file, MAP.md
   and DECISIONS.md are the state.
+- 2026-12-15 (v1.2.0): hybrid tree synced to Schnitt 5.35.0 (Elysium
+  `acf7a1ac..92d2b53b`, 971 files, rebrand re-applied). NOTE: the sync
+  initially overwrote the Rust-first `ease`/`blipTimes` delegation in
+  `NativeEngine.kt` (upstream had touched the file) — restored by merging,
+  keeping upstream `shutterOff`/`setMemoryTight`. Always re-check
+  `git diff <prev>..HEAD -- NativeEngine.kt` after future syncs.
+  Optimization round: release profile `strip=true`, `incremental=false`,
+  explicit fat LTO; allocation-free `RuschttRust.easeOne` on the single-sample
+  easing path; `Easing` flattened-string caching; cutout wired via C ABI
+  (`ruschtt_cutout_refine`, C++ dlopen with fallback) — particles FFI skipped
+  (`Field` carries `std::function`, no stable ABI). Screen-switch jank:
+  removed the 320ms `enterZoom` graphicsLayer animation on the editor root
+  and memoized `outdatedNow` at the composition root. Host cargo test 29/29.
+  On-device verification of the final APK still pending (no device attached
+  during the build; arm64 emulator unsupported on this x86_64 host).

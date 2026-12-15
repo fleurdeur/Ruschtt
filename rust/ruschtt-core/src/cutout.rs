@@ -585,3 +585,29 @@ mod tests {
         assert_eq!(refine(&mut rgba, 32, 8, 8, &a2, 4, 4, &cancelled), 1);
     }
 }
+
+/// C ABI entry used by the C++ engine (`ai_jni` background removal): the
+/// engine `dlopen`s `libruschtt_core.so` and falls back to its own C++
+/// `refine` when this symbol is unavailable. Signatures mirror
+/// `shared/cpp/cutout.h` exactly (POD + `&AtomicBool`).
+#[no_mangle]
+pub extern "C" fn ruschtt_cutout_refine(
+    rgba: *mut u8,
+    stride: usize,
+    width: i32,
+    height: i32,
+    alpha: *const f32,
+    w: i32,
+    h: i32,
+    cancel: *const AtomicBool,
+) -> i32 {
+    if rgba.is_null() || alpha.is_null() || width <= 0 || height <= 0 || w <= 0 || h <= 0 {
+        return -2;
+    }
+    static NEVER: AtomicBool = AtomicBool::new(false);
+    let cancel_ref = if cancel.is_null() { &NEVER } else { unsafe { &*cancel } };
+    let len = (height as usize - 1) * stride + width as usize * 4;
+    let img = unsafe { std::slice::from_raw_parts_mut(rgba, len) };
+    let alpha_slice = unsafe { std::slice::from_raw_parts(alpha, w as usize * h as usize) };
+    refine(img, stride, width, height, alpha_slice, w, h, cancel_ref)
+}

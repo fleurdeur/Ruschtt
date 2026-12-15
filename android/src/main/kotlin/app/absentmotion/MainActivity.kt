@@ -419,7 +419,11 @@ class MainActivity : ComponentActivity() {
                         LowMemoryNotice()
                     }
                 } else {
-                    Box(Modifier.fillMaxSize().enterZoom().editorDrop(open)) {
+                    // No enter animation on the editor root: animating a
+                    // graphicsLayer over the full editor tree for 320ms is
+                    // itself the switch jank on low-end devices. Project
+                    // opening already shows OpeningOverlay progress.
+                    Box(Modifier.fillMaxSize().editorDrop(open)) {
                         val embed = EmbedRequest.templateId
                         if (embed != null) CompositionLocalProvider(LocalDensity provides dense) { TemplateEditor(embed, engine, settings, onClose = { endEmbed(open) }) { scene -> embedTemplate(open, scene) } }
                         else {

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <dlfcn.h>
 
 namespace cutout {
 namespace {
@@ -279,6 +280,16 @@ void clean(float *alpha, int w, int h) {
 }
 
 int refine(uint8_t *rgba, size_t stride, int width, int height, const float *alpha, int w, int h, const std::atomic<bool> &cancel) {
+    // Ruschtt Rust core first (rust/ruschtt-core cutout port; byte-identical
+    // output, parity-verified against this implementation). Loaded lazily
+    // via dlopen so a missing/older libruschtt_core.so falls back here.
+    using RustRefine = int (*)(uint8_t *, size_t, int, int, const float *, int, int, const std::atomic<bool> *);
+    static RustRefine rustRefine = []() -> RustRefine {
+        void *h = dlopen("libruschtt_core.so", RTLD_NOW | RTLD_LOCAL);
+        if (!h) return nullptr;
+        return reinterpret_cast<RustRefine>(dlsym(h, "ruschtt_cutout_refine"));
+    }();
+    if (rustRefine) return rustRefine(rgba, stride, width, height, alpha, w, h, &cancel);
     const size_t low = static_cast<size_t>(w) * h;
     Buffer<float> fore(low * 3), back(low * 3), al(static_cast<size_t>(Band + 2 * Fine) * width);
     Taps cols(width, w, 0, width);

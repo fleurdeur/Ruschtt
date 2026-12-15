@@ -33,13 +33,16 @@ data class PropRef(val kind: Kind, val name: String, val effectIndex: Int = -1) 
 data class KeyScope(val ref: PropRef? = null, val effectIndex: Int = -1, val nonEffect: Boolean = false)
 
 data class Easing(val type: String, val p: List<Float> = emptyList(), val prefixes: List<String> = emptyList()) {
-    override fun toString(): String = (prefixes + type + p.map { it.toString() }).joinToString(" ")
+    // Flattened once per instance: at() runs per keyframe sample while scrubbing.
+    private val flat: String by lazy { (prefixes + type + p.map { it.toString() }).joinToString(" ") }
+
+    override fun toString(): String = flat
 
     fun at(u: Float): Float {
         // All easing types (cubicBezier included) evaluate in the native
         // engine - Rust core first (rust/ruschtt-core easing port), C++
         // fallback. The former Kotlin cubicBezier copy was algorithm-identical.
-        return NativeEngine.ease(toString(), u)
+        return NativeEngine.ease(flat, u)
     }
 
     fun with(index: Int, value: Float) = copy(p = p.toMutableList().also { it[index] = value })

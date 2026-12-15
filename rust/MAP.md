@@ -16,8 +16,8 @@ tree under `rust/`.
 | speed_curve (pure math) | `SpeedCurve.kt` scalars | `speed_curve.rs` | **done** — `curveHeight`/`curveSpeed` wired Rust-first in Kotlin |
 | audio_dsp | `shared/cpp/audio_dsp.{h,cpp}` + `audio_fx_jni.cpp` rack | `audio_dsp.rs` (all 17 kinds + Chain rack), JNI via `RuschttRust.audio*`, `NativeFx` prefers Rust | **done** — parity worst diff 5e-7 all kinds (examples/dump_audio.rs) |
 | textanim | `shared/cpp/textanim.{h,cpp}` | `textanim.rs` (full port) | **done** — parity 187/187 lines (examples/dump_textanim.rs); `blipTimes` wired Rust-first; remaining fns used inside C++ text.cpp pending FFI wiring |
-| cutout | `shared/cpp/cutout.{h,cpp}` | `cutout.rs` (full port) | **done** — byte-identical refine output (examples/dump_cutout.rs); caller is C++-internal (ai_jni), FFI wiring pending |
-| particles | `shared/cpp/particles.{h,cpp}` | `particles.rs` (full port; PreviewDivisor explicit) | **done** — parity all scenarios (examples/dump_particles.rs); caller is C++-internal, FFI wiring pending |
+| cutout | `shared/cpp/cutout.{h,cpp}` | `cutout.rs` (full port) + `ruschtt_cutout_refine` C ABI export | **done** — byte-identical refine output (examples/dump_cutout.rs); C++ `cutout::refine` dlopens `libruschtt_core.so` and prefers the Rust port, C++ implementation is the fallback |
+| particles | `shared/cpp/particles.{h,cpp}` | `particles.rs` (full port; PreviewDivisor explicit) | **done (port)** — parity all scenarios (examples/dump_particles.rs); FFI wiring intentionally not done: C++ `Field` carries a `std::function` emit callback, so there is no POD-stable ABI to mirror — the C++ caller stays authoritative |
 | frames | `shared/cpp/frames.h` | `frames.rs` | **done** — unit tests |
 | ffamp_clock | `shared/cpp/ffamp_clock.h` | `ffamp_clock.rs` | **done** — unit tests |
 | C++ Skia engine | `styles/effects/engine/text/shapes/scene/motion/drawing/depth/camera/interpolation/warp/pieces3d/model/preview/gl_yuv/encoder_copy/trails` + JNI glue | — | **blocked** — Skia/GPU-coupled types; needs a skia-safe binding layer (rewrite, not a line port) |
