@@ -3,7 +3,31 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#if defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+// windows.h defines far/near macros that break identifiers in this file.
+#ifdef far
+#undef far
+#endif
+#ifdef near
+#undef near
+#endif
+// Minimal dlopen/dlsym shim so the Rust-core loader below works unchanged
+// on Windows (PC build ships ruschtt_core.dll next to amdesktop.dll).
+static void *dlopen(const char *name, int) { return LoadLibraryA(name); }
+static void *dlsym(void *h, const char *name) {
+    return reinterpret_cast<void *>(GetProcAddress(reinterpret_cast<HMODULE>(h), name));
+}
+#ifndef RTLD_NOW
+#define RTLD_NOW 0
+#endif
+#ifndef RTLD_LOCAL
+#define RTLD_LOCAL 0
+#endif
+#else
 #include <dlfcn.h>
+#endif
 
 namespace cutout {
 namespace {

@@ -1,0 +1,1 @@
+5.33.6: new beat detector + beat marker editor, AE Studio/Compositor/Classic effect packs, and a full performance pass — Samples now really scales preview resolution and heavy-effect sampling, with bounded caches and an automatic preview resolution boost. Exports stay full quality.

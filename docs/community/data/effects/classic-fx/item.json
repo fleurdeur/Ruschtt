@@ -1,0 +1,515 @@
+{
+ "kind": "effect",
+ "name": "classic-fx",
+ "title": "AE Classic",
+ "creator": "AbsentMotion",
+ "description": "69 effects inspired by the CC effects in After Effects: bends, spheres and other distortions, transitions and wipes, particle systems, rain and snow, light bursts and rays, and stylize looks. Each effect's description names the effect it is based on.",
+ "tags": [
+  "Distort",
+  "Transition",
+  "Particles",
+  "Blur",
+  "Light",
+  "Stylize",
+  "Weather",
+  "3D"
+ ],
+ "added": "2026-12-10T10:32:16Z",
+ "file": "effects/classic-fx/classic-fx.abmfx",
+ "bytes": 79810,
+ "sha256": "e5af510ed6d38a7b3f98d98986b30a8340eb62ae925907c4896498b3fccf274a",
+ "credit": "Effect list from krutkrutaya's pull request #81; every shader written new by the AbsentMotion team",
+ "contents": [
+  {
+   "id": "classic-fx.ball-action",
+   "name": "Ball Action",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/ball-action.webp",
+   "hero": "effects/classic-fx/thumbs/ball-action.hero.webp"
+  },
+  {
+   "id": "classic-fx.bend-it",
+   "name": "Bend It",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/bend-it.webp",
+   "hero": "effects/classic-fx/thumbs/bend-it.hero.webp"
+  },
+  {
+   "id": "classic-fx.bender",
+   "name": "Bender",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/bender.webp",
+   "hero": "effects/classic-fx/thumbs/bender.hero.webp"
+  },
+  {
+   "id": "classic-fx.blobbylize",
+   "name": "Blobbylize",
+   "version": 1,
+   "minVersion": 63,
+   "thumbnail": "effects/classic-fx/thumbs/blobbylize.webp",
+   "hero": "effects/classic-fx/thumbs/blobbylize.hero.webp"
+  },
+  {
+   "id": "classic-fx.block-load",
+   "name": "Block Load",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/block-load.webp",
+   "hero": "effects/classic-fx/thumbs/block-load.hero.webp"
+  },
+  {
+   "id": "classic-fx.bubbles",
+   "name": "Bubbles",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/bubbles.webp",
+   "hero": "effects/classic-fx/thumbs/bubbles.hero.webp"
+  },
+  {
+   "id": "classic-fx.burn-film",
+   "name": "Burn Film",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/burn-film.webp",
+   "hero": "effects/classic-fx/thumbs/burn-film.hero.webp"
+  },
+  {
+   "id": "classic-fx.color-neutralizer",
+   "name": "Color Neutralizer",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/color-neutralizer.webp",
+   "hero": "effects/classic-fx/thumbs/color-neutralizer.hero.webp"
+  },
+  {
+   "id": "classic-fx.color-offset",
+   "name": "Color Offset",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/color-offset.webp",
+   "hero": "effects/classic-fx/thumbs/color-offset.hero.webp"
+  },
+  {
+   "id": "classic-fx.cross-blur",
+   "name": "Cross Blur",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/cross-blur.webp",
+   "hero": "effects/classic-fx/thumbs/cross-blur.hero.webp"
+  },
+  {
+   "id": "classic-fx.cylinder",
+   "name": "Cylinder",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/cylinder.webp",
+   "hero": "effects/classic-fx/thumbs/cylinder.hero.webp"
+  },
+  {
+   "id": "classic-fx.drizzle",
+   "name": "Drizzle",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/drizzle.webp",
+   "hero": "effects/classic-fx/thumbs/drizzle.hero.webp"
+  },
+  {
+   "id": "classic-fx.flo-motion",
+   "name": "Flo Motion",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/flo-motion.webp",
+   "hero": "effects/classic-fx/thumbs/flo-motion.hero.webp"
+  },
+  {
+   "id": "classic-fx.glass-wipe",
+   "name": "Glass Wipe",
+   "version": 1,
+   "minVersion": 63,
+   "thumbnail": "effects/classic-fx/thumbs/glass-wipe.webp",
+   "hero": "effects/classic-fx/thumbs/glass-wipe.hero.webp"
+  },
+  {
+   "id": "classic-fx.glass",
+   "name": "Glass",
+   "version": 1,
+   "minVersion": 63,
+   "thumbnail": "effects/classic-fx/thumbs/glass.webp",
+   "hero": "effects/classic-fx/thumbs/glass.hero.webp"
+  },
+  {
+   "id": "classic-fx.glue-gun",
+   "name": "Glue Gun",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/glue-gun.webp",
+   "hero": "effects/classic-fx/thumbs/glue-gun.hero.webp"
+  },
+  {
+   "id": "classic-fx.grid-wipe",
+   "name": "Grid Wipe",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/grid-wipe.webp",
+   "hero": "effects/classic-fx/thumbs/grid-wipe.hero.webp"
+  },
+  {
+   "id": "classic-fx.griddler",
+   "name": "Griddler",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/griddler.webp",
+   "hero": "effects/classic-fx/thumbs/griddler.hero.webp"
+  },
+  {
+   "id": "classic-fx.hair",
+   "name": "Hair",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/hair.webp",
+   "hero": "effects/classic-fx/thumbs/hair.hero.webp"
+  },
+  {
+   "id": "classic-fx.hex-tile",
+   "name": "Hex Tile",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/hex-tile.webp",
+   "hero": "effects/classic-fx/thumbs/hex-tile.hero.webp"
+  },
+  {
+   "id": "classic-fx.image-wipe",
+   "name": "Image Wipe",
+   "version": 1,
+   "minVersion": 63,
+   "thumbnail": "effects/classic-fx/thumbs/image-wipe.webp",
+   "hero": "effects/classic-fx/thumbs/image-wipe.hero.webp"
+  },
+  {
+   "id": "classic-fx.jaws",
+   "name": "Jaws",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/jaws.webp",
+   "hero": "effects/classic-fx/thumbs/jaws.hero.webp"
+  },
+  {
+   "id": "classic-fx.kaleida",
+   "name": "Kaleida",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/kaleida.webp",
+   "hero": "effects/classic-fx/thumbs/kaleida.hero.webp"
+  },
+  {
+   "id": "classic-fx.kernel",
+   "name": "Kernel",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/kernel.webp",
+   "hero": "effects/classic-fx/thumbs/kernel.hero.webp"
+  },
+  {
+   "id": "classic-fx.lens",
+   "name": "Lens",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/lens.webp",
+   "hero": "effects/classic-fx/thumbs/lens.hero.webp"
+  },
+  {
+   "id": "classic-fx.light-burst-2-5",
+   "name": "Light Burst",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/light-burst-2-5.webp",
+   "hero": "effects/classic-fx/thumbs/light-burst-2-5.hero.webp"
+  },
+  {
+   "id": "classic-fx.light-rays",
+   "name": "Light Rays",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/light-rays.webp",
+   "hero": "effects/classic-fx/thumbs/light-rays.hero.webp"
+  },
+  {
+   "id": "classic-fx.light-sweep",
+   "name": "Light Sweep",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/light-sweep.webp",
+   "hero": "effects/classic-fx/thumbs/light-sweep.hero.webp"
+  },
+  {
+   "id": "classic-fx.light-wipe",
+   "name": "Light Wipe",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/light-wipe.webp",
+   "hero": "effects/classic-fx/thumbs/light-wipe.hero.webp"
+  },
+  {
+   "id": "classic-fx.line-sweep",
+   "name": "Line Sweep",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/line-sweep.webp",
+   "hero": "effects/classic-fx/thumbs/line-sweep.hero.webp"
+  },
+  {
+   "id": "classic-fx.mr-mercury",
+   "name": "Liquid Mercury",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/mr-mercury.webp",
+   "hero": "effects/classic-fx/thumbs/mr-mercury.hero.webp"
+  },
+  {
+   "id": "classic-fx.mr-smoothie",
+   "name": "Smoothie",
+   "version": 1,
+   "minVersion": 63,
+   "thumbnail": "effects/classic-fx/thumbs/mr-smoothie.webp",
+   "hero": "effects/classic-fx/thumbs/mr-smoothie.hero.webp"
+  },
+  {
+   "id": "classic-fx.overbrights",
+   "name": "Overbrights",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/overbrights.webp",
+   "hero": "effects/classic-fx/thumbs/overbrights.hero.webp"
+  },
+  {
+   "id": "classic-fx.page-turn",
+   "name": "Page Turn",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/page-turn.webp",
+   "hero": "effects/classic-fx/thumbs/page-turn.hero.webp"
+  },
+  {
+   "id": "classic-fx.particle-systems-ii",
+   "name": "Particle System",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/particle-systems-ii.webp",
+   "hero": "effects/classic-fx/thumbs/particle-systems-ii.hero.webp"
+  },
+  {
+   "id": "classic-fx.particle-world",
+   "name": "Particle World",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/particle-world.webp",
+   "hero": "effects/classic-fx/thumbs/particle-world.hero.webp"
+  },
+  {
+   "id": "classic-fx.pixel-polly",
+   "name": "Pixel Shatter",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/pixel-polly.webp",
+   "hero": "effects/classic-fx/thumbs/pixel-polly.hero.webp"
+  },
+  {
+   "id": "classic-fx.plastic",
+   "name": "Plastic",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/plastic.webp",
+   "hero": "effects/classic-fx/thumbs/plastic.hero.webp"
+  },
+  {
+   "id": "classic-fx.power-pin",
+   "name": "Power Pin",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/power-pin.webp",
+   "hero": "effects/classic-fx/thumbs/power-pin.hero.webp"
+  },
+  {
+   "id": "classic-fx.ps-classic",
+   "name": "Particle Fountain",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/ps-classic.webp",
+   "hero": "effects/classic-fx/thumbs/ps-classic.hero.webp"
+  },
+  {
+   "id": "classic-fx.ps-le-classic",
+   "name": "Particle Burst Lite",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/ps-le-classic.webp",
+   "hero": "effects/classic-fx/thumbs/ps-le-classic.hero.webp"
+  },
+  {
+   "id": "classic-fx.radial-blur",
+   "name": "Radial Blur",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/radial-blur.webp",
+   "hero": "effects/classic-fx/thumbs/radial-blur.hero.webp"
+  },
+  {
+   "id": "classic-fx.radial-fast-blur",
+   "name": "Radial Fast Blur",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/radial-fast-blur.webp",
+   "hero": "effects/classic-fx/thumbs/radial-fast-blur.hero.webp"
+  },
+  {
+   "id": "classic-fx.radial-scale-wipe",
+   "name": "Radial Scale Wipe",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/radial-scale-wipe.webp",
+   "hero": "effects/classic-fx/thumbs/radial-scale-wipe.hero.webp"
+  },
+  {
+   "id": "classic-fx.rain",
+   "name": "Rain",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/rain.webp",
+   "hero": "effects/classic-fx/thumbs/rain.hero.webp"
+  },
+  {
+   "id": "classic-fx.rainfall",
+   "name": "Rainfall",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/rainfall.webp",
+   "hero": "effects/classic-fx/thumbs/rainfall.hero.webp"
+  },
+  {
+   "id": "classic-fx.repe-tile",
+   "name": "Repeat Tile",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/repe-tile.webp",
+   "hero": "effects/classic-fx/thumbs/repe-tile.hero.webp"
+  },
+  {
+   "id": "classic-fx.ripple-pulse",
+   "name": "Ripple Pulse",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/ripple-pulse.webp",
+   "hero": "effects/classic-fx/thumbs/ripple-pulse.hero.webp"
+  },
+  {
+   "id": "classic-fx.scale-wipe",
+   "name": "Scale Wipe",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/scale-wipe.webp",
+   "hero": "effects/classic-fx/thumbs/scale-wipe.hero.webp"
+  },
+  {
+   "id": "classic-fx.scatterize",
+   "name": "Scatterize",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/scatterize.webp",
+   "hero": "effects/classic-fx/thumbs/scatterize.hero.webp"
+  },
+  {
+   "id": "classic-fx.simple-wire-removal",
+   "name": "Wire Removal",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/simple-wire-removal.webp",
+   "hero": "effects/classic-fx/thumbs/simple-wire-removal.hero.webp"
+  },
+  {
+   "id": "classic-fx.slant",
+   "name": "Slant",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/slant.webp",
+   "hero": "effects/classic-fx/thumbs/slant.hero.webp"
+  },
+  {
+   "id": "classic-fx.smear",
+   "name": "Smear",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/smear.webp",
+   "hero": "effects/classic-fx/thumbs/smear.hero.webp"
+  },
+  {
+   "id": "classic-fx.snow",
+   "name": "Snow",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/snow.webp",
+   "hero": "effects/classic-fx/thumbs/snow.hero.webp"
+  },
+  {
+   "id": "classic-fx.snowfall",
+   "name": "Snowfall",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/snowfall.webp",
+   "hero": "effects/classic-fx/thumbs/snowfall.hero.webp"
+  },
+  {
+   "id": "classic-fx.sphere",
+   "name": "Sphere",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/sphere.webp",
+   "hero": "effects/classic-fx/thumbs/sphere.hero.webp"
+  },
+  {
+   "id": "classic-fx.split-2",
+   "name": "Split Uneven",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/split-2.webp",
+   "hero": "effects/classic-fx/thumbs/split-2.hero.webp"
+  },
+  {
+   "id": "classic-fx.split",
+   "name": "Split",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/split.webp",
+   "hero": "effects/classic-fx/thumbs/split.hero.webp"
+  },
+  {
+   "id": "classic-fx.spotlight",
+   "name": "Spotlight",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/spotlight.webp",
+   "hero": "effects/classic-fx/thumbs/spotlight.hero.webp"
+  },
+  {
+   "id": "classic-fx.star-burst",
+   "name": "Star Burst",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/star-burst.webp",
+   "hero": "effects/classic-fx/thumbs/star-burst.hero.webp"
+  },
+  {
+   "id": "classic-fx.threads",
+   "name": "Threads",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/threads.webp",
+   "hero": "effects/classic-fx/thumbs/threads.hero.webp"
+  },
+  {
+   "id": "classic-fx.threshold-rgb",
+   "name": "Threshold RGB",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/threshold-rgb.webp",
+   "hero": "effects/classic-fx/thumbs/threshold-rgb.hero.webp"
+  },
+  {
+   "id": "classic-fx.threshold",
+   "name": "Threshold",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/threshold.webp",
+   "hero": "effects/classic-fx/thumbs/threshold.hero.webp"
+  },
+  {
+   "id": "classic-fx.tiler",
+   "name": "Tiler",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/tiler.webp",
+   "hero": "effects/classic-fx/thumbs/tiler.hero.webp"
+  },
+  {
+   "id": "classic-fx.toner",
+   "name": "Toner",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/toner.webp",
+   "hero": "effects/classic-fx/thumbs/toner.hero.webp"
+  },
+  {
+   "id": "classic-fx.twister",
+   "name": "Twister",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/twister.webp",
+   "hero": "effects/classic-fx/thumbs/twister.hero.webp"
+  },
+  {
+   "id": "classic-fx.vector-blur",
+   "name": "Vector Blur",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/vector-blur.webp",
+   "hero": "effects/classic-fx/thumbs/vector-blur.hero.webp"
+  },
+  {
+   "id": "classic-fx.vignette",
+   "name": "Vignette",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/vignette.webp",
+   "hero": "effects/classic-fx/thumbs/vignette.hero.webp"
+  },
+  {
+   "id": "classic-fx.warpo-matic",
+   "name": "Warp Dissolve",
+   "version": 1,
+   "thumbnail": "effects/classic-fx/thumbs/warpo-matic.webp",
+   "hero": "effects/classic-fx/thumbs/warpo-matic.hero.webp"
+  }
+ ],
+ "official": true,
+ "minVersion": 61,
+ "cover": "classic-fx.ball-action"
+}

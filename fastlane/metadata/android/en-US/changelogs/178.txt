@@ -1,0 +1,1 @@
+5.33.7: Preview Quality and Samples are now fully separate controls — output resolution vs effect maths (blur taps, glow, shutter, particles, morph, echo, repeats). Dynamic resolution boost eases effect sampling when frames are expensive. Heavy effects scale with Samples; exports stay full quality. AI model downloads now served from Ruschtt hosting with upstream fallback.
