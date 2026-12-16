@@ -26,7 +26,10 @@ open class Context {
     open fun getSharedPreferences(name: String, mode: Int): SharedPreferences = SharedPreferences.named(name)
     open fun deleteSharedPreferences(name: String): Boolean = SharedPreferences.named(name).edit().clear().commit()
     open val packageManager: android.content.pm.PackageManager get() = android.content.pm.PackageManager.Desktop
-    open fun getSystemService(name: String): Any? = null
+    open fun getSystemService(name: String): Any? = when (name) {
+        CLIPBOARD_SERVICE -> ClipboardManager.Desktop
+        else -> null
+    }
     @Suppress("UNCHECKED_CAST") open fun <T> getSystemService(type: Class<T>): T = (if (type == android.app.ActivityManager::class.java) android.app.ActivityManager.Desktop else null) as T
     open val mainExecutor: java.util.concurrent.Executor get() = java.util.concurrent.Executor { javax.swing.SwingUtilities.invokeLater(it) }
     open fun createConfigurationContext(config: android.content.res.Configuration): Context = this
