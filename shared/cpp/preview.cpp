@@ -180,17 +180,35 @@ void RenderPreview(SkCanvas* canvas, int width, int height, const Scene& scene, 
     float scale, float dx, float dy, uint32_t background, int64_t selectedId, int handles,
     const PreviewOptions& view, bool camera, const MediaPictures& pictures, const LayerEffects& effects) {
     SetCameraView(camera);
-    Scene soloed;
+    // Solo used to deep-copy the whole scene every frame just to flip
+    // hidden/opacity. Flip the flags on the real scene instead and restore
+    // them (RAII, also on the overlay path below), which is O(changed
+    // layers) with no allocations of scene data.
+    struct SoloRestore {
+        struct Saved { Layer* layer; bool hidden; bool savedOpacity; Anim opacity; };
+        std::vector<Saved> saved;
+        bool active = false;
+        void restore() {
+            if (!active) return;
+            for (const Saved& s : saved) {
+                s.layer->hidden = s.hidden;
+                if (s.savedOpacity) s.layer->opacity = s.opacity;
+            }
+            saved.clear();
+            active = false;
+        }
+        ~SoloRestore() { restore(); }
+    } soloRestore;
     const Scene* shown = &scene;
     if (view.solo != 0 && !view.ids.empty()) {
-        soloed = scene;
-        for (Layer& l : soloed.layers) {
+        Scene& mutableScene = const_cast<Scene&>(scene);
+        for (Layer& l : mutableScene.layers) {
             if (l.kind == "camera" || l.kind == "light") continue;
             const bool picked = std::find(view.ids.begin(), view.ids.end(), l.id) != view.ids.end();
-            if (view.solo == 1 && !picked) l.hidden = true;
-            if (view.solo == 2 && picked) l.opacity = Anim{{0.5f}};
+            if (view.solo == 1 && !picked) { soloRestore.saved.push_back({&l, l.hidden, false, Anim()}); l.hidden = true; }
+            if (view.solo == 2 && picked) { soloRestore.saved.push_back({&l, l.hidden, true, l.opacity}); l.opacity = Anim{{0.5f}}; }
         }
-        shown = &soloed;
+        soloRestore.active = true;
     }
 
         canvas->clear(background);
@@ -248,6 +266,7 @@ void RenderPreview(SkCanvas* canvas, int width, int height, const Scene& scene, 
             drawScene(canvas, &fx);
             canvas->restore();
         }
+        soloRestore.restore();
         if (view.gridSpacing > 0) DrawGrid(canvas, canvas->getBaseLayerSize(), scene, scale, dx, dy, view.gridSpacing);
         DrawCameraFrames(canvas, scene, timeMs, camera, selectedId, SkMatrix::Translate(dx, dy).preScale(scale, scale), px);
         float xy[8];

@@ -344,7 +344,21 @@ object WhatsNewNotes {
         return read(context, name)
     }
 
-    fun currentName(context: Context): String? = key(versionName(context))?.let { key -> notesFor(key, null) { exists(context, it) } }
+    fun currentName(context: Context): String? {
+        // Resolved once per process: asset probes + a PackageManager call must
+        // not run on the main thread every time a settings card composes.
+        if (nameResolved) return cachedName
+        synchronized(this) {
+            if (!nameResolved) {
+                cachedName = key(versionName(context))?.let { key -> notesFor(key, null) { exists(context, it) } }
+                nameResolved = true
+            }
+        }
+        return cachedName
+    }
+
+    @Volatile private var cachedName: String? = null
+    @Volatile private var nameResolved = false
 
     fun current(context: Context): WhatsNew? = currentName(context)?.let { read(context, it) }
 

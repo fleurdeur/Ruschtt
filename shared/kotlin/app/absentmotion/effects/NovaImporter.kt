@@ -297,6 +297,7 @@ internal object NovaImporter {
         }
         if (Regex("\\buniform\\s+bool\\b").containsMatchIn(body)) throw Skip("uniform-bool")
         body = Regex("\\bvec([234])\\b").replace(body, "float$1")
+        body = AmEffectImporter.promoteColorHalf(body)
         body = Regex("\\bivec([234])\\b").replace(body, "int$1")
         if (Regex("\\bbvec[234]?\\b").containsMatchIn(body)) throw Skip("bvec")
         val compact = body.replace(Regex("\\s+"), "")
@@ -330,6 +331,19 @@ internal object NovaImporter {
                 else {
                     needsDivisor = true
                     "for (int $varName = ${m.groupValues[2]}; $varName < int(${m.groupValues[3]} / max(amDivisor, 1.0)); ${m.groupValues[4]})"
+                }
+            }
+        // Same scaling for parameter-driven bounds (octaves & friends): a
+        // fractal loop that ignores the preview divisor renders full cost
+        // no matter how coarse the preview gets.
+        body = Regex("for\\s*\\(\\s*int\\s+(\\w+)\\s*=\\s*([^;]+);\\s*\\1\\s*<\\s*(\\w+)\\s*;\\s*([^\n)]+)\\)")
+            .replace(body) { m ->
+                val varName = m.groupValues[1]
+                val bound = m.groupValues[3]
+                if (bound == varName || Regex("\\[\\s*${Regex.escape(varName)}\\s*\\]").containsMatchIn(body)) m.value
+                else {
+                    needsDivisor = true
+                    "for (int $varName = ${m.groupValues[2]}; $varName < max(1, int($bound / max(amDivisor, 1.0))); ${m.groupValues[4]})"
                 }
             }
         val header = StringBuilder("uniform shader image;")

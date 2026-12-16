@@ -6951,3 +6951,12 @@ the library.  If this is what you want to do, use the GNU Lesser General
 Public License instead of this License.  But first, please read
 <https://www.gnu.org/licenses/why-not-lgpl.html>.
 ~~~~
+
+## Open Quality Method (TikTok container patch method)
+
+The TikTok upload optimizer's container patches (decoy audio track,
+mvhd unknown duration, trailing VOID pad) follow the Open Quality
+Method reference profile:
+
+Copyright (c) 2026 Open Quality Method contributors
+https://github.com/naveen-gunawardana/open-quality-method (MIT License)

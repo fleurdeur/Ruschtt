@@ -1,6 +1,11 @@
 package app.absentmotion.ui.home
 
 import app.absentmotion.platform.BitmapFactory
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -106,7 +111,14 @@ fun TemplatesTab(version: Int, onTemplate: (String) -> Unit, onProject: (Scene) 
         }
         Spacer(Modifier.height(13.dp))
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (sub == 0) {
+            AnimatedContent(
+                targetState = sub,
+                modifier = Modifier.fillMaxSize(),
+                transitionSpec = { fadeIn(tween(160, easing = Motion.EaseOut)) togetherWith fadeOut(tween(110, easing = Motion.EaseIn)) },
+                label = "templates-sub",
+            ) { shownSub ->
+            Box(Modifier.fillMaxSize()) {
+            if (shownSub == 0) {
                 if (savedTemplates.isEmpty()) EmptyText(stringResource(R.string.template_none))
                 else if (shownTemplates.isEmpty()) NoMatches(query, R.string.search_no_templates, Modifier.fillMaxWidth().padding(top = 120.dp), Am.Navy, 17.sp)
                 val templateCard: @Composable (SavedTemplate, Modifier) -> Unit = { t, itemModifier ->
@@ -158,6 +170,8 @@ fun TemplatesTab(version: Int, onTemplate: (String) -> Unit, onProject: (Scene) 
                         items(shownPresets, key = { it.id }) { presetCard(it, Modifier.animateItem(fadeInSpec = Motion.fast(), placementSpec = Motion.enter(), fadeOutSpec = Motion.exit())) }
                     }
                 }
+            }
+            }
             }
         }
     }

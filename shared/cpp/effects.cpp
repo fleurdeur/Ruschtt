@@ -20,6 +20,9 @@
 #include "include/core/SkPicture.h"
 #include "include/core/SkPictureRecorder.h"
 #include "include/core/SkSurface.h"
+#include "include/gpu/ganesh/GrDirectContext.h"
+#include "include/gpu/ganesh/SkSurfaceGanesh.h"
+#include "include/gpu/graphite/Surface.h"
 #include "include/core/SkTypeface.h"
 #include "include/effects/SkImageFilters.h"
 #include "src/core/SkBase64.h"
@@ -2222,8 +2225,13 @@ sk_sp<SkImageFilter> EffectRuntime::staged(const Definition& d, const LayerEffec
         const auto shrink = [&](sk_sp<SkImageFilter> x) { return down > 1 ? SkImageFilters::MatrixTransform(SkMatrix::Scale(s, s), linear, std::move(x)) : x; };
         SkRuntimeShaderBuilder b(shader);
         fill(b, s);
-        std::vector<std::string_view> names;
-        std::vector<sk_sp<SkImageFilter>> inputs;
+        // Reused across calls on this thread (the pattern the uniform fill
+        // below already uses) instead of allocating a map/vector per pass
+        // per frame; contents are consumed synchronously by RuntimeShader.
+        thread_local std::vector<std::string_view> names;
+        thread_local std::vector<sk_sp<SkImageFilter>> inputs;
+        names.clear();
+        inputs.clear();
         for (const SkRuntimeEffect::Child& child : shader->children()) {
             const std::string name(child.name);
             const auto picture = d.images.find(name);
@@ -2243,7 +2251,8 @@ sk_sp<SkImageFilter> EffectRuntime::staged(const Definition& d, const LayerEffec
     };
     const int rounds = d.repeat.empty() ? 1 : std::max(1, std::clamp((int)std::lround(Value(e, &d.defaults, d.repeat, 0, t, 1)), 1, 10) / std::max(1, PreviewDivisor()));
     for (int round = 0; round < rounds; round++) {
-        std::map<std::string, sk_sp<SkImageFilter>> buffers;
+        thread_local std::map<std::string, sk_sp<SkImageFilter>> buffers;
+        buffers.clear();
         for (const Pass& p : d.passes) {
             sk_sp<SkImageFilter> out = SkImageFilters::Empty();
             // Decal crop: samples outside the layer bounds stay transparent
@@ -2293,6 +2302,7 @@ sk_sp<SkImageFilter> EffectRuntime::chain(const Scene& scene, const Layer& layer
     sk_sp<SkImageFilter> f = std::move(content);
     bool any = false;
     SkRect backdropWindow = SkRect::MakeEmpty();
+    bool cropGroupTiles = false;
     const size_t end = before >= 0 ? std::min((size_t)before, layer.effects.size()) : layer.effects.size();
     const auto pointwiseAfter = [&](size_t from) {
         for (size_t j = from; j < end; j++) {
@@ -2656,7 +2666,7 @@ sk_sp<SkImageFilter> EffectRuntime::chain(const Scene& scene, const Layer& layer
                 backdropWindow = Budgeted(bounds.makeOutset(reach, reach), bounds, SkMatrix::Scale(tPixel, tPixel), kWrapPixels);
             }
             if (cells) f = SkImageFilters::Crop(box, f);
-            if (e.id == "absent.tiles" && InsideGroup() && !layer.projected) f = SkImageFilters::Crop(SkRect::MakeXYWH(-area.left(), -area.top(), (float)scene.width, (float)scene.height), f);
+            cropGroupTiles = cropGroupTiles || (e.id == "absent.tiles" && InsideGroup() && !layer.projected);
         } else {
             continue;
         }
@@ -2668,6 +2678,7 @@ sk_sp<SkImageFilter> EffectRuntime::chain(const Scene& scene, const Layer& layer
         f = OutsideComposite(f, outsideSource);
         outsideActive = false;
     }
+    if (cropGroupTiles && any) f = SkImageFilters::Crop(SkRect::MakeXYWH(-area.left(), -area.top(), sceneW, sceneH), f);
     if (!backdropWindow.isEmpty()) f = SkImageFilters::Crop(bounds, f);
     return any ? f->makeWithLocalMatrix(SkMatrix::Translate(area.left(), area.top())) : nullptr;
 }
@@ -2840,6 +2851,61 @@ bool EffectRuntime::draw(SkCanvas* canvas, const Scene& scene, const Layer& laye
         if (bounded) *bounded = drawn.isEmpty() ? SkRect::MakeEmpty() : drawn.makeOffset(at.left(), at.top());
         return SkImageFilters::Picture(std::move(picture), drawn);
     };
+    // Eager backdrop capture (upstream AbsentMotion): render the behind-stack
+    // straight into a GPU surface clipped to the window, instead of deferring
+    // it as a SkPicture. The deferred picture's cull rect is in recording
+    // space and mis-clips inside groups (dark bands / vanished content in
+    // the preview), which the direct render avoids.
+    const auto eager = [&](const std::function<void(SkCanvas*)>& draw, SkRect* bounded, const SkRect& cull) -> sk_sp<SkImageFilter> {
+        const SkMatrix m = canvas->getTotalMatrix();
+        if (!m.isScaleTranslate() || canvas->recordingContext() == nullptr) return nullptr;
+        // Only Ganesh contexts can render the eager surface here; on Graphite
+        // the Ganesh surface factory yields a surface that renders black.
+        // Fall back to the deferred picture path there (upstream's Skia
+        // build handles Graphite surfaces natively; ours does not).
+        GrDirectContext* direct = canvas->recordingContext()->asDirectContext();
+        if (!direct) return nullptr;
+        SkMatrix full = m;
+        full.preTranslate(at.left(), at.top());
+        SkMatrix inverse;
+        const SkIRect dev = full.mapRect(cull).roundOut();
+        if (dev.isEmpty() || !full.invert(&inverse)) return nullptr;
+        const SkImageInfo info = canvas->imageInfo().makeWH(dev.width(), dev.height()).makeAlphaType(kPremul_SkAlphaType);
+        sk_sp<SkSurface> surface = SkSurfaces::RenderTarget(direct, skgpu::Budgeted::kYes, info);
+        if (!surface) return nullptr;
+        SkCanvas* c = surface->getCanvas();
+        const std::function<void()>* outer = LayerBreak();
+        const std::function<void()> step = [&] {
+            if (outer) (*outer)();
+            if (direct) direct->flushAndSubmit(surface.get(), SmallMemory() ? GrSyncCpu::kYes : GrSyncCpu::kNo);
+        };
+        SetLayerBreak(&step);
+        const bool longSide = dev.width() >= dev.height();
+        const int side = longSide ? dev.width() : dev.height();
+        const int strips = SmallMemory() ? std::clamp((int)std::ceil((float)dev.width() * (float)dev.height() / 1.5e6f), 1, 16) : 1;
+        for (int i = 0; i < strips; i++) {
+            const int from = side * i / strips, to = side * (i + 1) / strips;
+            c->save();
+            c->clipIRect(longSide ? SkIRect::MakeLTRB(from, 0, to, dev.height()) : SkIRect::MakeLTRB(0, from, dev.width(), to));
+            c->translate(-dev.left(), -dev.top());
+            c->concat(m);
+            c->clipRect(cull.makeOffset(at.left(), at.top()));
+            draw(c);
+            c->restore();
+            if (i + 1 < strips) step();
+        }
+        SetLayerBreak(outer);
+        step();
+        sk_sp<SkImage> image = surface->makeImageSnapshot();
+        if (!image) return nullptr;
+        const SkRect dst = inverse.mapRect(SkRect::Make(dev));
+        SkRect shown = dst;
+        if (!shown.intersect(cull)) shown = SkRect::MakeEmpty();
+        if (layer.kind == "embedScene") shown.join(SkRect::MakeWH(at.width(), at.height()));
+        if (bounded) *bounded = shown.isEmpty() ? SkRect::MakeEmpty() : shown.makeOffset(at.left(), at.top());
+        const SkRect whole = SkRect::Make(image->bounds());
+        return SkImageFilters::Image(std::move(image), whole, dst, SkSamplingOptions(SkFilterMode::kLinear));
+    };
     if (lift < 0 && std::any_of(layer.effects.begin(), layer.effects.end(), [](const LayerEffect& e) { return !e.hidden && pieces3d::IsEffect(e.id); })) {
         std::function<void(SkCanvas*)> current = source;
         int from = 0, last = -1;
@@ -2931,7 +2997,8 @@ bool EffectRuntime::draw(SkCanvas* canvas, const Scene& scene, const Layer& laye
     const SkRect window = capture ? Budgeted(SkRect::MakeWH(at.width(), at.height()), local, canvas->getTotalMatrix(), kWrapPixels) : SkRect::MakeEmpty();
     SkRect drawn = SkRect::MakeEmpty();
     const float around = bent ? margin : reaches(layer) ? std::max(bounds.width(), bounds.height()) / 4 : 0;
-    sk_sp<SkImageFilter> content = seesBehind ? record(source, &drawn, around, window.isEmpty() ? nullptr : &window) : nullptr;
+    sk_sp<SkImageFilter> content = seesBehind && capture && !window.isEmpty() ? eager(source, &drawn, window) : nullptr;
+    if (!content) content = seesBehind ? record(source, &drawn, around, window.isEmpty() ? nullptr : &window) : nullptr;
     sk_sp<SkImageFilter> under = below && needs(layer, &Definition::below) ? record(below) : nullptr;
     const LayerEffect* adjustment = lift >= 0 ? &layer.effects[lift] : nullptr;
     const Definition* adjustmentType = adjustment ? find(adjustment->id) : nullptr;

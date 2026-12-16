@@ -24,6 +24,11 @@ import app.absentmotion.model.modelUris
 import app.absentmotion.platform.readAtMost
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
@@ -99,10 +104,25 @@ class MediaLibrary(context: Context, private val engine: EngineThread) {
     internal companion object {
         suspend fun <K, P : Any> loadPictures(uris: Iterable<String>, loaded: MutableMap<String, K>, key: suspend (String) -> K,
                                               decode: suspend (String) -> P?, forget: suspend (String) -> Unit = {}, install: suspend (String, P) -> Boolean) {
+            // Decode in parallel (bounded): decodes are independent per
+            // picture, and after a memory trim every picture must come back
+            // before the preview stops showing black placeholders. Installs
+            // stay in uri order on the caller thread.
+            val pending = ArrayList<Pair<String, K>>()
             for (uri in uris) {
                 val version = key(uri)
                 if (loaded[uri] == version) continue
-                val picture = decode(uri)
+                pending += uri to version
+            }
+            if (pending.isEmpty()) return
+            val gate = Semaphore(4)
+            val decoded = coroutineScope {
+                pending.map { (uri, version) ->
+                    async(Dispatchers.IO) { uri to (version to gate.withPermit { decode(uri) }) }
+                }.awaitAll()
+            }
+            for ((uri, pair) in decoded) {
+                val (version, picture) = pair
                 if (picture == null) {
                     if (loaded.remove(uri) != null) forget(uri)
                     continue

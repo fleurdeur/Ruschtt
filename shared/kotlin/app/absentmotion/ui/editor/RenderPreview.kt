@@ -117,7 +117,7 @@ internal class LiveHandoff {
 
 internal fun cacheMatches(state: EditorState, resources: Long): Boolean =
     PreviewCache.phase == PreviewCache.Phase.Ready && !PreviewCache.paused && PreviewCache.key == PreviewCache.keyOf(state, resources) && state.soloMode == 0 && !state.pixelMode &&
-        !state.gridMode && state.canvasZoom == 1f && state.canvasPan == Offset.Zero && (state.selectedId == null || state.playing) && state.drawing == null && state.panel != EditorPanel.EditText &&
+        state.groupPath.isEmpty() && !state.gridMode && state.canvasZoom == 1f && state.canvasPan == Offset.Zero && (state.selectedId == null || state.playing) && state.drawing == null && state.panel != EditorPanel.EditText &&
         (state.cameraMode || state.scene.layers.none { it.kind == "camera" })
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -289,7 +289,7 @@ private fun AutomaticPreview(state: EditorState) {
             try {
                 snapshotFlow {
                     PreparationRequest(PreviewCache.keyOf(state), state.frame,
-                        !state.playing && !state.exportOpen && state.soloMode == 0 && !state.pixelMode && !state.gridMode && state.canvasZoom == 1f && state.canvasPan == Offset.Zero &&
+                        state.groupPath.isEmpty() && !state.playing && !state.exportOpen && state.soloMode == 0 && !state.pixelMode && !state.gridMode && state.canvasZoom == 1f && state.canvasPan == Offset.Zero &&
                             state.drawing == null && state.panel != EditorPanel.EditText &&
                             (state.cameraMode || state.scene.layers.none { it.kind == "camera" }), PreviewCache.fit, PreviewCache.checkerCell)
                 }.collectLatest { request ->
@@ -299,6 +299,7 @@ private fun AutomaticPreview(state: EditorState) {
                     delay(PreviewCache.idleMs - 100)
                     while (!PreviewCache.idle()) delay(80)
                     fun current() = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && PreviewCache.idle() && !thermal.hot &&
+                        state.groupPath.isEmpty() &&
                         !state.playing && !state.exportOpen && state.scene == request.key.scene && state.frame == request.frame &&
                         state.settings.fullMotionBlur == request.key.accurateBlur && state.settings.emojiStyle == request.key.emojiStyle &&
                         state.settings.effectivePreviewDivisor() == request.key.divisor && state.settings.samplesDivisor == request.key.samples &&

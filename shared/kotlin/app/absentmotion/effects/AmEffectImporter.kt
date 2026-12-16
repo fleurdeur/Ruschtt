@@ -516,6 +516,7 @@ object AmEffectImporter {
         appendLine("uniform float acLayerSizeNorm;")
         appendLine("uniform float amTime;")
         appendLine("uniform float amDuration;")
+        appendLine("uniform float amDivisor;")
         appendLine("uniform float featureSize;")
         appendLine("half4 main(float2 coord) {")
         appendLine("float2 uv = (coord - screen.xy) / max(screen.zw, float2(1.0));")
@@ -679,6 +680,7 @@ object AmEffectImporter {
         appendLine("uniform float acLayerSizeNorm;")
         appendLine("uniform float amTime;")
         appendLine("uniform float amDuration;")
+        appendLine("uniform float amDivisor;")
         for (id in textures) if (id.matches(Regex("[A-Za-z_][A-Za-z0-9_]*"))) {
             appendLine("uniform shader $id;")
             appendLine("uniform float2 ${id}Size;")
@@ -731,7 +733,62 @@ object AmEffectImporter {
         for (id in textures) {
             s = s.replace("getTexSize($id.size)", "${id}Size").replace("$id.size", "${id}Size")
         }
-        return s
+        return promoteColorHalf(scaleLoops(s))
+    }
+
+    /**
+     * Scales per-pixel loop bounds by the preview divisor (the automatic
+     * `amDivisor` uniform), so fractal/octave loops get cheaper exactly when
+     * the preview does. Literal and parameter-driven bounds both shrink;
+     * loops whose index is used as an array index are left alone (shrinking
+     * them would change which elements load). Export/divisor 1 is unchanged.
+     */
+    private fun scaleLoops(s: String): String {
+        var out = Regex("for\\s*\\(\\s*int\\s+(\\w+)\\s*=\\s*([^;]+);\\s*\\1\\s*<\\s*(\\d+)\\s*;\\s*([^\n)]+)\\)")
+            .replace(s) { m ->
+                val varName = m.groupValues[1]
+                if (Regex("\\[\\s*${Regex.escape(varName)}\\s*\\]").containsMatchIn(s)) m.value
+                else "for (int $varName = ${m.groupValues[2]}; $varName < max(1, int(${m.groupValues[3]} / max(amDivisor, 1.0))); ${m.groupValues[4]})"
+            }
+        out = Regex("for\\s*\\(\\s*int\\s+(\\w+)\\s*=\\s*([^;]+);\\s*\\1\\s*<\\s*(\\w+)\\s*;\\s*([^\n)]+)\\)")
+            .replace(out) { m ->
+                val varName = m.groupValues[1]
+                val bound = m.groupValues[3]
+                if (bound == varName || Regex("\\[\\s*${Regex.escape(varName)}\\s*\\]").containsMatchIn(out)) m.value
+                else "for (int $varName = ${m.groupValues[2]}; $varName < max(1, int($bound / max(amDivisor, 1.0))); ${m.groupValues[4]})"
+            }
+        return out
+    }
+
+    private val coordNameTokens = listOf(
+        "uv", "coord", "screen", "rect", "bound", "size", "resol", "frag", "pixel",
+        "texel", "offset", "pivot", "center", "centre", "tamanho", "caixa", "ponto",
+    )
+    private val coordExprTokens = listOf("fragcoord", "coord", "screen", "aclayer", "acscreen", "size", "resol", "uv")
+
+    /**
+     * Promotes color-shaped vec3/vec4 (or float3/float4) declarations to
+     * half3/half4, halving register pressure for color math on mobile GPUs.
+     * Deliberately narrow so it cannot degrade output: uniforms keep their
+     * declared type (the C++ fill binds floats), vec2/float scalars and
+     * screen coordinates stay full precision, and any declaration whose
+     * name or initializer is coordinate-derived is left alone. Constructors
+     * and return types are untouched; implicit half->float conversion on
+     * assignment/return keeps the surrounding math valid.
+     */
+    internal fun promoteColorHalf(s: String): String {
+        val decl = Regex("""\b(vec|float)([34])(\s+)(\w+)(\s*(?==|;|,|\)|\[))""")
+        return decl.replace(s) { m ->
+            val name = m.groupValues[4]
+            val start = m.range.first
+            val before = s.substring(maxOf(0, start - 9), start)
+            val lower = name.lowercase()
+            val initEnd = s.indexOf(';', m.range.last).let { if (it < 0) s.length else it }
+            val init = s.substring(m.range.last, minOf(initEnd, m.range.last + 96)).lowercase()
+            if (before.endsWith("uniform ") || coordNameTokens.any { lower.contains(it) } ||
+                coordExprTokens.any { init.contains(it) }
+            ) m.value else "half${m.groupValues[2]}${m.groupValues[3]}$name${m.groupValues[5]}"
+        }
     }
 
     /** Turns a helper that takes sampler2D into a concrete helper per source
@@ -986,7 +1043,7 @@ object AmEffectImporter {
         "paletteSize", "paletteSpread", "swatches", "glyphCount", "glyphColumns", "glyphCell", "visible", "screen",
         "beat", "beatTime", "beatIndex", "extent", "backdrop", "below", "bright", "blurred", "thresholds", "palette", "glyphs",
         "acScreenSize", "acLayerSize", "acLayerCenter", "acLayerCenterNorm", "acLayerPivot", "acLayerToScreen", "acScreenToLayer",
-        "acPreviewSize", "acLayerSizeNorm", "acVelocity", "acScaleVelocity", "acAngularVelocity", "acProjectSize", "acShowGuides",
+        "acPreviewSize", "acLayerSizeNorm", "acVelocity", "acScaleVelocity", "acAngularVelocity", "acProjectSize", "acShowGuides", "amDivisor",
     )
 
     private fun mapCategory(category: String) = when (category) {

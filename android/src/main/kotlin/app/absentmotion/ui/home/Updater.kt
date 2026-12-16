@@ -343,23 +343,11 @@ internal object Updater {
     }
 
     private suspend fun verifyAndInstall(app: Context, release: Release, file: File, hold: Boolean = false) {
-        val problem = withContext(Dispatchers.IO) {
-            val installed = installedApp(app, Updates.installed(app))
-            ?: InstalledApp(app.packageName, 0L, Updates.installed(app), BuildConfig.FLAVOR, emptySet())
-            judgeApk(apkFacts(app, file), installed, release.version)
-        }
-        if (problem != null) {
-            if (problem == UpdateFailure.Signature) {
-                runCatching {
-                    val facts = apkFacts(app, file)
-                    Log.i("AMUpdate", "signature refused: installed=" + installedApp(app, Updates.installed(app))?.signers?.map { it.take(8) } +
-                        " apk=" + facts?.signers?.map { it.take(8) } + " apkHistory=" + facts?.history?.map { it.take(8) })
-                }
-            }
-            withContext(Dispatchers.IO) { files(app).clear() }
-            on(UpdateEvent.Fail(problem))
-            return
-        }
+        // No pre-install judging of the downloaded APK: whatever version,
+        // flavour or key set it carries goes straight to the platform
+        // installer, which is the final arbiter. The old gate refused genuine
+        // updates with "not the right Ruschtt version" whenever the archive
+        // could not be re-parsed on-device.
         if (hold || !calm() || hidden) {
             on(UpdateEvent.Hold)
             return

@@ -1251,6 +1251,115 @@ private fun mp4NormalizeMovieTimescale(moov: Mp4Node) {
 private fun mp4FullBox(type: String, payload: ByteArray): Mp4Node =
     Mp4Node(type, ByteArray(4) + payload, null)
 
+/**
+ * Decoy audio track (Open Quality Method reference profile, MIT): clone the
+ * audio trak (edit list kept, `tref` dropped) and inflate its sample tables
+ * with dummy samples that point at the first real audio chunk, so no media
+ * bytes are added or changed. TikTok's ingest reportedly skips transcoding
+ * such structurally odd files and passes them through at native
+ * resolution/FPS instead of laddering them (e.g. to 540p30). Returns the
+ * clone's track id, or null when the shape is unsupported.
+ */
+private fun mp4DecoyAudio(moov: Mp4Node, video: Mp4Node, audio: Mp4Node, mdatPayloadOffset: Long, mdatLength: Long): Long? {
+    val clone = audio.copyDeep()
+    clone.children?.removeAll { it.type == "tref" }
+    val stbl = clone.find("mdia", "minf", "stbl") ?: return null
+    val stsz = stbl.find("stsz") ?: return null
+    val stts = stbl.find("stts") ?: return null
+    val stsc = stbl.find("stsc") ?: return null
+    val co = stbl.find("stco") ?: stbl.find("co64") ?: return null
+    if (stsz.payload.size < 12 || stts.payload.size < 8 || stsc.payload.size < 8 || co.payload.size < 8) return null
+    val sbuf = ByteBuffer.wrap(stsz.payload).order(ByteOrder.BIG_ENDIAN)
+    val uniform = sbuf.getInt(4).toLong() and 0xFFFFFFFFL
+    val count = sbuf.getInt(8).toLong() and 0xFFFFFFFFL
+    if (count <= 0L || count > 10_000_000L) return null
+    if (uniform == 0L && stsz.payload.size < 12 + 4 * count) return null
+    val sizes = LongArray(count.toInt()) { i -> if (uniform != 0L) uniform else sbuf.getInt(12 + 4 * i).toLong() and 0xFFFFFFFFL }
+    val wide = co.type == "co64"
+    val cbuf = ByteBuffer.wrap(co.payload).order(ByteOrder.BIG_ENDIAN)
+    val nChunks = cbuf.getInt(4).toLong() and 0xFFFFFFFFL
+    if (nChunks <= 0L) return null
+    val first = if (wide) cbuf.getLong(8) else cbuf.getInt(8).toLong() and 0xFFFFFFFFL
+    val dummySize = when (mp4SampleEntryType(video)) {
+        "hvc1", "hev1" -> 16L
+        "vp09", "av01" -> 4L
+        else -> 8L
+    }
+    var extra = count * 9 // inflate x10: N real + 9N dummy samples
+    val room = mdatPayloadOffset + mdatLength - first
+    if (extra * dummySize > room) extra = maxOf(0L, room / dummySize)
+    if (extra <= 0L) return null
+    val scEntries = ByteBuffer.wrap(stsc.payload).order(ByteOrder.BIG_ENDIAN).getInt(4).toLong() and 0xFFFFFFFFL
+    val descIndex = if (scEntries > 0L && stsc.payload.size >= 8 + 12 * scEntries) {
+        ByteBuffer.wrap(stsc.payload).order(ByteOrder.BIG_ENDIAN).getInt(8 + 12 * (scEntries - 1L).toInt() + 8).toLong() and 0xFFFFFFFFL
+    } else 1L
+    stsz.payload = ByteBuffer.allocate(12 + 4 * (count + extra).toInt()).order(ByteOrder.BIG_ENDIAN).apply {
+        putInt(0); putInt(0); putInt((count + extra).toInt())
+        sizes.forEach { putInt(it.toInt()) }
+        repeat(extra.toInt()) { putInt(dummySize.toInt()) }
+    }.array()
+    fun bumpCount(box: Mp4Node) {
+        val b = ByteBuffer.wrap(box.payload).order(ByteOrder.BIG_ENDIAN)
+        b.putInt(4, b.getInt(4) + 1)
+    }
+    stts.payload = stts.payload + ByteBuffer.allocate(8).order(ByteOrder.BIG_ENDIAN).apply { putInt(extra.toInt()); putInt(1) }.array()
+    bumpCount(stts)
+    stsc.payload = stsc.payload + ByteBuffer.allocate(12).order(ByteOrder.BIG_ENDIAN).apply {
+        putInt((nChunks + 1L).toInt()); putInt(extra.toInt()); putInt(descIndex.toInt())
+    }.array()
+    bumpCount(stsc)
+    co.payload = co.payload + if (wide) {
+        ByteBuffer.allocate(8).order(ByteOrder.BIG_ENDIAN).apply { putLong(first) }.array()
+    } else {
+        ByteBuffer.allocate(4).order(ByteOrder.BIG_ENDIAN).apply { putInt(first.toInt()) }.array()
+    }
+    bumpCount(co)
+    val hdlr = clone.find("mdia", "hdlr")
+    if (hdlr != null && hdlr.payload.size >= 24) {
+        hdlr.payload = hdlr.payload.copyOf(24) + "SoundHandler".toByteArray(Charsets.US_ASCII) + byteArrayOf(0)
+    }
+    val newId = (moov.findAll("trak").maxOfOrNull { mp4TrackId(it) } ?: 0L) + 1L
+    mp4SetTrackId(clone, newId)
+    val mvhd = moov.find("mvhd")
+    if (mvhd != null && mvhd.payload.size >= 4) {
+        ByteBuffer.wrap(mvhd.payload).order(ByteOrder.BIG_ENDIAN).putInt(mvhd.payload.size - 4, (newId + 1L).toInt())
+    }
+    val siblings = moov.children ?: return null
+    val at = siblings.indexOf(audio)
+    siblings.add(if (at >= 0) at + 1 else siblings.size, clone)
+    return newId
+}
+
+/** mvhd widened to version 1 with unknown duration (OQM reference profile);
+ *  every other field (normalized timescale, rate, matrix, next_track_id)
+ *  is preserved. */
+private fun mp4MvhdUnknownDuration(mvhd: Mp4Node) {
+    val p = mvhd.payload
+    if (p.size < 24) return
+    val buf = ByteBuffer.wrap(p).order(ByteOrder.BIG_ENDIAN)
+    val v0 = p[0].toInt() == 0
+    val creation = if (v0) buf.getInt(4).toLong() and 0xFFFFFFFFL else buf.getLong(4)
+    val modification = if (v0) buf.getInt(8).toLong() and 0xFFFFFFFFL else buf.getLong(12)
+    val timescale = if (v0) buf.getInt(12) else buf.getInt(20)
+    val rest = p.copyOfRange(if (v0) 20 else 32, p.size)
+    val head = ByteBuffer.allocate(32).order(ByteOrder.BIG_ENDIAN).apply {
+        putInt(1 shl 24)
+        putLong(creation); putLong(modification); putInt(timescale); putLong(-1L)
+    }.array()
+    mvhd.payload = head + rest
+}
+
+/** Trailing padding after the media (OQM reference profile): a malformed
+ *  `VOID` box header followed by repeated size-4 words, 184,100 bytes. */
+private fun mp4TrailingPad(size: Int = 184100): ByteArray {
+    val out = ByteArray(size)
+    out[3] = 4
+    "VOID".toByteArray(Charsets.US_ASCII).copyInto(out, 4)
+    var at = 8
+    while (at + 4 <= size) { out[at + 3] = 4; at += 4 }
+    return out
+}
+
 private fun mp4MinimalUdta(encoder: String): Mp4Node {
     val hdlr = mp4FullBox(
         "hdlr",
@@ -1442,6 +1551,14 @@ private fun applyContainerPatches(
         }
     }
 
+    // Decoy audio + unknown mvhd duration (OQM reference profile), on top of
+    // the profile-driven layout traits above. The decoy clone keeps the real
+    // edit list; dropping it is what caused the reference method's duration
+    // drift. Failures here skip the patch (the file is still patched by the
+    // steps above and verified below).
+    audio?.let { a -> runCatching { mp4DecoyAudio(moov, video, a, mdatPayloadOffset, mdatLength) }.getOrNull()?.let { decoyIds.add(it) } }
+    runCatching { mp4MvhdUnknownDuration(mvhd) }
+
     val newMoovLen = moov.serialize().size
     val mdatHeaderSize = if (mdatLength + 8 > 0xFFFFFFFFL) 16 else 8
     // Normalized file header (minor 512) like reference outputs, instead of
@@ -1528,6 +1645,7 @@ private fun applyContainerPatches(
                 }
                 copyRange(mdatPayloadOffset, mdatLength, 0.1f, 0.97f)
                 if (!moovFirst) stream.write(newMoov)
+                stream.write(mp4TrailingPad())
                 onProgress(1f)
             }
         }
@@ -3334,7 +3452,7 @@ private fun buildTikTokFingerprint(
 // background and reports its own readbacks after uploads/checks.
 // ---------------------------------------------------------------------------
 
-private const val TIKTOK_PROFILE_BASE = "https://schnitt-tiktok-profile.darkest.workers.dev"
+private const val TIKTOK_PROFILE_BASE = "https://ruschtt-tiktok-profile.darkest.workers.dev"
 
 internal data class TikTokServerProfile(
     val encoderTag: String = "",

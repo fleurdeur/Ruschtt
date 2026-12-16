@@ -205,7 +205,9 @@ fun PhoneScreen(fillWidth: Dp = 0.dp, onDismiss: () -> Unit = {}, title: String?
         return
     }
     if (!LocalWide.current && !(LocalTablet.current && !plain)) {
-        content()
+        // Phone sub-screens (text editor, drawing, color, ...) used to cut in
+        // instantly; fade/rise them like every other screen in the app.
+        Box(Modifier.enterFade(rise = 12.dp)) { content() }
         return
     }
     if (fillWidth > 0.dp) {

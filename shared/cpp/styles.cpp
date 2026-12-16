@@ -2007,6 +2007,8 @@ void DrawOne(SkCanvas* canvas, const std::vector<Layer>& siblings, const Layer& 
 
 void SetLayerBreak(const std::function<void()>* each) { gBreak = each; }
 
+const std::function<void()>* LayerBreak() { return gBreak; }
+
 bool ParticleEffect(const std::string& id) { return id == kParticles; }
 
 void SetLayerEffects(const LayerEffects* effects, const Scene* scene, bool world) {

@@ -70,6 +70,7 @@ import app.absentmotion.platform.BackHandler
 import app.absentmotion.platform.LocalContext
 import app.absentmotion.ui.adaptive.AppLogo
 import app.absentmotion.ui.theme.Am
+import app.absentmotion.ui.theme.presence
 import kotlinx.coroutines.delay
 
 private val iconPaths = mapOf(
@@ -134,7 +135,7 @@ internal fun SettingsPage(settings: AppSettings, onRestored: () -> Unit, onClose
             else -> open = section
         }
     }
-    Box(Modifier.fillMaxSize().background(Am.HomeBg).clickable(interactionSource = null, indication = null) {}.systemBarsPadding(), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.fillMaxSize().presence(rise = 10.dp).background(Am.HomeBg).clickable(interactionSource = null, indication = null) {}.systemBarsPadding(), contentAlignment = Alignment.TopCenter) {
         Box(Modifier.widthIn(max = 640.dp).fillMaxSize()) {
             AnimatedContent(open, transitionSpec = {
                 val forward = targetState != null
@@ -187,7 +188,7 @@ private fun Modifier.pressable(onClick: () -> Unit): Modifier {
 @Composable
 private fun Appear(index: Int, content: @Composable () -> Unit) {
     val shown = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { delay(25L * index); shown.animateTo(1f, tween(320, easing = FastOutSlowInEasing)) }
+    LaunchedEffect(Unit) { delay(18L * minOf(index, 3)); shown.animateTo(1f, tween(240, easing = FastOutSlowInEasing)) }
     Box(Modifier.graphicsLayer { alpha = shown.value; translationY = (1f - shown.value) * 24.dp.toPx() }) { content() }
 }
 

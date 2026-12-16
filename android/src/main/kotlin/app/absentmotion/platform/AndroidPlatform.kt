@@ -154,18 +154,24 @@ suspend fun slotPicture(context: Context, uri: String, video: Boolean): androidx
 class MediaPicker(private val launchBlock: () -> Unit) { fun launch() = launchBlock() }
 @androidx.compose.runtime.Composable
 fun rememberVideosPicker(onResult: (List<Uri>) -> Unit): MediaPicker {
-    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia(), onResult)
-    return MediaPicker { launcher.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.VideoOnly)) }
+    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments(), onResult)
+    return MediaPicker { launcher.launch(arrayOf("video/*")) }
 }
 @androidx.compose.runtime.Composable
 fun rememberMediaPicker(videoOnly: Boolean = false, imageOnly: Boolean = false, onResult: (Uri?) -> Unit): MediaPicker {
-    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia(), onResult)
-    val wanted = when {
-        videoOnly -> androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.VideoOnly
-        imageOnly -> androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly
-        else -> androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageAndVideo
+    // Folder-browsing document picker, not the Photo Picker: the Photo Picker
+    // is a recency grid over MediaStore with no folder browsing, so downloads
+    // (e.g. a MEGA folder of clips from weeks ago) are unreachable in
+    // practice even though they sit in MediaStore. Editors' media tabs browse
+    // by album for the same reason. OpenDocument shows every file on the
+    // device by folder, indexed or not.
+    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument(), onResult)
+    val types = when {
+        videoOnly -> arrayOf("video/*")
+        imageOnly -> arrayOf("image/*")
+        else -> arrayOf("image/*", "video/*")
     }
-    return MediaPicker { launcher.launch(androidx.activity.result.PickVisualMediaRequest(wanted)) }
+    return MediaPicker { launcher.launch(types) }
 }
 class DocumentPicker(private val launchBlock: () -> Unit) { fun launch() = launchBlock() }
 @androidx.compose.runtime.Composable

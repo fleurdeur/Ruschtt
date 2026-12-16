@@ -1,0 +1,141 @@
+name: Hybrid release
+
+# Builds the universal APK (and the PC Rust library) and publishes a GitHub
+# release with generated notes. Trigger: push a v1.x.y tag (the hybrid line),
+# or run manually against an existing tag.
+#
+# Required secrets for signed tag builds:
+#   RUSCHTT_KEYSTORE_BASE64  base64 of ruschtt-release.jks
+#   RUSCHTT_STORE_PASSWORD   keystore password
+#   RUSCHTT_KEY_PASSWORD     key password
+#   RUSCHTT_KEY_ALIAS        key alias
+# Manual dispatch without secrets builds unsigned (artifact only is still
+# useful; the release step then uploads an unsigned APK - do not use for
+# public releases).
+#
+# Release assets: the universal APK only (standing rule). The Windows Rust
+# library is a workflow artifact, not a release asset. iOS unsigned IPA
+# builds live in ios-unsigned.yml (needs the Xcode project to exist).
+
+on:
+  push:
+    tags: ["v1.*.*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to build (e.g. v1.2.4)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: android-actions/setup-android@v3
+      - name: Install SDK packages
+        run: sdkmanager "ndk;30.0.16248370" "cmake;3.31.6" "platforms;android-37" "build-tools;36.0.0"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android, armv7-linux-androideabi
+      - name: Install cargo-ndk
+        uses: actions/cache@v4
+        id: cargo-ndk-cache
+        with:
+          path: ~/.cargo/bin/cargo-ndk
+          key: cargo-ndk-${{ runner.os }}
+      - if: steps.cargo-ndk-cache.outputs.cache-hit != 'true'
+        run: cargo install cargo-ndk --locked
+      - name: Keystore from secrets (when present)
+        env:
+          RUSCHTT_KEYSTORE_BASE64: ${{ secrets.RUSCHTT_KEYSTORE_BASE64 }}
+          RUSCHTT_STORE_PASSWORD: ${{ secrets.RUSCHTT_STORE_PASSWORD }}
+          RUSCHTT_KEY_PASSWORD: ${{ secrets.RUSCHTT_KEY_PASSWORD }}
+          RUSCHTT_KEY_ALIAS: ${{ secrets.RUSCHTT_KEY_ALIAS }}
+        run: |
+          if [ -n "$RUSCHTT_KEYSTORE_BASE64" ]; then
+            echo "$RUSCHTT_KEYSTORE_BASE64" | base64 -d > ruschtt-release.jks
+            printf 'storeFile=ruschtt-release.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+              "$RUSCHTT_STORE_PASSWORD" "$RUSCHTT_KEY_ALIAS" "$RUSCHTT_KEY_PASSWORD" > signing.properties
+          else
+            echo "::warning::No RUSCHTT_KEYSTORE_BASE64 secret - building unsigned"
+          fi
+      - name: Build universal APK
+        run: ./gradlew :app:assembleFossRelease -PamAbi=universal --console=plain
+      - name: Stage asset
+        run: |
+          VERSION=$(grep '^versionName=' version.properties | cut -d= -f2)
+          mkdir -p dist
+          cp android/build/outputs/apk/foss/release/app-foss-release*.apk "dist/Ruschtt-${VERSION}-foss-universal.apk"
+          ls -la dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ruschtt-universal-apk
+          path: dist/*.apk
+
+  build-pc-rust:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build ruschtt-core for Windows
+        working-directory: rust/ruschtt-core
+        shell: pwsh
+        run: |
+          if (Test-Path ../pgo.profdata) {
+            $env:RUSTFLAGS = "-C profile-use=$((Resolve-Path ../pgo.profdata).Path.Replace('\','/'))"
+          }
+          cargo build --release --lib
+          New-Item -ItemType Directory -Force ../../dist-pc | Out-Null
+          Copy-Item target/release/ruschtt_core.dll ../../dist-pc/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ruschtt-core-windows
+          path: dist-pc/ruschtt_core.dll
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v1.') || github.event_name == 'workflow_dispatch'
+    needs: [build-android, build-pc-rust]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ruschtt-*
+          merge-multiple: true
+      - name: Generate release notes
+        run: |
+          VERSION=$(grep '^versionName=' version.properties | cut -d= -f2)
+          PREV=$(git describe --tags --abbrev=0 --exclude="v0.*" --exclude="v1.0.0" HEAD^ 2>/dev/null || git describe --tags --abbrev=0 HEAD^ 2>/dev/null || echo "")
+          {
+            echo "## Ruschtt ${VERSION} (Hybrid)"
+            echo
+            echo "Universal APK (arm64-v8a + armeabi-v7a), signed with the Ruschtt release key when secrets are configured."
+            echo "Package: com.fleurdeur.ruschtt · minSdk 33 (upstream floor)."
+            echo
+            echo "### Changes since ${PREV:-previous release}"
+            if [ -n "$PREV" ]; then git log --pretty=format:'- %s' "$PREV..HEAD" | head -40; else git log --pretty=format:'- %s' -20; fi
+          } > notes.md
+          cat notes.md
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          name: Ruschtt ${{ inputs.tag || github.ref_name }} (Hybrid)
+          body_path: notes.md
+          files: dist/*.apk
+          draft: false
+          prerelease: false

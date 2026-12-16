@@ -29,6 +29,8 @@ import app.absentmotion.ui.editor.ChromeIcons
 import app.absentmotion.ui.theme.Motion
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.platform.LocalUriHandler
@@ -143,13 +145,14 @@ fun SettingsDrawer(settings: AppSettings, drawer: androidx.compose.material3.Dra
         // per-second work (the Discord preview used to tick forever).
         if (drawer.isOpen || drawer.targetValue == androidx.compose.material3.DrawerValue.Open || drawer.isAnimationRunning) {
             Column(Modifier.fillMaxSize().background(Am.Card).windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.captionBar)).navigationBarsPadding()) {
-                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-                    DrawerTitle()
-                    var last: String? = null
-                    for (id in settings.quickSettings) {
-                        if (quickGap(last, id)) Spacer(Modifier.height(CardGap))
-                        last = id
-                        androidx.compose.runtime.key(id) { QuickItem(id, settings, onAdvanced) { open = it } }
+                // Lazy: only the visible rows compose, so the drawer slide-in
+                // animation is not janked by building every quick setting in
+                // the first frame.
+                LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                    item(key = "__title") { DrawerTitle() }
+                    itemsIndexed(settings.quickSettings, key = { _, id -> id }) { index, id ->
+                        if (index > 0 && quickGap(settings.quickSettings[index - 1], id)) Spacer(Modifier.height(CardGap))
+                        QuickItem(id, settings, onAdvanced) { open = it }
                     }
                 }
                 DrawerCog(onAdvanced)

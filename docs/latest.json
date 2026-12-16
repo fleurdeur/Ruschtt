@@ -1,13 +1,33 @@
 {
-  "tag": "v1.2.3",
-  "name": "Ruschtt 1.2.3 (Hybrid)",
-  "published": "2026-12-16T02:57:53Z",
-  "notes": "Ruschtt 1.2.3 — hybrid build synced to Schnitt 5.36.0 (animated screen switches, faster community, debloat), with a new optimization round.\n\nFrom 5.36.0\n- Animated transitions across screens (home pages crossfade with drift, editor/panel motion), faster community loading (lazy on tab, unloaded on exit, cached feed with 24h refresh), lighter assets/icons.\n- Debloat: Discord sign-in/presence and Image-to-XML removed; thumbnails compressed without capability loss.\n- Updater offers all five release builds in every flavour; earlier releases no longer listed.\n\nOptimization round (new, on top of previous rounds)\n- Rust core built with profile-guided optimization from the full parity workload suite, plus packed Android relocations and identical-code folding at link time, mimalloc, and zero-copy audio JNI.\n- Easing parses cached per thread (scrubbing no longer reparses the same curve per batch); single-sample easing is allocation-free.\n- Screen switches: 150ms crossfades on Home, 210ms fade into the Editor, 200ms inspector slide-overs, faded Export entries - draw-phase animations on cached rasters, outgoing screens dispose immediately after.\n- Fixed a sync regression that had silently dropped the Gradle Rust-core build wiring; fresh clones now always rebuild the Rust core from source.\n\nAsset: Ruschtt-1.2.3-foss-universal.apk (the only download asset for this release).\nPackage: com.fleurdeur.ruschtt · versionName 1.2.3 · versionCode 6 · minSdk 33 (upstream floor).\n",
+  "tag": "v5.36.2",
+  "name": "Ruschtt 5.36.2",
+  "published": "2026-12-16T06:56:58Z",
+  "notes": "# What's new in 5.36.2\n\nEverything from 5.36.1, plus the Show-touches lag fix, the restored What's New button, a folder-browsing media picker, an engine watchdog fix for heavy projects, faster Spin Blur previews, and Open Quality Method TikTok container patches.\n\n## Fixes\n\n- **Show touches no longer lags the whole app**: the touch-dot overlay ran a frame loop forever while the setting was on, forcing every screen to redraw at full frame rate (measured ~90 fps at idle on a static screen). It now only animates while a touch is down or fading — idle is 0 frames with the setting on.\n- **What's New button is back**: 5.36.x shipped without its whats-new notes files, so the button hid itself. Notes for 5.36.0 and 5.36.1 are included, and launch no longer waits on asset checks on the main thread.\n- **Media pickers browse folders again**: Trim, Compress, Merge and the other tools now use the system file picker (DocumentsUI) instead of the Photo Picker, whose recency-only grid made downloaded-media folders (e.g. MEGA clips from weeks ago) practically unreachable. The editor's media tab is unchanged.\n- **Engine watchdog no longer misfires on shader compilation**: opening an effects-heavy project compiles many pipelines on the GPU driver, which the watchdog mistook for a hang — replacing the engine thread (restarting compilation) and marking a healthy backend bad, escalating 4s/20s/40s freezes. Compilation now gets a grace period, and the backend is only marked bad when renders had actually been flowing.\n- **Group editing shows only the group's own layers**: the preview cache (cached frames and automatic pre-rendering) is now disabled inside groups and cleared on enter/exit, and backdrop capture uses upstream AbsentMotion's eager GPU-surface path (deferred group Tiles cropping likewise), fixing dark bands, black boxes, and outside layers bleeding into the group preview.\n- **Memory-trim recovery**: after a system memory trim drops uploaded pictures, they now reload automatically (in parallel) instead of staying black until the scene changes; the expensive native trim only runs at critical pressure.\n- **Spin Blur previews are much cheaper**: its tap count now scales down with the preview sample divisor (export quality unchanged), which also removes the slowdown when Spin Blur follows a backdrop effect like Polar Displacement Map.\n- Imported fractal/turbulent loops now scale by the preview divisor in both GLSL converters.\n\n## TikTok optimizer (Open Quality Method)\n\nThe container patcher now applies the full OQM reference profile on top of the existing profile-driven traits, so TikTok is far more likely to pass the file through at native resolution and frame rate instead of ladder-transcoding it (e.g. to 540p30):\n\n- **Decoy audio track**: a cloned audio track with inflated (×10) dummy sample tables pointing at existing bytes, edit list preserved. No media bytes are added or changed, and the result is still verified packet-for-packet before upload.\n- **mvhd unknown duration** (version 1, all-ones duration).\n- **Trailing VOID pad** (184,100 bytes) after the media.\n- Native resolution and source frame rate are preserved end-to-end (already the policy for H.264 sources; HEVC ≤120 fps still packages lossless).\n\nThe encode side is unchanged: sources keep their native size/fps, only codec/fps/oversize or starved-bitrate files re-encode, and exports are never affected by preview optimizations.\n",
   "assets": [
     {
-      "name": "Ruschtt-1.2.3-foss-universal.apk",
-      "size": 179941188,
-      "url": "https://github.com/fleurdeur/Ruschtt/releases/download/v1.2.3/Ruschtt-1.2.3-foss-universal.apk"
+      "name": "app-arm64-v8a.apk",
+      "size": 158341300,
+      "url": "https://github.com/fleurdeur/Ruschtt/releases/download/v5.36.2/app-arm64-v8a.apk"
+    },
+    {
+      "name": "app-armeabi-v7a.apk",
+      "size": 153457929,
+      "url": "https://github.com/fleurdeur/Ruschtt/releases/download/v5.36.2/app-armeabi-v7a.apk"
+    },
+    {
+      "name": "app-compatible-arm64-v8a.apk",
+      "size": 141560364,
+      "url": "https://github.com/fleurdeur/Ruschtt/releases/download/v5.36.2/app-compatible-arm64-v8a.apk"
+    },
+    {
+      "name": "app-compatible-armeabi-v7a.apk",
+      "size": 136641925,
+      "url": "https://github.com/fleurdeur/Ruschtt/releases/download/v5.36.2/app-compatible-armeabi-v7a.apk"
+    },
+    {
+      "name": "app-universal.apk",
+      "size": 179378982,
+      "url": "https://github.com/fleurdeur/Ruschtt/releases/download/v5.36.2/app-universal.apk"
     }
   ]
 }

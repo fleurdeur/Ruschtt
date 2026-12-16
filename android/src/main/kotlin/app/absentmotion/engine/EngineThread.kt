@@ -81,6 +81,8 @@ class EngineThread(private val background: Int, context: Context? = null, privat
     private val captureLock = Mutex()
     @Volatile private var lastRenderDoneNs = System.nanoTime()
     @Volatile private var lastRequestNs = 0L
+    @Volatile private var rendersSinceRecover = 0L
+    @Volatile private var warmingUp = false
     @Volatile private var lastRecoverNs = 0L
     @Volatile private var recoverCooldownNs = 10_000_000_000L
     private val watchdogThread = HandlerThread("am-engine-watch").apply { start() }
@@ -100,13 +102,23 @@ class EngineThread(private val background: Int, context: Context? = null, privat
     private fun watchdogCheck() {
         if (closed || capturing) return
         val now = System.nanoTime()
+        // Shader compilation (scene warmup, first renders of a heavy graph)
+        // can take seconds on Mali/Adreno and looks exactly like a wedge.
+        // Replacing the thread then restarts the compile storm from zero and
+        // marks a healthy backend bad, so: wait through compilation, allow a
+        // long grace period before the first successful render after a
+        // recovery, and only mark the backend bad when renders had actually
+        // been flowing (a genuine mid-playback hang).
+        if (warmingUp) { lastRenderDoneNs = now; return }
         if (lastRequestNs <= lastRenderDoneNs) return
-        if (now - lastRenderDoneNs < 4_000_000_000L) return
+        val thresholdNs = if (rendersSinceRecover == 0L) 30_000_000_000L else 4_000_000_000L
+        if (now - lastRenderDoneNs < thresholdNs) return
         if (now - lastRecoverNs < recoverCooldownNs) return
         lastRecoverNs = now
         recoverCooldownNs = minOf(recoverCooldownNs * 2, 60_000_000_000L)
         Log.e("AMEngine", "preview render wedged for ${(now - lastRenderDoneNs) / 1_000_000} ms; replacing engine thread")
-        engine?.let { gpuCheck?.markBad(it.openGl) }
+        if (rendersSinceRecover > 0) engine?.let { gpuCheck?.markBad(it.openGl) }
+        rendersSinceRecover = 0
         lost = true
         engine = null
         installed = null
@@ -643,7 +655,14 @@ class EngineThread(private val background: Int, context: Context? = null, privat
     fun trimMemory() {
         videos?.trim()
         handler.post { engine?.setMemoryTight(true); if (!closed && !capturing) runCatching { engine?.trim(); videos?.refresh() } }
-        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { runCatching { media?.invalidate() } }
+        // Native trim drops every uploaded picture; without a reload they
+        // stay missing until the scene node changes (black/banded preview
+        // during playback). Invalidate, then reload the current scene's
+        // media right away so pictures come back on their own.
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            runCatching { media?.invalidate() }
+            refreshMedia()
+        }
     }
 
     fun releaseVideo(): Job? = videos?.release()
@@ -770,7 +789,11 @@ class EngineThread(private val background: Int, context: Context? = null, privat
             // Preload/warmup: one tiny render compiles every shader in the
             // scene graph now, so the first preview frames and effect
             // switches don't hitch on shader compilation.
-            if (!capturing) runCatching { native.previewStill(0.0, 16, 16, false) }
+            if (!capturing) {
+                warmingUp = true
+                try { runCatching { native.previewStill(0.0, 16, 16, false) } }
+                finally { warmingUp = false; lastRenderDoneNs = System.nanoTime() }
+            }
         } else if (!keepHeld) native.forgetHeld()
         rememberScene(document, timeMs)
     }
@@ -837,6 +860,7 @@ class EngineThread(private val background: Int, context: Context? = null, privat
                     }
                     if (RenderStats.recording) RenderStats.add(renderMs.toDouble(), v.timeMs)
                     renders++
+                    rendersSinceRecover++
                     lastRenderDoneNs = System.nanoTime()
                     if (presentedTo.value !== surface) presentedTo.value = surface
                     if (exact) renderedView.value = RenderedView(shownSerial, v.timeMs)
@@ -864,7 +888,7 @@ class EngineThread(private val background: Int, context: Context? = null, privat
                     prepareTextTime(timeMs)
                     val started = System.nanoTime()
                     engine().setPreviewDivisor(samplesDivisor)
-                    engine().previewStill(timeMs.toDouble(), width, height, accurateBlur).also { lastStillMs = (System.nanoTime() - started) / 1e6; lastRenderDoneNs = System.nanoTime() }
+                    engine().previewStill(timeMs.toDouble(), width, height, accurateBlur).also { lastStillMs = (System.nanoTime() - started) / 1e6; lastRenderDoneNs = System.nanoTime(); rendersSinceRecover++ }
                 } finally {
                     capturing = false
                     runCatching { engine().setPreviewDivisor(1) }

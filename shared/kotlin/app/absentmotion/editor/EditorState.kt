@@ -141,6 +141,9 @@ class EditorState(
         panel = EditorPanel.Tools
         enteredMs = enteredMs.take(groupPath.size) + hostMs
         groupPath = groupPath + id
+        // Inside a group only its own layers may show: drop any root-scene
+        // pre-rendered frames so none of them can be drawn over the group.
+        PreviewCache.clear()
         frame = inner.frameAt(group.nestedTime(hostMs.toDouble(), hostFps, quantize = false).ms.toInt().coerceIn(0, maxOf(inner.totalTime, 0))).coerceIn(0, maxOf(scene.lastFrame, 0))
         if (!lookOnly) engine.setScene(scene)
     }
@@ -154,6 +157,7 @@ class EditorState(
         MultiSelect.clear()
         panel = EditorPanel.Tools
         groupPath = groupPath.dropLast(1)
+        PreviewCache.clear()
         val group = scene.layer(id)
         selectedId = group?.id
         frame = scene.frameAt(group?.let { hostMsOf(it, scene.fps, innerMs.toDouble(), entered).toInt() } ?: innerMs).coerceIn(0, maxOf(scene.lastFrame, 0))

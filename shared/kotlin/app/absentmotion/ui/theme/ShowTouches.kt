@@ -69,16 +69,22 @@ private const val TOUCH_FADE_NANOS = 280_000_000L
 
 @Composable
 fun SchnittTouchesOverlay() {
-    LaunchedEffect(Unit) {
+    // The frame loop runs only while a touch is down or fading out. Running
+    // it unconditionally stamped frameNanos every frame, and reading that
+    // stamp in composition recomposed this overlay (and redrew the window)
+    // at full frame rate forever — every screen lagged with the setting on.
+    LaunchedEffect(SchnittTouches.touches.isNotEmpty()) {
+        if (SchnittTouches.touches.isEmpty()) return@LaunchedEffect
         while (isActive) {
             withFrameNanosCompat { now -> SchnittTouches.frameNanos = now }
             SchnittTouches.prune(SchnittTouches.frameNanos)
         }
     }
-    val now = SchnittTouches.frameNanos
     val radiusBase = 22.dp
     val ring = 2.dp
     Canvas(Modifier.fillMaxSize()) {
+        // Read in draw phase so clock ticks invalidate only this Canvas.
+        val now = SchnittTouches.frameNanos
         val basePx = radiusBase.toPx()
         val ringPx = ring.toPx()
         for (touch in SchnittTouches.touches) {
