@@ -1,13 +1,13 @@
 {
-  "tag": "v1.2.1",
-  "name": "Ruschtt 1.2.1 (Hybrid)",
-  "published": "2026-12-15T23:32:15Z",
-  "notes": "Ruschtt 1.2.1 — hybrid build synced to Schnitt 5.35.1 (AbsentMotion 5.6.4 adoption + Nova native-stage support), with a performance round on top.\n\nWhat's new from 5.35.1\n- AbsentMotion 5.6.4 adoption: DaFont, time-remap graph, missing-media replace, unsigned tools, rotation dial, sharper zoom (added alongside Schnitt's own systems, nothing rewritten).\n- Nova native-stage SkSL handlers for 43 effects (mblooks tools, AM legacy/Signal transforms, Sapphire warps/distorts, CC Radial Fast Blur, Trapcode Shine, uni.Chromatic Aberration), with honest refusals elsewhere.\n- Audio volume curves inside spans; export swapchain-crash fallback restored.\n\nPerformance and responsiveness\n- Smooth, fast screen transitions: short draw-phase crossfade between Home pages and a 210ms fade into the Editor (no more scale-zoom layer hitch, no more hard cuts).\n- Rust core: zero-copy audio JNI (no per-block allocation/copies), mimalloc allocator, fat LTO + stripped symbols, allocation-free single-sample easing, cached easing strings, cutout refine running the parity-verified Rust port with C++ fallback.\n- Updater now uses Ruschtt's own releases (fleurdeur/Ruschtt) for update checks, AI-model primaries (with upstream fallback), community and reports.\n- Everything added works together with the existing systems: Rust where it is wired (easing, speed curves, audio rack, textanim blips, cutout), C++ engine elsewhere, identical fallbacks.\n\nAsset: Ruschtt-1.2.1-foss-universal.apk (the only download asset for this release).\nPackage: com.fleurdeur.ruschtt · versionName 1.2.1 · versionCode 4 · minSdk 33 (upstream floor).\n",
+  "tag": "v1.2.2",
+  "name": "Ruschtt 1.2.2 (Hybrid)",
+  "published": "2026-12-16T00:30:55Z",
+  "notes": "Ruschtt 1.2.2 — hybrid build synced to Schnitt 5.35.1, with fast smooth screen transitions, Ruschtt's own icon, and profile-guided Rust optimization.\n\nTransitions everywhere (150-210ms, draw-phase)\n- Home pages crossfade (150ms); Editor opens with a short fade (210ms) instead of a hard cut; inspector slide-overs tightened 300ms to 200ms; both Export entry points fade in. Panel swaps, sheets, search icon and drawer already animate on GPU layers upstream.\n\nRuschtt's own app icon\n- New launcher mark drawn in Schnitt's exact design system: one continuous stroke, cream on charcoal with the coral slash - Ruschtt's own R letterform, not a generic glyph. Same adaptive-icon treatment, monochrome layer included.\n\nPerformance\n- Rust core now PGO-optimized: profile collected from the full parity workload suite (audio rack, easing, speed curves, textanim, cutout, particles) and applied at link time, on top of fat LTO, codegen-units=1, panic=abort, stripped symbols and mimalloc.\n- Zero-copy audio JNI, allocation-free easing, cutout refine in Rust with C++ fallback.\n- Synced 5.35.1: AbsentMotion 5.6.4 adoption, Nova native-stage SkSL handlers for 43 effects, audio volume curves, export swapchain-crash fallback.\n\nAsset: Ruschtt-1.2.2-foss-universal.apk (the only download asset for this release).\nPackage: com.fleurdeur.ruschtt · versionName 1.2.2 · versionCode 5 · minSdk 33 (upstream floor).\n",
   "assets": [
     {
-      "name": "Ruschtt-1.2.1-foss-universal.apk",
-      "size": 180007228,
-      "url": "https://github.com/fleurdeur/Ruschtt/releases/download/v1.2.1/Ruschtt-1.2.1-foss-universal.apk"
+      "name": "Ruschtt-1.2.2-foss-universal.apk",
+      "size": 180006296,
+      "url": "https://github.com/fleurdeur/Ruschtt/releases/download/v1.2.2/Ruschtt-1.2.2-foss-universal.apk"
     }
   ]
 }

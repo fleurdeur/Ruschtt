@@ -9,15 +9,16 @@ automatically via RUSTFLAGS=-C profile-use when the file exists. Profiles
 are portable across architectures (Android NDK PGO guide), so a host run
 optimizes the Android build too.
 
-Usage: python tools/collect_pgo.py
+Usage: python tools/collect_pgo.py [--nightly]
 
 Toolchain requirement: the host rustc must ship the profiler runtime
 (linux-gnu stable/nightly, or windows-msvc with Visual Studio Build Tools
-for link.exe). Verified 2026-12-15 on this machine: stable windows-gnu has
-no profiler_builtins in std, nightly windows-gnu likewise, nightly
-windows-msvc has it but no linker is installed, and nightly
-`-Zbuild-std` fails to compile core. On a capable host this script works
-as-is; the Gradle build applies rust/pgo.profdata automatically when present.
+for link.exe). Verified working 2026-12-16 on this machine via nightly-msvc
+with the VS2022 BuildTools link.exe directory on PATH (stable accepted the
+resulting profile for the Android build). Dead ends, for the record:
+stable windows-gnu and nightly windows-gnu std ship no profiler runtime,
+and nightly `-Zbuild-std` fails to compile core. The Gradle build applies
+rust/pgo.profdata automatically when present.
 """
 import glob
 import os
@@ -65,7 +66,8 @@ def main():
     env["CARGO_TARGET_DIR"] = TARGET_DIR
     env["RUSTFLAGS"] = f"-C profile-generate={RAW.replace(os.sep, '/')}"
     print("building instrumented examples...")
-    subprocess.run(["cargo", "build", "--release", "--examples",
+    cargo = ["cargo"] + (["+nightly"] if "--nightly" in sys.argv else [])
+    subprocess.run(cargo + ["build", "--release", "--examples",
                     "--manifest-path", os.path.join(CRATE, "Cargo.toml")],
                    check=True, env=env)
     exedir = os.path.join(TARGET_DIR, "release", "examples")

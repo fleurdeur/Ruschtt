@@ -43,13 +43,17 @@
   and memoized `outdatedNow` at the composition root. Host cargo test 29/29.
   On-device verification of the final APK still pending (no device attached
   during the build; arm64 emulator unsupported on this x86_64 host).
-  PGO: pipeline ready (`tools/collect_pgo.py` + Gradle `-C profile-use`
-  wiring) but BLOCKED on this machine's toolchains (2026-12-15): stable
-  windows-gnu and nightly windows-gnu std ship no profiler runtime,
-  nightly windows-msvc ships it but no MSVC linker is installed, and
-  nightly `-Zbuild-std` fails compiling core. Run collect_pgo.py on a
-  Linux host or a Windows box with VS Build Tools to produce
-  `rust/pgo.profdata`; the release build then picks it up automatically.
+  PGO: RESOLVED 2026-12-16. Profile collected with nightly-msvc (VS2022
+  BuildTools link.exe on PATH) over the five dump_* harnesses, merged to
+  `rust/pgo.profdata` (68,776 bytes); stable rustc accepts it (verified:
+  host release lib build clean). Gradle buildRuschttCore applies
+  `-C profile-use` automatically whenever the file exists. Re-collect
+  after large Rust changes: PATH += VS VC Tools bin, RUSTFLAGS=
+  "-C profile-generate=<abs rust/pgo-data/raw>", cargo +nightly build
+  --release --examples, run dump_* with LLVM_PROFILE_FILE, merge with
+  nightly's llvm-profdata. (Failed routes, for the record: stable-gnu and
+  nightly-gnu std ship no profiler runtime; nightly -Zbuild-std fails
+  compiling core on this nightly.)
   Updater/brand: HOME_PAGE (AboutScreen.kt) is the single source for
   updater/model/community URLs and now points at fleurdeur/Ruschtt;
   ai-models tags do not exist in the Ruschtt repo yet, so model downloads

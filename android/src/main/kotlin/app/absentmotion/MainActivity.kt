@@ -414,7 +414,7 @@ class MainActivity : ComponentActivity() {
                         editingTemplate?.let { id ->
                             CompositionLocalProvider(LocalDensity provides dense) { TemplateEditor(id, engine, settings, onClose = { editingTemplate = null }, onContinue = ::projectFromTemplate) }
                         }
-                        exportingFromList?.let { ExportScreen(it, 0, engine, settings, fromProjectList = true, outdated) { exportingFromList = null } }
+                        exportingFromList?.let { Box(Modifier.fillMaxSize().enterFade()) { ExportScreen(it, 0, engine, settings, fromProjectList = true, outdated) { exportingFromList = null } } }
                         app.absentmotion.ui.export.PresetSharing.preset?.let { app.absentmotion.ui.export.PresetShareScreen(it, engine, settings) { app.absentmotion.ui.export.PresetSharing.preset = null } }
                         LowMemoryNotice()
                     }
@@ -431,7 +431,7 @@ class MainActivity : ComponentActivity() {
                                 key(open) { Ltr { app.absentmotion.desk.DeskTyping.Track { CompositionLocalProvider(app.absentmotion.ui.home.LocalImportLink provides { if (!opening && !openingProject) projectLinkInput = "" }, app.absentmotion.desk.LocalDeskMenu provides deskBurger) { EditorScreen(open, onExit = ::closeEditor) } } } }
                             }
                         }
-                        if (open.exportOpen) ExportScreen(open.project, open.exportFrame, engine, settings, fromProjectList = false, outdated) { open.exportOpen = false }
+                        if (open.exportOpen) Box(Modifier.fillMaxSize().enterFade()) { ExportScreen(open.project, open.exportFrame, engine, settings, fromProjectList = false, outdated) { open.exportOpen = false } }
                     }
                 }
                 app.absentmotion.ui.theme.ChristmasOverlay(

@@ -292,10 +292,10 @@ internal fun EditorTools(state: EditorState, scope: kotlinx.coroutines.Coroutine
 private fun SlideOver(open: Boolean, content: @Composable () -> Unit) {
     androidx.compose.animation.AnimatedVisibility(
         open,
-        // Aurea inspector-page physics: 300 ms, incoming page slides a full
+        // Aurea inspector-page physics: 200 ms, incoming page slides a full
         // width while the outgoing one drifts only a third (parallax).
-        enter = androidx.compose.animation.slideInHorizontally(tween(300, easing = Motion.EaseOut)) { it },
-        exit = androidx.compose.animation.slideOutHorizontally(tween(300, easing = Motion.EaseOut)) { -it / 3 },
+        enter = androidx.compose.animation.slideInHorizontally(tween(200, easing = Motion.EaseOut)) { it },
+        exit = androidx.compose.animation.slideOutHorizontally(tween(200, easing = Motion.EaseOut)) { -it / 3 },
     ) {
         Box(Modifier.fillMaxSize().pointerInput(Unit) {}) { content() }
     }
