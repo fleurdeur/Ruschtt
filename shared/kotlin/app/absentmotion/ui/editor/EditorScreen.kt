@@ -137,15 +137,6 @@ private fun EditorBody(state: EditorState, onExit: () -> Unit) {
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    val discordContext = LocalContext.current
-    val discordTitle = state.project.node["title"]
-    LaunchedEffect(discordTitle, state.settings.discordDetails, state.settings.discordStateText) {
-        app.absentmotion.ai.DiscordPresence.update(
-            discordContext,
-            state.settings.discordDetails.ifBlank { "Editing in Ruschtt" },
-            state.settings.discordStateText.ifBlank { discordTitle?.takeIf { it.isNotBlank() } ?: "" },
-        )
-    }
     if (!deskLayout && !wide && state.panel == EditorPanel.EditText && state.selectedId?.let { state.scene.layer(it) }?.kind == "text") {
         PhoneScreen(plain = true) { TextEditor(state) }
         return
@@ -271,13 +262,12 @@ internal fun EditorTools(state: EditorState, scope: kotlinx.coroutines.Coroutine
                 11 -> app.absentmotion.ui.home.AiVideoScreen(app.absentmotion.ui.home.AiVideoMode.DeadFrames) { close() }
                 12 -> app.absentmotion.ui.home.AiVideoScreen(app.absentmotion.ui.home.AiVideoMode.GmAnime) { close() }
                 13 -> app.absentmotion.ui.home.AiVideoScreen(app.absentmotion.ui.home.AiVideoMode.GmSoul) { close() }
-                // Presets open the editor-native browser; the created project
-                // from Image-to-XMLpersists in Home (its onOpen opens it there).
+                // Presets open the editor-native browser; tools that create a
+                // project persist in Home (their onOpen opens it there).
                 14 -> LaunchedEffect(Unit) {
                     state.presetsOpen = true
                     close()
                 }
-                15 -> app.absentmotion.ui.home.ImageToXmlScreen(state.store, { close() }) { close() }
                 16 -> app.absentmotion.ui.home.TikTokScreen({ close() }, add)
                 17 -> app.absentmotion.ui.home.ExtensionScreen { close() }
                 18 -> app.absentmotion.ui.home.PluginsTab(Modifier.fillMaxSize())
@@ -292,7 +282,7 @@ internal fun EditorTools(state: EditorState, scope: kotlinx.coroutines.Coroutine
 private fun SlideOver(open: Boolean, content: @Composable () -> Unit) {
     androidx.compose.animation.AnimatedVisibility(
         open,
-        // Aurea inspector-page physics: 200 ms, incoming page slides a full
+        // Aurea inspector-page physics: 300 ms, incoming page slides a full
         // width while the outgoing one drifts only a third (parallax).
         enter = androidx.compose.animation.slideInHorizontally(tween(200, easing = Motion.EaseOut)) { it },
         exit = androidx.compose.animation.slideOutHorizontally(tween(200, easing = Motion.EaseOut)) { -it / 3 },

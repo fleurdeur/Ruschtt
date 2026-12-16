@@ -154,7 +154,7 @@ private var installPercent by mutableStateOf<Int?>(null)
 private val downloader = videoDownloader()
 
 internal val DefaultToolOrder = listOf(
-    "twixor", "dfr", "depth", "splitLayers", "gmAnime", "gmSoul", "imagetoxml", "tiktok", "tiktokUpload", "compress", "trim", "extract", "gif",
+    "twixor", "dfr", "depth", "splitLayers", "gmAnime", "gmSoul", "tiktok", "tiktokUpload", "compress", "trim", "extract", "gif",
     "merge", "downloader", "enhance", "convert", "importer", "send", "extensions",
 )
 
@@ -192,7 +192,6 @@ internal fun toolInfo(id: String): ToolInfo = when (id) {
     "presets" -> ToolInfo(HomeIcons.Notes, R.string.tools_presets, R.string.tools_presets_about, 14)
     "depth" -> ToolInfo(HomeIcons.Resolution, R.string.depth_map, R.string.depth_tool_about, 20)
     "splitLayers" -> ToolInfo(HomeIcons.Merge, R.string.split_layers_title, R.string.split_layers_about, 21)
-    "imagetoxml" -> ToolInfo(HomeIcons.Notes, R.string.tools_imagetoxml, R.string.tools_imagetoxml_about, 15)
     "tiktok" -> ToolInfo(HomeIcons.Notes, R.string.tools_tiktok, R.string.tools_tiktok_about, 16)
     "tiktokUpload" -> ToolInfo(HomeIcons.Upload, R.string.tools_tiktok_upload, R.string.tools_tiktok_upload_about, 19)
     "extensions" -> ToolInfo(HomeIcons.custom("tools.extensions", HomeIcons.Extensions), R.string.tools_extensions, R.string.tools_extensions_about, 17)
@@ -268,7 +267,7 @@ internal fun ToolsTab(modifier: Modifier, store: ProjectStore, settings: AppSett
     }
     val cardFor: @Composable (String, Modifier) -> Unit = { id, m ->
         val tool = toolInfo(id)
-        ToolCard(tool.icon, stringResource(tool.title), stringResource(tool.about), engine = engine.takeIf { id == "downloader" }, closed = id == "imagetoxml", modifier = m) {
+        ToolCard(tool.icon, stringResource(tool.title), stringResource(tool.about), engine = engine.takeIf { id == "downloader" }, modifier = m) {
             when (id) {
                 "downloader" -> when {
                     engine is Engine.Getting -> Unit
@@ -325,7 +324,6 @@ internal fun ToolsTab(modifier: Modifier, store: ProjectStore, settings: AppSett
         12 -> AiVideoScreen(AiVideoMode.GmAnime) { open = 0 }
         13 -> AiVideoScreen(AiVideoMode.GmSoul) { open = 0 }
         14 -> PresetsScreen({ open = 0 }, { scene -> open = 0; onPreset(scene) })
-        15 -> ImageToXmlScreen(store, onClose = { open = 0 }, onOpen = { id -> open = 0; onOpen(id) })
         16 -> TikTokScreen({ open = 0 }, onImportXml)
         17 -> ExtensionScreen { open = 0 }
         18 -> PluginsTab(Modifier.fillMaxSize())

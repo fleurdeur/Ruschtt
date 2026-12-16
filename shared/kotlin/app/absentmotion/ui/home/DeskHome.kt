@@ -2,6 +2,13 @@ package app.absentmotion.ui.home
 
 import android.net.Uri
 import androidx.compose.foundation.Image
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import app.absentmotion.ui.theme.Motion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -211,20 +218,33 @@ internal fun DeskHome(
             DeskHeader(section, { section = it; if (it == DeskSection.Templates) selected = null; if (it != DeskSection.Tools) customizingTools = false }, search, { search = it }, templates = section == DeskSection.Templates, newProject, import, onSettings, settings, onImportLink)
             Box(Modifier.weight(1f).fillMaxWidth().then(drop), Alignment.TopCenter) {
                 Box(Modifier.widthIn(max = ContentMax).fillMaxSize()) {
-                    when (section) {
-                        DeskSection.Templates -> DeskTemplates(version + changes, query, onTemplate, onTemplateProject, engine)
-                        DeskSection.Tools -> ToolsTab(Modifier, store, settings, customizingTools, { customizingTools = it }, onImportLink = onImportLink, onOpen = { id -> version++; onOpen(id) }, onPreset = onTemplateProject, onImportXml = { onImportFiles(listOf(it)) })
-                        DeskSection.Community -> SchnittCommunityHub(Modifier.fillMaxSize(), engine, settings::importTheme) { uri -> onImportFiles(listOf(uri)) }
-                        else -> Column(Modifier.fillMaxSize()) {
-                            if (app.absentmotion.platform.PlatformFeatures.desktop || settings.xmlUpload) HomeImportRow(
-                                assets, importToSection, Modifier.padding(start = GridPad, end = GridPad, top = 8.dp).then(WideCard), onImportLink,
-                            )
-                            ProjectsPane(
-                                Modifier.weight(1f), shown, loaded, assets, query, settings, version, selected, { selected = it },
-                                onOpen = { info -> if (info.damaged) onHistory(info) else onOpen(info.id) },
-                                onExport = onExport, onDuplicate = duplicate, onHistory = onHistory, onDelete = { deleting = it },
-                                onNew = newProject, onImport = importToSection, onCollect = onCollect,
-                            )
+                    AnimatedContent(
+                        targetState = section,
+                        modifier = Modifier.fillMaxSize(),
+                        transitionSpec = {
+                            (fadeIn(tween(160, easing = Motion.EaseOut)) +
+                                slideInVertically(tween(210, easing = Motion.EaseOut)) { it / 24 }) togetherWith
+                                fadeOut(tween(110, easing = Motion.EaseIn))
+                        },
+                        label = "desk-section",
+                    ) { shownSection ->
+                        Box(Modifier.fillMaxSize()) {
+                            when (shownSection) {
+                                DeskSection.Templates -> DeskTemplates(version + changes, query, onTemplate, onTemplateProject, engine)
+                                DeskSection.Tools -> ToolsTab(Modifier, store, settings, customizingTools, { customizingTools = it }, onImportLink = onImportLink, onOpen = { id -> version++; onOpen(id) }, onPreset = onTemplateProject, onImportXml = { onImportFiles(listOf(it)) })
+                                DeskSection.Community -> SchnittCommunityHub(Modifier.fillMaxSize(), engine, settings::importTheme) { uri -> onImportFiles(listOf(uri)) }
+                                else -> Column(Modifier.fillMaxSize()) {
+                                    if (app.absentmotion.platform.PlatformFeatures.desktop || settings.xmlUpload) HomeImportRow(
+                                        assets, importToSection, Modifier.padding(start = GridPad, end = GridPad, top = 8.dp).then(WideCard), onImportLink,
+                                    )
+                                    ProjectsPane(
+                                        Modifier.weight(1f), shown, loaded, assets, query, settings, version, selected, { selected = it },
+                                        onOpen = { info -> if (info.damaged) onHistory(info) else onOpen(info.id) },
+                                        onExport = onExport, onDuplicate = duplicate, onHistory = onHistory, onDelete = { deleting = it },
+                                        onNew = newProject, onImport = importToSection, onCollect = onCollect,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -598,13 +618,20 @@ private fun DeskTemplates(version: Int, query: String, onTemplate: (String) -> U
             })
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            val list = if (sub == 0) shownTemplates.size else shownPresets.size
-            val total = if (sub == 0) savedTemplates.size else savedPresets.size
+            AnimatedContent(
+                targetState = sub,
+                modifier = Modifier.fillMaxSize(),
+                transitionSpec = { fadeIn(tween(150, easing = Motion.EaseOut)) togetherWith fadeOut(tween(110, easing = Motion.EaseIn)) },
+                label = "desk-templates-sub",
+            ) { shownSub ->
+            Box(Modifier.fillMaxSize()) {
+            val list = if (shownSub == 0) shownTemplates.size else shownPresets.size
+            val total = if (shownSub == 0) savedTemplates.size else savedPresets.size
             if (total == 0) Column(Modifier.fillMaxSize().padding(top = 72.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.size(88.dp).background(Am.HomePanel, CircleShape), Alignment.Center) { Icon(HomeIcons.TemplatesTab, null, Modifier.size(40.dp), tint = Am.HomeMid) }
                 Spacer(Modifier.height(20.dp))
-                Text(stringResource(if (sub == 0) R.string.template_none else R.string.template_no_presets), color = Am.Navy, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            } else if (list == 0) NoMatches(query, if (sub == 0) R.string.search_no_templates else R.string.search_no_presets, Modifier.fillMaxWidth().padding(top = 160.dp), Am.Navy, 17.sp)
+                Text(stringResource(if (shownSub == 0) R.string.template_none else R.string.template_no_presets), color = Am.Navy, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            } else if (list == 0) NoMatches(query, if (shownSub == 0) R.string.search_no_templates else R.string.search_no_presets, Modifier.fillMaxWidth().padding(top = 160.dp), Am.Navy, 17.sp)
             else BoxWithConstraints(Modifier.fillMaxSize()) {
                 val columns = (((maxWidth - GridPad * 2 + TileGap) / (CardMin + TileGap)).toInt()).coerceAtLeast(1)
                 LazyVerticalGrid(
@@ -612,7 +639,7 @@ private fun DeskTemplates(version: Int, query: String, onTemplate: (String) -> U
                     contentPadding = PaddingValues(start = GridPad, end = GridPad, top = 8.dp, bottom = 32.dp),
                     horizontalArrangement = Arrangement.spacedBy(TileGap), verticalArrangement = Arrangement.spacedBy(TileGap),
                 ) {
-                    if (sub == 0) itemsIndexed(shownTemplates, key = { _, t -> t.id }) { i, t ->
+                    if (shownSub == 0) itemsIndexed(shownTemplates, key = { _, t -> t.id }) { i, t ->
                         val scene = t.scene
                         val ratio = aspectName(scene.width, scene.height)
                         val facts = listOfNotNull(ratio ?: "${scene.width}x${scene.height}", ratio?.let { "${minOf(scene.width, scene.height)}p" }, "${scene.fps}fps").joinToString("  ·  ")
@@ -639,6 +666,8 @@ private fun DeskTemplates(version: Int, query: String, onTemplate: (String) -> U
                         }
                     }
                 }
+            }
+            }
             }
         }
     }

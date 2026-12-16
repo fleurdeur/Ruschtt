@@ -94,6 +94,7 @@ import app.absentmotion.library.communityThemeText
 import app.absentmotion.ui.theme.ThemeError
 import app.absentmotion.library.CommunityDamagedException
 import app.absentmotion.library.COMMUNITY_COUNTS_TTL_MS
+import app.absentmotion.library.COMMUNITY_INDEX_TTL_MS
 import app.absentmotion.library.communityDownloadSource
 import app.absentmotion.library.CommunityIndex
 import app.absentmotion.library.CommunityItem
@@ -144,6 +145,11 @@ import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 
 internal var sessionIndex: CommunityIndex? = null
+    set(value) {
+        field = value
+        if (value != null) sessionIndexAt = System.currentTimeMillis()
+    }
+private var sessionIndexAt = 0L
 private val communityFiles = EffectCatalog(open = { File(it).inputStream() })
 internal var sessionAllowed by mutableStateOf(false)
 
@@ -315,13 +321,15 @@ fun CommunityTab(modifier: Modifier, engine: (() -> EngineThread)? = null, onThe
     LaunchedEffect(attempt, allowed) {
         if (!allowed) return@LaunchedEffect
         val cached = sessionIndex
-        if (cached != null) {
-            index = cached
+        val fresh = cached != null && System.currentTimeMillis() - sessionIndexAt in 0L until COMMUNITY_INDEX_TTL_MS
+        // A stale copy still paints at once; only a cold start shows the skeleton.
+        if (cached != null) index = cached
+        if (fresh) {
             loading = false
             failed = false
             return@LaunchedEffect
         }
-        loading = true
+        loading = cached == null
         failed = false
         refused = false
         val fetched = withContext(Dispatchers.IO) {
@@ -348,7 +356,7 @@ fun CommunityTab(modifier: Modifier, engine: (() -> EngineThread)? = null, onThe
                     Toast.makeText(context, context.getString(R.string.ctool_revoked_now, revoked.joinToString { it.manifest.name }), Toast.LENGTH_LONG).show()
                 }
             }
-        } else {
+        } else if (cached == null) {
             failed = true
         }
         loading = false

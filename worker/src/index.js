@@ -174,8 +174,8 @@ async function api(request, env, url) {
 }
 
 // =====================================================================
-// Schnitt Social — accounts, posts, likes, comments, profiles, media,
-// notifications and announcements (Aurea-style contract, Schnitt data).
+// Ruschtt Social — accounts, posts, likes, comments, profiles, media,
+// notifications and announcements (Aurea-style contract, Ruschtt data).
 // Storage is the same COMMUNITY_KV namespace as the preset shelf above;
 // bind MEDIA_R2 (see wrangler.toml) to lift the KV 20 MiB blob limit.
 // Errors are always { "error": "<code>" }.
@@ -220,7 +220,34 @@ async function kvGet(env, key, fallback = null) {
   if (!raw) return fallback;
   try { return JSON.parse(raw); } catch { return fallback; }
 }
-async function kvPut(env, key, value) { await env.COMMUNITY_KV.put(key, JSON.stringify(value)); }
+async function kvPut(env, key, value, options) {
+  await env.COMMUNITY_KV.put(key, JSON.stringify(value), options);
+}
+
+// The feed used to read every post (and then every post again for each
+// author's post count), which is O(posts²) KV work and seconds of latency.
+// One materialised list of posts is shared by every reader instead, and is
+// rebuilt only when a post is created/edited/deleted/pinned or after a day.
+const FEED_TTL_MS = 24 * 60 * 60 * 1000;
+
+async function feedGeneration(env) {
+  return Number(await env.COMMUNITY_KV.get("feed:gen") || "0") || 0;
+}
+
+async function bumpFeed(env) {
+  const next = (await feedGeneration(env)) + 1;
+  await env.COMMUNITY_KV.put("feed:gen", String(next));
+}
+
+async function cachedPosts(env) {
+  const key = `posts:all:${await feedGeneration(env)}`;
+  const cached = await kvGet(env, key);
+  if (cached && Array.isArray(cached.posts) && Date.now() - cached.at < FEED_TTL_MS) return cached.posts;
+  const ids = (await kvGet(env, "posts:index", [])) || [];
+  const posts = (await Promise.all(ids.map(id => kvGet(env, `post:${id}`)))).filter(Boolean);
+  await kvPut(env, key, { at: Date.now(), posts }, { expirationTtl: 24 * 60 * 60 });
+  return posts;
+}
 const CHUNK_BYTES = 4 * 1024 * 1024;
 // Blobs over the single-value KV limit are split into CHUNK_BYTES pieces
 // (streamed in/out) so big videos work on the free tier without R2.
@@ -271,6 +298,7 @@ async function deletePostEverywhere(env, postId) {
   if (post.media) { await env.COMMUNITY_KV.delete(`asset:${post.media}`); await blobDelete(env, post.media); }
   const index = ((await kvGet(env, "posts:index", [])) || []).filter(id => id !== postId);
   await kvPut(env, "posts:index", index);
+  await bumpFeed(env);
   return true;
 }
 function blobMax(env) { return 95 * 1024 * 1024; }
@@ -353,16 +381,17 @@ async function profileByUserId(env, userId) {
   }
   return null;
 }
-async function publicProfile(env, profile, viewerId = null, light = false) {
+async function publicProfile(env, profile, viewerId = null, light = false, postCount = null) {
   if (!profile) return null;
   const follow = (await kvGet(env, `follow:${profile.id}`, { followers: [], following: [] })) || { followers: [], following: [] };
   const blockedList = (await kvGet(env, `block:${profile.id}`, [])) || [];
   const owner = profile.userId ? await kvGet(env, `user:${profile.userId}`) : null;
   // Light shaping (search results) skips the all-posts scan: counting a
   // profile's posts per search result blew the subrequest budget and
-  // turned "Search people" into a server error.
-  let posts = 0;
-  if (!light) {
+  // turned "Search people" into a server error. Feeds pass the count they
+  // already know, so they skip the scan too.
+  let posts = postCount ?? 0;
+  if (postCount == null && !light) {
     const postIds = (await kvGet(env, "posts:index", [])) || [];
     for (const id of postIds) { const p = await kvGet(env, `post:${id}`); if (p && p.author === profile.id && (p.status !== "pending" || viewerId === profile.id)) posts++; }
   }
@@ -381,11 +410,11 @@ function publicAsset(asset) {
   if (!asset) return null;
   return { id: asset.id, kind: asset.kind, name: asset.name, bytes: asset.bytes };
 }
-async function publicPost(env, post, viewerId) {
+async function publicPost(env, post, viewerId, author) {
   const comments = (await kvGet(env, `comments:${post.id}`, [])) || [];
   return {
     id: post.id, body: post.body, createdAt: post.createdAt,
-    author: await authorOf(env, post, viewerId),
+    author: author !== undefined ? author : await authorOf(env, post, viewerId),
     asset: post.asset ? publicAsset(await kvGet(env, `asset:${post.asset}`)) : null,
     media: post.media ? publicAsset(await kvGet(env, `asset:${post.media}`)) : null,
     likes: (post.likes || []).length, comments: comments.length, views: Number(post.views || 0),
@@ -469,14 +498,14 @@ function timingSafeEqual(a, b) {
 // (free tier; MAIL_FROM var overrides the sender), otherwise posts to a
 // generic RESET_WEBHOOK mailer. Returns false when neither is configured.
 async function sendResetEmail(env, email, code) {
-  const subject = "Your Schnitt password reset code";
-  const text = `Your Schnitt Community password reset code is: ${code}\n\nIt expires in 15 minutes. If you didn't request this, ignore this email — your password won't change.`;
-  const html = `<p>Your Schnitt Community password reset code is:</p><p style="font-size:28px;font-weight:bold;letter-spacing:4px">${code}</p><p>It expires in 15 minutes. If you didn't request this, ignore this email — your password won't change.</p>`;
+  const subject = "Your Ruschtt password reset code";
+  const text = `Your Ruschtt Community password reset code is: ${code}\n\nIt expires in 15 minutes. If you didn't request this, ignore this email — your password won't change.`;
+  const html = `<p>Your Ruschtt Community password reset code is:</p><p style="font-size:28px;font-weight:bold;letter-spacing:4px">${code}</p><p>It expires in 15 minutes. If you didn't request this, ignore this email — your password won't change.</p>`;
   if (env.RESEND_API_KEY) {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: env.MAIL_FROM || "Schnitt <onboarding@resend.dev>", to: [email], subject, text, html }),
+      body: JSON.stringify({ from: env.MAIL_FROM || "Ruschtt <onboarding@resend.dev>", to: [email], subject, text, html }),
     });
     if (!res.ok) throw new Error("resend_failed");
     return true;
@@ -668,9 +697,7 @@ async function uploadBlob(request, env, url, kind, maxBytes) {
 }
 
 async function feedPage(env, viewer, { following = false, userId = null, sort = "newest", category = "", tag = "", cursor = 0 }) {
-  let ids = (await kvGet(env, "posts:index", [])) || [];
-  let posts = [];
-  for (const id of ids) { const p = await kvGet(env, `post:${id}`); if (p) posts.push(p); }
+  let posts = await cachedPosts(env);
   const viewerProfile = viewer ? await profileByUserId(env, viewer.id) : null;
   // Pending posts are visible only to their author until staff approve them.
   posts = posts.filter(p => p.status !== "pending" || p.author === viewerProfile?.id);
@@ -691,8 +718,20 @@ async function feedPage(env, viewer, { following = false, userId = null, sort = 
   });
   const start = Math.max(0, Number(cursor) || 0);
   const page = posts.slice(start, start + 30);
-  const items = [];
-  for (const p of page) items.push(await publicPost(env, p, viewerProfile?.id || null));
+  // The cached list carries the author counts, so shaping a page never scans
+  // the whole post index again. Likes/comments are re-read for just the 30
+  // visible posts, keeping counts current without the old O(n) x 30 reads.
+  const counts = new Map();
+  for (const p of posts) counts.set(p.author, (counts.get(p.author) || 0) + 1);
+  const profiles = new Map();
+  const items = await Promise.all(page.map(async p => {
+    let author = profiles.get(p.author);
+    if (author === undefined) {
+      author = await publicProfile(env, await getProfile(env, p.author), viewerProfile?.id || null, true, counts.get(p.author) || 0);
+      profiles.set(p.author, author);
+    }
+    return publicPost(env, p, viewerProfile?.id || null, author);
+  }));
   return { items, cursor: start + page.length < posts.length ? String(start + page.length) : null };
 }
 
@@ -837,6 +876,7 @@ async function communityApi(request, env, url) {
     const index = (await kvGet(env, "posts:index", [])) || [];
     index.unshift(post.id);
     await kvPut(env, "posts:index", index.slice(0, 3000));
+    await bumpFeed(env);
     if (category === "announcement") {
       const profiles = (await kvGet(env, "profiles:index", [])) || [];
       for (const pid of profiles.slice(0, 500)) await notify(env, pid, "announcement", profile.username, post.id);
@@ -867,6 +907,7 @@ async function communityApi(request, env, url) {
       post.tags = [...new Set(body.tags.map(t => String(t).trim().toLowerCase().replace(/^#/, "")).filter(t => /^[a-z0-9_]{1,24}$/.test(t)))].slice(0, 8);
     }
     await kvPut(env, `post:${parts[1]}`, post);
+    await bumpFeed(env);
     const me = await myProfile();
     return json(await publicPost(env, post, me?.id || null));
   }
@@ -1137,6 +1178,7 @@ async function communityApi(request, env, url) {
     if (!post) return err("not_found", 404);
     post.status = "published";
     await kvPut(env, `post:${parts[2]}`, post);
+    await bumpFeed(env);
     await notify(env, post.author, "post_approved", "", post.id);
     return json({ ok: true });
   }
@@ -1146,6 +1188,7 @@ async function communityApi(request, env, url) {
     if (!post) return err("not_found", 404);
     if (body.pinned) post.pinnedAt = Date.now(); else delete post.pinnedAt;
     await kvPut(env, `post:${parts[2]}`, post);
+    await bumpFeed(env);
     return json({ ok: true, pinned: !!post.pinnedAt });
   }
   if (parts[0] === "admin" && parts[1] === "posts" && parts[2] && method === "DELETE") {
@@ -1190,10 +1233,10 @@ export default {
         return communityApi(request, env, url);
       }
       if (url.pathname.startsWith("/api/")) return api(request, env, url);
-      return json({ name: "Schnitt community", ok: true });
+      return json({ name: "Ruschtt community", ok: true });
     } catch (e) {
       // Never leak an HTML error page to the app — always the JSON contract.
-      console.error("schnitt worker error", e);
+      console.error("ruschtt worker error", e);
       return err("server_error", 500);
     }
   },

@@ -184,49 +184,41 @@ private fun abiTag(abi: String?): String? = when {
     else -> null
 }
 
+private fun abiPreference(abi: String?): List<String> {
+    val tag = abiTag(abi)
+    return when (tag) {
+        "arm64-v8a" -> listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+        "armeabi-v7a" -> listOf("armeabi-v7a", "arm64-v8a", "x86_64")
+        "x86_64" -> listOf("x86_64", "x86", "arm64-v8a", "armeabi-v7a")
+        "x86" -> listOf("x86", "x86_64", "arm64-v8a", "armeabi-v7a")
+        else -> listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+    }
+}
+
 /** Release assets are published as app-<abi>.apk; keep the old names as a fallback for older tags. */
 internal fun apkCandidates(version: String, flavour: String, abi: String? = null): List<String> {
     val legacy = apkName(version, flavour, abi)
     if (flavour == "desktop") return listOf(legacy)
-    val compatible = flavour == "compat" || flavour == "compat32"
-    val prefix = if (compatible) "app-compatible-" else "app-"
-    val tag = abiTag(abi)
-    val tags = when (flavour) {
-        "compat32" -> listOf("armeabi-v7a")
-        else -> when {
-            tag == "arm64-v8a" -> listOf("arm64-v8a", "armeabi-v7a", "x86_64")
-            tag == "armeabi-v7a" -> listOf("armeabi-v7a", "arm64-v8a", "x86_64")
-            tag == "x86_64" -> listOf("x86_64", "x86", "arm64-v8a", "armeabi-v7a")
-            tag == "x86" -> listOf("x86", "x86_64", "arm64-v8a", "armeabi-v7a")
-            else -> listOf("arm64-v8a", "armeabi-v7a", "x86_64")
-        }
-    }
     return buildList {
         add(legacy)
-        for (each in tags) add("$prefix$each.apk")
+        for (each in abiPreference(abi)) {
+            add("app-$each.apk")
+            add("app-compatible-$each.apk")
+        }
         add("app-universal.apk")
-        add("${prefix}universal.apk")
     }.distinct()
 }
 
-/** Every installable choice for this flavour, best (this device) first. */
+/** Every published build, this device's ABI first. All builds share one package
+ *  and signer, so the user picks any of them; the platform installer is the
+ *  final guard. */
 internal fun apkChoiceNames(version: String, flavour: String, abi: String? = null): List<String> {
     val legacy = apkName(version, flavour, abi)
     if (flavour == "desktop") return listOf(legacy)
-    val compatible = flavour == "compat" || flavour == "compat32"
-    val prefix = if (compatible) "app-compatible-" else "app-"
-    val tag = abiTag(abi)
-    val tags = when (flavour) {
-        "compat32" -> listOf("armeabi-v7a")
-        else -> when (tag) {
-            "arm64-v8a" -> listOf("arm64-v8a", "armeabi-v7a", "x86_64")
-            "armeabi-v7a" -> listOf("armeabi-v7a", "arm64-v8a", "x86_64")
-            "x86_64" -> listOf("x86_64", "x86", "arm64-v8a", "armeabi-v7a")
-            "x86" -> listOf("x86", "x86_64", "arm64-v8a", "armeabi-v7a")
-            else -> listOf("arm64-v8a", "armeabi-v7a", "x86_64")
-        }
-    }
-    return (tags.map { "$prefix$it.apk" } + listOf("app-universal.apk", "${prefix}universal.apk", legacy)).distinct()
+    val compatibleFirst = flavour == "compat" || flavour == "compat32"
+    return (abiPreference(abi).flatMap {
+        if (compatibleFirst) listOf("app-compatible-$it.apk", "app-$it.apk") else listOf("app-$it.apk", "app-compatible-$it.apk")
+    } + listOf("app-universal.apk", legacy)).distinct()
 }
 
 private fun apkAssetsOf(release: JSONObject, tag: String, version: String, flavour: String, source: UpdateSource, abi: String?): List<ApkAsset> {
@@ -248,9 +240,6 @@ private fun apkAssetsOf(release: JSONObject, tag: String, version: String, flavo
     val picked = ArrayList<ApkAsset>()
     for (name in apkChoiceNames(version, flavour, abi)) {
         val asset = assetOf(name) ?: continue
-        // The legacy name and the universal name are the same build in releases
-        // that ship both; list a size only once.
-        if (picked.any { it.size == asset.size }) continue
         picked += asset
     }
     return picked
@@ -307,7 +296,11 @@ internal fun outdatedHint(allowed: Boolean, installed: String, newest: String?, 
 @Composable
 internal fun outdatedNow(settings: AppSettings): Outdated? {
     val context = LocalContext.current
-    return outdatedHint(settings.autoUpdateCheck, Updates.installed(context), settings.newestVersion, settings.newestLink)
+    // Installed-version lookup hits PackageManager; the root composition
+    // calls this often, so memoize on the inputs that can change the answer.
+    return remember(settings.autoUpdateCheck, settings.newestVersion, settings.newestLink, context) {
+        outdatedHint(settings.autoUpdateCheck, Updates.installed(context), settings.newestVersion, settings.newestLink)
+    }
 }
 
 @Composable
@@ -403,13 +396,14 @@ internal fun WideUpdateCard(icon: ImageVector, title: String, version: String?, 
 @Composable
 private fun abiChoiceLabel(name: String): String {
     val file = name.lowercase(java.util.Locale.ROOT)
-    return when {
+    val base = when {
         file.contains("arm64") || file.contains("aarch64") -> stringResource(R.string.update_abi_arm64)
         file.contains("armeabi") || file.contains("armv7") || file.contains("32bit") -> stringResource(R.string.update_abi_armv7)
         file.contains("x86_64") -> "x86_64"
         file.contains("x86") -> "x86"
         else -> stringResource(R.string.update_abi_universal)
     }
+    return if (file.contains("compatible")) "$base · compatible" else base
 }
 
 @Composable
@@ -421,8 +415,6 @@ internal fun UpdateOfferContent(
     onChangelog: () -> Unit,
     onLater: () -> Unit,
     onDownload: (Release) -> Unit,
-    history: List<Release> = emptyList(),
-    onOpenRelease: (Release) -> Unit = {},
 ) {
     val release = available.release
     var picked by remember(release) { mutableStateOf(release.apk) }
@@ -449,17 +441,6 @@ internal fun UpdateOfferContent(
     }
     if (available.external) detail(stringResource(R.string.update_external))
     if (metered) detail(stringResource(R.string.update_metered))
-    if (history.isNotEmpty()) {
-        detail(stringResource(R.string.update_history))
-        for (older in history.take(10)) Column(
-            Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(10.dp))
-                .background(Am.Card)
-                .clickable { onOpenRelease(older) }
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-        ) {
-            Text(older.version, color = Am.HomeInk, fontSize = 14.sp)
-        }
-    }
     sourceLabel?.let { detail(it) }
     FlowRow(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         DialogPill(stringResource(R.string.update_changelog), primary = false, onClick = onChangelog)

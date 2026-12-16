@@ -283,9 +283,35 @@ pub fn ease(easing: &Easing, time: f32) -> f32 {
     (v.clamp(-(f32::MAX as f64), f32::MAX as f64)) as f32
 }
 
+thread_local! {
+    static PARSE_CACHE: std::cell::RefCell<Option<(String, Easing)>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Parse with a one-entry thread-local cache: scrubbing re-evaluates the
+/// same easing string per sample batch, and parsing dominated single calls.
+pub fn parse_cached(text: &str) -> Easing {
+    PARSE_CACHE.with(|c| {
+        let mut slot = c.borrow_mut();
+        match &*slot {
+            Some((k, v)) if k == text => *v,
+            _ => {
+                let parsed = parse_easing(text);
+                *slot = Some((text.to_string(), parsed));
+                parsed
+            }
+        }
+    })
+}
+
+/// Evaluate a textual easing at one `u`, reusing the cached parse.
+#[inline(always)]
+pub fn ease_text(text: &str, u: f32) -> f32 {
+    ease(&parse_cached(text), u)
+}
+
 /// Convenience used by the JNI layer: parse `text`, evaluate at each `u`.
 pub fn ease_many(text: &str, us: &[f32]) -> Vec<f32> {
-    let e = parse_easing(text);
+    let e = parse_cached(text);
     us.iter().map(|&u| ease(&e, u)).collect()
 }
 

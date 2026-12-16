@@ -45,7 +45,7 @@ import java.io.FileOutputStream
 /**
  * Renders the real app screens off-device (Robolectric + native graphics)
  * and writes PNGs for the README/docs. Run with:
- *   RUSCHTT_SCREENSHOT_DIR=<output dir> ./gradlew :app:testFossDebugUnitTest --tests "*ScreenshotRenderTest*"
+ *   SCHNITT_SCREENSHOT_DIR=<output dir> ./gradlew :app:testFossDebugUnitTest --tests "*ScreenshotRenderTest*"
  * The editor screen is not covered: it needs the native ARM engine, which
  * cannot run on a desktop JVM.
  */
@@ -74,7 +74,7 @@ class ScreenshotRenderTest {
     private fun save(name: String) {
         composeRule.waitForIdle()
         val bitmap = composeRule.onRoot().captureToImage().asAndroidBitmap()
-        val dir = File(System.getenv("RUSCHTT_SCREENSHOT_DIR") ?: "docs/screenshots")
+        val dir = File(System.getenv("SCHNITT_SCREENSHOT_DIR") ?: "docs/screenshots")
         dir.mkdirs()
         FileOutputStream(File(dir, "$name.png")).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         println("saved $name ${bitmap.width}x${bitmap.height}")
@@ -246,22 +246,4 @@ class ScreenshotRenderTest {
         save("tiktok-tool")
     }
 
-    @Test
-    fun settingsDiscord() {
-        composeRule.setContent {
-            UiFontTheme(null) {
-                SettingsPage(settings = settings(), onRestored = {}, onClose = {})
-            }
-        }
-        Thread.sleep(600)
-        // Best effort: open the Editor section and scroll to the Discord rows
-        // so the preview card (and its launcher icon) is in frame.
-        runCatching { composeRule.onNodeWithText("Editor", substring = true).performClick() }
-        Thread.sleep(500)
-        runCatching {
-            composeRule.onRoot().performScrollToNode(hasText("Discord", substring = true))
-        }
-        Thread.sleep(500)
-        save("settings-discord")
-    }
 }

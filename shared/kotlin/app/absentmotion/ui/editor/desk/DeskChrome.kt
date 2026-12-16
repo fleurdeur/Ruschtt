@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
@@ -107,7 +108,7 @@ internal fun DeskDialog(title: String?, width: Dp? = null, onDismiss: () -> Unit
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             val card = if (width == null) Modifier.size(adaptiveWindowSize(maxWidth, maxHeight))
                 else Modifier.widthIn(max = width).fillMaxWidth().let { if (height == Dp.Infinity) it.fillMaxHeight() else if (height != null) it.height(height) else it.heightIn(max = 720.dp) }
-            Column(card.shadow(24.dp, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp)).background(Am.Panel).pointerInput(Unit) { detectTapGestures { } }
+            Column(card.alpha(fade).shadow(24.dp, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp)).background(Am.Panel).pointerInput(Unit) { detectTapGestures { } }
                 .onKeyEvent {
                     if (onConfirm != null && it.type == KeyEventType.KeyDown && (it.key == Key.Enter || it.key == Key.NumPadEnter)) { focus.clearFocus(); onConfirm(); true } else false
                 }.focusRequester(requester).focusTarget()) {
@@ -153,7 +154,7 @@ internal fun DeskSheetHost(onDismiss: () -> Unit, content: @Composable () -> Uni
     DeskCursorHost(Modifier.fillMaxSize().background(Color.Black.copy(alpha = DeskModals.ScrimAlpha * fade)).pointerInput(Unit) { detectTapGestures { close() } }.padding(24.dp), Alignment.Center) {
         BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) {
             val size = adaptiveWindowSize(minOf(maxWidth, 720.dp), maxHeight)
-            Box(Modifier.size(size).clip(RoundedCornerShape(12.dp))) {
+            Box(Modifier.size(size).alpha(fade).clip(RoundedCornerShape(12.dp))) {
                 CompositionLocalProvider(LocalWide provides false, LocalAdaptiveSpace provides AdaptiveSpace(size.width, size.height)) { content() }
             }
         }

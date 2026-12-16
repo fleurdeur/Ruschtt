@@ -38,6 +38,21 @@ class ProjectStore(private val root: File, private val dropProxies: (Collection<
 
     private val listed = ConcurrentHashMap<String, ProjectInfo>()
 
+    // Media folders only change through the app, which touches the folder's
+    // mtime; walking every project's media tree on each list() made the home
+    // grid wait on dozens of recursive stats. Cache the sum per folder stamp.
+    private val mediaBytes = ConcurrentHashMap<String, Pair<Long, Long>>()
+
+    private fun mediaBytesOf(id: String): Long {
+        val dir = mediaDir(id)
+        val files = dir.list() ?: return 0L
+        val stamp = dir.lastModified() * 31 + files.size
+        mediaBytes[id]?.takeIf { it.first == stamp }?.let { return it.second }
+        val bytes = dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+        mediaBytes[id] = stamp to bytes
+        return bytes
+    }
+
     val versions = ProjectVersions(File(dir, "versions"))
 
     private val index = File(root, "projects.index")
@@ -85,7 +100,7 @@ class ProjectStore(private val root: File, private val dropProxies: (Collection<
                 thumbnail = null, isElement = scene.node["type"] == "element",
             )
         }.also { listed[id] = it }
-        return if (info.damaged && !includeDamaged) null else info.copy(thumbnail = thumbnailFile(id).takeIf { it.exists() }, sizeBytes = size + mediaDir(id).walkTopDown().filter { it.isFile }.sumOf { it.length() })
+        return if (info.damaged && !includeDamaged) null else info.copy(thumbnail = thumbnailFile(id).takeIf { it.exists() }, sizeBytes = size + mediaBytesOf(id))
     }
 
     private fun damagedTitle(text: String?): String =

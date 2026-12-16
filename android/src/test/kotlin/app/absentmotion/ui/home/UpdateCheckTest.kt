@@ -76,7 +76,13 @@ class UpdateCheckTest {
         assertEquals(listOf("app-arm64-v8a.apk", "app-armeabi-v7a.apk", "app-universal.apk"), names(parseRelease(fossJson, "foss", abi = "arm64-v8a")))
         val compatJson = "{\"tag_name\":\"$tag\",\"html_url\":\"$HOME_PAGE/releases/tag/$tag\",\"assets\":[${asset("app-compatible-arm64-v8a.apk", 2001)},${asset("app-compatible-armeabi-v7a.apk", 2002)},${asset("app-universal.apk", 2003)}]}"
         assertEquals(listOf("app-compatible-arm64-v8a.apk", "app-compatible-armeabi-v7a.apk", "app-universal.apk"), names(parseRelease(compatJson, "compat", abi = "arm64-v8a")))
-        assertEquals(listOf("app-compatible-armeabi-v7a.apk", "app-universal.apk"), names(parseRelease(compatJson, "compat32", abi = "armeabi-v7a")))
+        assertEquals(listOf("app-compatible-armeabi-v7a.apk", "app-compatible-arm64-v8a.apk", "app-universal.apk"), names(parseRelease(compatJson, "compat32", abi = "armeabi-v7a")))
+        // A full release offers all five builds in every flavour, device ABI first.
+        val allJson = "{\"tag_name\":\"$tag\",\"html_url\":\"$HOME_PAGE/releases/tag/$tag\",\"assets\":[${asset("app-arm64-v8a.apk", 3001)},${asset("app-armeabi-v7a.apk", 3002)},${asset("app-compatible-arm64-v8a.apk", 3003)},${asset("app-compatible-armeabi-v7a.apk", 3004)},${asset("app-universal.apk", 3005)}]}"
+        val allArm64 = listOf("app-arm64-v8a.apk", "app-compatible-arm64-v8a.apk", "app-armeabi-v7a.apk", "app-compatible-armeabi-v7a.apk", "app-universal.apk")
+        assertEquals(allArm64, names(parseRelease(allJson, "foss", abi = "arm64-v8a")))
+        assertEquals(listOf("app-compatible-arm64-v8a.apk", "app-arm64-v8a.apk", "app-compatible-armeabi-v7a.apk", "app-armeabi-v7a.apk", "app-universal.apk"), names(parseRelease(allJson, "compat", abi = "arm64-v8a")))
+        assertEquals(listOf("app-armeabi-v7a.apk", "app-compatible-armeabi-v7a.apk", "app-arm64-v8a.apk", "app-compatible-arm64-v8a.apk", "app-universal.apk"), names(parseRelease(allJson, "foss", abi = "armeabi-v7a")))
     }
 
     @Test fun aMissingOrForeignApkFallsBackToTheReleasePage() {

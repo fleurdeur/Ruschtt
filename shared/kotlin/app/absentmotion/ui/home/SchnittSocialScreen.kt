@@ -358,6 +358,16 @@ private suspend fun googleIdToken(activity: Activity): Pair<String?, String?> = 
 
 // ---------------------------------------------------------------- main screen
 
+// Returning to the feed should not wait on the network. The last page of each
+// tab is kept for the session and painted at once, while one background
+// refresh appends anything newer (the worker now materialises the feed, so
+// that check is cheap); re-entering within a minute skips it entirely.
+private class SessionFeed(val at: Long, val items: List<SchnittPost>, val next: String?)
+private val sessionFeeds = HashMap<String, SessionFeed>()
+private const val FEED_REUSE_MS = 60_000L
+
+private fun feedCacheKey(tab: String, sort: String, tag: String?) = "${SchnittSession.token}|$tab|$sort|${tag.orEmpty()}"
+
 @Composable
 internal fun SchnittSocialScreen(modifier: Modifier = Modifier, engine: (() -> EngineThread)? = null, onTheme: ((String) -> Unit)? = null, onImportFile: (File) -> Unit) {
     val context = LocalContext.current
@@ -399,7 +409,15 @@ internal fun SchnittSocialScreen(modifier: Modifier = Modifier, engine: (() -> E
         }
     }
     fun loadFeed(reset: Boolean) {
-        if (reset) { loading = true; cursor = null }
+        val cacheKey = feedCacheKey(feedTab, sort, feedTag)
+        if (reset) {
+            val cached = sessionFeeds[cacheKey]
+            if (cached != null) {
+                items.clear(); items.addAll(cached.items)
+                cursor = cached.next; loading = false
+                if (System.currentTimeMillis() - cached.at < FEED_REUSE_MS) return
+            } else { loading = true; cursor = null }
+        }
         else if (cursor == null || loadingMore) return
         else loadingMore = true
         scope.launch(Dispatchers.IO) {
@@ -419,6 +437,10 @@ internal fun SchnittSocialScreen(modifier: Modifier = Modifier, engine: (() -> E
                     items.addAll(posts.filter { it.id !in known })
                     cursor = next
                     loading = false; loadingMore = false
+                    if (reset) {
+                        if (sessionFeeds.size > 8) sessionFeeds.clear()
+                        sessionFeeds[cacheKey] = SessionFeed(System.currentTimeMillis(), items.toList(), next)
+                    }
                 }
             }.onFailure { e ->
                 withContext(Dispatchers.Main) {

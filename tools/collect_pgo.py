@@ -63,6 +63,13 @@ def main():
         shutil.rmtree(RAW)
     os.makedirs(RAW)
     env = dict(os.environ)
+    # nightly-msvc needs link.exe: prepend VS2022 BuildTools VC bin if present.
+    vs_glob = os.path.join(os.environ.get("ProgramFiles(x86)", ""), "Microsoft Visual Studio", "2022",
+                           "*", "VC", "Tools", "MSVC", "*", "bin", "Hostx64", "x64")
+    for hit in sorted(glob.glob(vs_glob)):
+        if os.path.isfile(os.path.join(hit, "link.exe")):
+            env["PATH"] = hit + os.pathsep + env.get("PATH", "")
+            break
     env["CARGO_TARGET_DIR"] = TARGET_DIR
     env["RUSTFLAGS"] = f"-C profile-generate={RAW.replace(os.sep, '/')}"
     print("building instrumented examples...")

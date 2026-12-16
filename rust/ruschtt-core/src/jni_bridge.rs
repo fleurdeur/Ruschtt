@@ -51,7 +51,7 @@ pub extern "system" fn Java_app_absentmotion_engine_RuschttRust_nativeEaseOne(
         Ok(s) => s.into(),
         Err(_) => return u,
     };
-    easing::ease(&easing::parse_easing(&easing), u)
+    easing::ease_text(&easing, u)
 }
 
 #[no_mangle]

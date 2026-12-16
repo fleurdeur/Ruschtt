@@ -194,12 +194,48 @@ internal fun isShownInCategory(effect: EffectDefinition) = effect.category != nu
             shownAddedEffects = store.shownEffects, shownAddedCreators = store.shownCreators, mergedPacks = store.mergedPacks)
     }
 
-    fun bytes(path: String?): ByteArray? = path?.let { p -> runCatching { (addedPictures[p]?.inputStream() ?: open?.invoke(p))?.use { it.readBytes() } }.getOrNull() }
+    // Compressed preset art is read repeatedly while the effect browser and
+    // parameter sheets scroll; keep a small bounded copy of the bytes instead
+    // of re-reading the pack (or the custom tool file) on every rebind.
+    private val bytesCache = object : LinkedHashMap<String, ByteArray>(16, 0.75f, true) {
+        var held = 0L
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ByteArray>?): Boolean {
+            val over = size > 96 || held > (12L shl 20)
+            if (over && eldest != null) held -= eldest.value.size
+            return over
+        }
+    }
+
+    fun bytes(path: String?): ByteArray? {
+        if (path == null) return null
+        synchronized(bytesCache) { bytesCache[path]?.let { return it } }
+        val bytes = runCatching { (addedPictures[path]?.inputStream() ?: open?.invoke(path))?.use { it.readBytes() } }.getOrNull() ?: return null
+        synchronized(bytesCache) {
+            bytesCache.held += bytes.size - (bytesCache.put(path, bytes)?.size ?: 0)
+        }
+        return bytes
+    }
 
     fun drawable(path: String?): Drawable? = bytes(path)?.let { bytes ->
         runCatching {
-            if (android.os.Build.VERSION.SDK_INT >= 28) ImageDecoder.decodeDrawable(ImageDecoder.createSource(java.nio.ByteBuffer.wrap(bytes)))
-            else android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let { android.graphics.drawable.BitmapDrawable(null, it) }
+            if (android.os.Build.VERSION.SDK_INT >= 28) {
+                val source = ImageDecoder.createSource(java.nio.ByteBuffer.wrap(bytes))
+                ImageDecoder.decodeDrawable(source) { decoder, info, _ ->
+                    // Chips are 40-100 dp; decoding the full pack art only to
+                    // shrink it on screen wastes both time and bitmap memory.
+                    val longest = maxOf(info.size.width, info.size.height)
+                    if (longest > DrawableDecodePx) decoder.setTargetSize(
+                        info.size.width * DrawableDecodePx / longest, info.size.height * DrawableDecodePx / longest,
+                    )
+                }
+            } else {
+                val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                val options = android.graphics.BitmapFactory.Options().apply {
+                    inSampleSize = sampleFor(maxOf(bounds.outWidth, bounds.outHeight), DrawableDecodePx)
+                }
+                android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.let { android.graphics.drawable.BitmapDrawable(null, it) }
+            }
         }.getOrNull()
     }
 
@@ -340,4 +376,13 @@ internal fun newestLine(versions: List<String>, within: List<String> = versions)
     fun line(version: String) = version.split('.').let { (it.getOrNull(0)?.toIntOrNull() ?: -1) to (it.getOrNull(1)?.toIntOrNull() ?: 0) }
     val top = within.map(::line).maxWithOrNull(compareBy({ it.first }, { it.second })) ?: return emptySet()
     return versions.filterTo(HashSet()) { line(it) == top }
+}
+
+/** Effect chips and folder tiles are at most ~100 dp; decode pack art near that. */
+private const val DrawableDecodePx = 192
+
+private fun sampleFor(longest: Int, target: Int): Int {
+    var sample = 1
+    while (longest / sample > target * 2) sample *= 2
+    return sample
 }

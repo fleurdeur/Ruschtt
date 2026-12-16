@@ -16,12 +16,13 @@ class UpdateVerifyTest {
         assertNull(judgeApk(good, installed, "4.1.4"))
     }
 
-    @Test fun anotherAppOrAnotherVariantIsRefused() {
+    @Test fun anotherAppIsRefusedButFlavourMayChange() {
         assertEquals(UpdateFailure.WrongApp, judgeApk(null, installed, "4.1.4"))
         assertEquals(UpdateFailure.WrongApp, judgeApk(good.copy(packageName = "app.absentmotion.fake"), installed, "4.1.4"))
-        assertEquals(UpdateFailure.WrongApp, judgeApk(good.copy(variant = "play"), installed, "4.1.4"))
-        assertEquals(UpdateFailure.WrongApp, judgeApk(good.copy(variant = "compat"), installed, "4.1.4"))
-        assertEquals(UpdateFailure.WrongApp, judgeApk(good.copy(variant = null), installed, "4.1.4"))
+        // Every published build is offered; flavour is the user's choice.
+        assertNull(judgeApk(good.copy(variant = "play"), installed, "4.1.4"))
+        assertNull(judgeApk(good.copy(variant = "compat"), installed, "4.1.4"))
+        assertNull(judgeApk(good.copy(variant = null), installed, "4.1.4"))
         assertNull(judgeApk(good.copy(variant = "compat"), installed.copy(variant = "compat"), "4.1.4"))
     }
 

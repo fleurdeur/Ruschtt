@@ -27,7 +27,7 @@ object AgentSecrets {
 
     fun write(context: Context, value: String) = writeSlot(context, CIPHER, value)
 
-    /** Reads another named secret (e.g. the Discord OAuth tokens) stored
+    /** Reads another named secret (e.g. a third-party integration token) stored
      *  under the same Keystore key. The slot name is its prefs key. */
     fun readSlot(context: Context, slot: String): String {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

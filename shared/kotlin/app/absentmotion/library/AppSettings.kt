@@ -301,12 +301,6 @@ class AppSettings(private val context: Context) {
         get() = transitionInPreviewState
         set(value) { transitionInPreviewState = value; prefs.edit().putBoolean("transitionInPreview", value).apply() }
 
-    private var discordStatusState by mutableStateOf(prefs.getBoolean("discordStatus", true))
-
-    var discordStatus: Boolean
-        get() = discordStatusState
-        set(value) { discordStatusState = value; prefs.edit().putBoolean("discordStatus", value).apply() }
-
     private var timelineDeckSwitchState by mutableStateOf(prefs.getBoolean("timelineDeckSwitch", true))
 
     /** Show the Layers/Color/Audio deck switcher above the timeline. */
@@ -329,40 +323,6 @@ class AppSettings(private val context: Context) {
     var deckDockRight: Boolean
         get() = deckDockRightState
         set(value) { deckDockRightState = value; prefs.edit().putBoolean("deckDockRight", value).apply() }
-
-    private var discordAppIdState by mutableStateOf(prefs.getString("discordAppId", "") ?: "")
-
-    /** Discord Application ID for Rich Presence (no bot token/secret). Empty disables. */
-    var discordAppId: String
-        get() = discordAppIdState
-        set(value) { discordAppIdState = value.trim(); prefs.edit().putString("discordAppId", value.trim()).apply() }
-
-    private var discordDetailsState by mutableStateOf(prefs.getString("discordDetails", "") ?: "")
-
-    /** Custom Discord activity title; blank uses the default. */
-    var discordDetails: String
-        get() = discordDetailsState
-        set(value) { discordDetailsState = value; prefs.edit().putString("discordDetails", value).apply() }
-
-    private var discordStateTextState by mutableStateOf(prefs.getString("discordStateText", "") ?: "")
-
-    /** Custom Discord activity state line; blank uses the project title. */
-    var discordStateText: String
-        get() = discordStateTextState
-        set(value) { discordStateTextState = value; prefs.edit().putString("discordStateText", value).apply() }
-
-    private var discordElapsedState by mutableStateOf(prefs.getBoolean("discordElapsed", true))
-
-    var discordElapsed: Boolean
-        get() = discordElapsedState
-        set(value) { discordElapsedState = value; prefs.edit().putBoolean("discordElapsed", value).apply() }
-
-    private var discordSessionStartState by mutableLongStateOf(prefs.getLong("discordSessionStart", 0L))
-
-    /** When presence was first enabled (elapsed-time base). */
-    var discordSessionStart: Long
-        get() = discordSessionStartState
-        set(value) { discordSessionStartState = value; prefs.edit().putLong("discordSessionStart", value).apply() }
 
     private var appIconVariantState by mutableStateOf(prefs.getString("appIconVariant", "original") ?: "original")
 

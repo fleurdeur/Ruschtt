@@ -151,21 +151,6 @@
             </intent-filter>
         </activity-alias>
 
-        <activity
-            android:name=".DiscordOAuthCallbackActivity"
-            android:exported="true"
-            android:launchMode="singleTop"
-            android:noHistory="true"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="ruschtt" android:path="/oauth/callback" />
-                <data android:scheme="${discordRedirectScheme}" android:path="/oauth/callback" />
-            </intent-filter>
-        </activity>
-
         <!-- Screen recorder (Settings > Advanced): countdown overlay and
              the foreground service that owns the projection session. -->
         <activity

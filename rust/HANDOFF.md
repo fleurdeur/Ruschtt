@@ -33,7 +33,12 @@
   initially overwrote the Rust-first `ease`/`blipTimes` delegation in
   `NativeEngine.kt` (upstream had touched the file) — restored by merging,
   keeping upstream `shutterOff`/`setMemoryTight`. Always re-check
-  `git diff <prev>..HEAD -- NativeEngine.kt` after future syncs.
+  `git diff <prev>..HEAD -- NativeEngine.kt` after future syncs. Same
+  warning for `android/build.gradle.kts`: wholesale sync copies drop the
+  hybrid-only blocks (discordAppId/conf fields, buildRuschttCore cargo
+  task + RUSTFLAGS/PGO wiring, packaging comment) — restore them from git
+  history after every sync that touches that file, or the Rust core
+  silently stops being rebuilt (stale jniLibs mask it locally).
   Optimization round: release profile `strip=true`, `incremental=false`,
   explicit fat LTO; allocation-free `RuschttRust.easeOne` on the single-sample
   easing path; `Easing` flattened-string caching; cutout wired via C ABI

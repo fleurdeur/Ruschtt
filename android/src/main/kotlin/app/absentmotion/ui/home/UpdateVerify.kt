@@ -58,7 +58,9 @@ internal fun judgeApk(apk: ApkFacts?, installed: InstalledApp, version: String):
         // signers must not block a genuine release update.
         apkSigners.any { it in RELEASE_SIGNERS } || apkHistory.any { it in RELEASE_SIGNERS }
     if (!signerOk) return UpdateFailure.Signature
-    if (apk.variant != installed.variant) return UpdateFailure.WrongApp
+    // Flavour (variant meta-data) is the user's choice now: every published build
+    // is offered, and same package + signer + newer version is sufficient. The
+    // platform installer still enforces the signer match.
     if (apk.versionName != version || apk.versionCode <= installed.versionCode || isNewer(version, installed.versionName) != true) return UpdateFailure.NotNewer
     return null
 }

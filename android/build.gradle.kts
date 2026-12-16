@@ -250,14 +250,21 @@ val buildRuschttCore = if (ruschttCoreOff) {
         inputs.dir(rootProject.file("rust/ruschtt-core/src"))
         outputs.dir(ruschttCoreJniLibs)
         workingDir(rootProject.file("rust/ruschtt-core"))
-        // Profile-guided optimization: rust/pgo.profdata is collected from the
-        // parity harnesses by tools/collect_pgo.py (host run; profiles are
-        // portable across architectures). Absent file = plain release build.
+        // Linker optimizations: packed Android relocations (smaller .so,
+        // faster load) + identical-code folding. PGO: rust/pgo.profdata is
+        // collected from the parity harnesses by tools/collect_pgo.py (host
+        // run; profiles are portable across architectures). Absent file =
+        // plain release build.
+        val rustflags = mutableListOf(
+            "-C", "link-arg=-Wl,--pack-dyn-relocs=android",
+            "-C", "link-arg=-Wl,--icf=all",
+        )
         val pgoData = rootProject.file("rust/pgo.profdata")
         if (pgoData.isFile) {
             inputs.file(pgoData)
-            environment("RUSTFLAGS", "-C profile-use=${pgoData.absolutePath.replace('\\', '/')}")
+            rustflags += listOf("-C", "profile-use=${pgoData.absolutePath.replace('\\', '/')}")
         }
+        environment("RUSTFLAGS", rustflags.joinToString(" "))
         val out = ruschttCoreJniLibs.get().asFile.absolutePath
         commandLine(
             listOf("cargo", "ndk") +

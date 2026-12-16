@@ -134,7 +134,7 @@ internal fun ToolSegments(options: List<String>, selected: Int, enabled: Boolean
     }
 }
 
-/** Label + inline text field, sized like the settings Discord token row. */
+/** Label + inline text field, sized like the settings token row. */
 @Composable
 internal fun ToolFieldRow(label: String, value: String, enabled: Boolean, onChange: (String) -> Unit) {
     Row(

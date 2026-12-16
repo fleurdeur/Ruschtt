@@ -65,6 +65,9 @@ private const val COMMUNITY_RELEASE = "items"
 private const val COUNTS_MAX_BYTES = 4L shl 20
 private const val COUNTS_CACHE_MAX_BYTES = 512L shl 10
 internal const val COMMUNITY_COUNTS_TTL_MS = 60 * 60 * 1000L
+// The catalogue only changes when someone publishes, so a session keeps its
+// copy for a day instead of re-validating the index on every tab visit.
+internal const val COMMUNITY_INDEX_TTL_MS = 24 * 60 * 60 * 1000L
 private val ASSET_REGEX = Regex("[A-Za-z0-9._-]{1,120}")
 private val PATH_REGEX = Regex("^[A-Za-z0-9._/-]+$")
 

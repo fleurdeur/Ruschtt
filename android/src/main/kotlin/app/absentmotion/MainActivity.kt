@@ -1,6 +1,7 @@
 package app.absentmotion
 
 import app.absentmotion.ui.editor.editorDrop
+import androidx.compose.animation.togetherWith
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -469,7 +470,14 @@ class MainActivity : ComponentActivity() {
                 app.absentmotion.ui.home.DeviceSendHost()
                 app.absentmotion.ui.home.ToolHost()
                 LaunchedEffect(editor) { if (editor != null) deskSheet = null }
-                deskSheet?.let { sheet -> DeskSheetHost(sheet) { deskSheet = null } }
+                androidx.compose.animation.AnimatedContent(
+                    targetState = deskSheet,
+                    transitionSpec = {
+                        androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(170)) togetherWith
+                            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120))
+                    },
+                    label = "desk-sheet",
+                ) { sheet -> if (sheet != null) DeskSheetHost(sheet) { deskSheet = null } }
                 engineProblem?.takeIf { problemShown }?.let { UnsupportedPhone(it) { problemShown = false } }
                 openFailed?.let { id -> OpenFailedDialog({ openFailed = null; historyFor = Triple(id, "", false) }, outdated) { openFailed = null } }
                 importFailed?.let { reason ->

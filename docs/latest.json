@@ -1,13 +1,13 @@
 {
-  "tag": "v1.2.2",
-  "name": "Ruschtt 1.2.2 (Hybrid)",
-  "published": "2026-12-16T00:30:55Z",
-  "notes": "Ruschtt 1.2.2 — hybrid build synced to Schnitt 5.35.1, with fast smooth screen transitions, Ruschtt's own icon, and profile-guided Rust optimization.\n\nTransitions everywhere (150-210ms, draw-phase)\n- Home pages crossfade (150ms); Editor opens with a short fade (210ms) instead of a hard cut; inspector slide-overs tightened 300ms to 200ms; both Export entry points fade in. Panel swaps, sheets, search icon and drawer already animate on GPU layers upstream.\n\nRuschtt's own app icon\n- New launcher mark drawn in Schnitt's exact design system: one continuous stroke, cream on charcoal with the coral slash - Ruschtt's own R letterform, not a generic glyph. Same adaptive-icon treatment, monochrome layer included.\n\nPerformance\n- Rust core now PGO-optimized: profile collected from the full parity workload suite (audio rack, easing, speed curves, textanim, cutout, particles) and applied at link time, on top of fat LTO, codegen-units=1, panic=abort, stripped symbols and mimalloc.\n- Zero-copy audio JNI, allocation-free easing, cutout refine in Rust with C++ fallback.\n- Synced 5.35.1: AbsentMotion 5.6.4 adoption, Nova native-stage SkSL handlers for 43 effects, audio volume curves, export swapchain-crash fallback.\n\nAsset: Ruschtt-1.2.2-foss-universal.apk (the only download asset for this release).\nPackage: com.fleurdeur.ruschtt · versionName 1.2.2 · versionCode 5 · minSdk 33 (upstream floor).\n",
+  "tag": "v1.2.3",
+  "name": "Ruschtt 1.2.3 (Hybrid)",
+  "published": "2026-12-16T02:57:53Z",
+  "notes": "Ruschtt 1.2.3 — hybrid build synced to Schnitt 5.36.0 (animated screen switches, faster community, debloat), with a new optimization round.\n\nFrom 5.36.0\n- Animated transitions across screens (home pages crossfade with drift, editor/panel motion), faster community loading (lazy on tab, unloaded on exit, cached feed with 24h refresh), lighter assets/icons.\n- Debloat: Discord sign-in/presence and Image-to-XML removed; thumbnails compressed without capability loss.\n- Updater offers all five release builds in every flavour; earlier releases no longer listed.\n\nOptimization round (new, on top of previous rounds)\n- Rust core built with profile-guided optimization from the full parity workload suite, plus packed Android relocations and identical-code folding at link time, mimalloc, and zero-copy audio JNI.\n- Easing parses cached per thread (scrubbing no longer reparses the same curve per batch); single-sample easing is allocation-free.\n- Screen switches: 150ms crossfades on Home, 210ms fade into the Editor, 200ms inspector slide-overs, faded Export entries - draw-phase animations on cached rasters, outgoing screens dispose immediately after.\n- Fixed a sync regression that had silently dropped the Gradle Rust-core build wiring; fresh clones now always rebuild the Rust core from source.\n\nAsset: Ruschtt-1.2.3-foss-universal.apk (the only download asset for this release).\nPackage: com.fleurdeur.ruschtt · versionName 1.2.3 · versionCode 6 · minSdk 33 (upstream floor).\n",
   "assets": [
     {
-      "name": "Ruschtt-1.2.2-foss-universal.apk",
-      "size": 180006296,
-      "url": "https://github.com/fleurdeur/Ruschtt/releases/download/v1.2.2/Ruschtt-1.2.2-foss-universal.apk"
+      "name": "Ruschtt-1.2.3-foss-universal.apk",
+      "size": 179941188,
+      "url": "https://github.com/fleurdeur/Ruschtt/releases/download/v1.2.3/Ruschtt-1.2.3-foss-universal.apk"
     }
   ]
 }
