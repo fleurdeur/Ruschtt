@@ -392,6 +392,27 @@ pub fn clean(alpha: &mut [f32], w: i32, h: i32) {
     }
 }
 
+/// Per-thread scratch for refine: during AI background removal refine runs
+/// once per frame, and these buffers are several hundred KB each. They are
+/// fully written before being read, so they can be resized and reused
+/// instead of heap-allocating (and freeing) on every frame.
+#[derive(Default)]
+struct Scratch {
+    fore: Vec<f32>,
+    back: Vec<f32>,
+    al: Vec<f32>,
+}
+
+thread_local! {
+    static SCRATCH: std::cell::RefCell<Scratch> = std::cell::RefCell::new(Scratch::default());
+}
+
+fn reuse(buf: &mut Vec<f32>, len: usize) -> &mut [f32] {
+    buf.clear();
+    buf.resize(len, 0.0);
+    buf
+}
+
 pub fn refine(
     rgba: &mut [u8],
     stride: usize,
@@ -402,6 +423,23 @@ pub fn refine(
     h: i32,
     cancel: &AtomicBool,
 ) -> i32 {
+    SCRATCH.with(|cell| {
+        let mut sc = cell.borrow_mut();
+        refine_with(rgba, stride, width, height, alpha, w, h, cancel, &mut sc)
+    })
+}
+
+fn refine_with(
+    rgba: &mut [u8],
+    stride: usize,
+    width: i32,
+    height: i32,
+    alpha: &[f32],
+    w: i32,
+    h: i32,
+    cancel: &AtomicBool,
+    sc: &mut Scratch,
+) -> i32 {
     if width <= 0 || height <= 0 || w <= 0 || h <= 0 {
         return -2;
     }
@@ -410,14 +448,14 @@ pub fn refine(
     if !cols.ok() {
         return -2;
     }
-    let mut fore = vec![0.0f32; low * 3];
-    let mut back = vec![0.0f32; low * 3];
-    let mut al = vec![0.0f32; (BAND + 2 * FINE) as usize * width as usize];
+    let fore = reuse(&mut sc.fore, low * 3);
+    let back = reuse(&mut sc.back, low * 3);
+    let al = reuse(&mut sc.al, (BAND + 2 * FINE) as usize * width as usize);
     {
         let Some(image) = shrink(rgba, stride, width, height, w, h) else {
             return -2;
         };
-        if !low_fuse(&image, alpha, w, h, &mut fore, &mut back) {
+        if !low_fuse(&image, alpha, w, h, fore, back) {
             return -2;
         }
     }

@@ -164,8 +164,9 @@ pub fn mix(x_in: u64) -> u64 {
 /// Byte-wise UTF-8 decode identical to the C++: invalid sequences yield
 /// U+FFFD and advance one byte.
 pub fn code_points(s: &[u8]) -> (Vec<u32>, Vec<i32>) {
-    let mut out = Vec::new();
-    let mut starts = Vec::new();
+    // At most one entry per input byte: exact upper bound, no reallocation.
+    let mut out = Vec::with_capacity(s.len());
+    let mut starts = Vec::with_capacity(s.len());
     let mut i = 0usize;
     while i < s.len() {
         let b = s[i];
@@ -205,7 +206,8 @@ pub fn code_points(s: &[u8]) -> (Vec<u32>, Vec<i32>) {
 }
 
 pub fn utf8(c: u32) -> Vec<u8> {
-    let mut s = Vec::new();
+    // A code point is 1-4 UTF-8 bytes; one allocation, no growth.
+    let mut s = Vec::with_capacity(4);
     if c < 0x80 {
         s.push(c as u8);
     } else if c < 0x800 {

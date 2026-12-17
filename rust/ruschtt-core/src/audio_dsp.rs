@@ -66,6 +66,7 @@ impl Ramp {
             self.step = (self.target - self.value) / samples as f64;
         }
     }
+    #[inline(always)]
     pub fn next(&mut self) -> f64 {
         if self.remaining > 0 {
             self.value += self.step;
@@ -182,11 +183,13 @@ impl Biquad {
     fn clear(&mut self) {
         self.history = [[0.0; 4]; 2];
     }
+    #[inline(always)]
     fn tick(&mut self) {
         for c in &mut self.coefficients {
             c.next();
         }
     }
+    #[inline(always)]
     fn run(&mut self, input: f64, channel: usize) -> f64 {
         let h = &mut self.history[channel];
         let result = clean(
@@ -201,6 +204,33 @@ impl Biquad {
         h[3] = h[2];
         h[2] = result;
         result
+    }
+
+    /// Both channels of one frame in a single pass: the two filter states are
+    /// independent, so the CPU keeps two dependency chains in flight and
+    /// loads the shared coefficients once. Per-channel maths is identical to
+    /// two `run` calls (bit-exact).
+    #[inline(always)]
+    fn run_pair(&mut self, left: f64, right: f64) -> (f64, f64) {
+        let c0 = self.coefficients[0].value;
+        let c1 = self.coefficients[1].value;
+        let c2 = self.coefficients[2].value;
+        let c3 = self.coefficients[3].value;
+        let c4 = self.coefficients[4].value;
+        let (chan0, chan1) = self.history.split_at_mut(1);
+        let l = &mut chan0[0];
+        let r = &mut chan1[0];
+        let out_l = clean(c0 * left + c1 * l[0] + c2 * l[1] - c3 * l[2] - c4 * l[3]);
+        let out_r = clean(c0 * right + c1 * r[0] + c2 * r[1] - c3 * r[2] - c4 * r[3]);
+        l[1] = l[0];
+        l[0] = clean(left);
+        l[3] = l[2];
+        l[2] = out_l;
+        r[1] = r[0];
+        r[0] = clean(right);
+        r[3] = r[2];
+        r[2] = out_r;
+        (out_l, out_r)
     }
 }
 
@@ -370,17 +400,21 @@ impl Equalizer {
             return;
         }
         self.configure(self.ramp_samples);
-        for frame in 0..frames as usize {
+        // Both channels per pass (run_pair): two independent biquad chains
+        // in flight, shared coefficient loads. Per-channel maths unchanged.
+        for stereo in data.chunks_exact_mut(2).take(frames as usize) {
             for f in &mut self.filters {
                 f.tick();
             }
-            for channel in 0..2 {
-                let mut value = clean(data[2 * frame + channel] as f64);
-                for f in &mut self.filters {
-                    value = f.run(value, channel);
-                }
-                data[2 * frame + channel] = output(value);
+            let mut left = clean(stereo[0] as f64);
+            let mut right = clean(stereo[1] as f64);
+            for f in &mut self.filters {
+                let (l, r) = f.run_pair(left, right);
+                left = l;
+                right = r;
             }
+            stereo[0] = output(left);
+            stereo[1] = output(right);
         }
     }
 }
@@ -438,18 +472,18 @@ impl DeHum {
             return;
         }
         self.configure(self.ramp_samples);
-        for frame in 0..frames as usize {
+        for stereo in data.chunks_exact_mut(2).take(frames as usize) {
             for f in &mut self.bank {
                 f.tick();
             }
             let depth = self.depth_ramp.next();
-            for channel in 0..2 {
-                let dry = clean(data[2 * frame + channel] as f64);
+            for (channel, sample) in stereo.iter_mut().enumerate() {
+                let dry = clean(*sample as f64);
                 let mut wet = dry;
-                for i in 0..self.count {
-                    wet = self.bank[i].run(wet, channel);
+                for f in self.bank.iter_mut().take(self.count) {
+                    wet = f.run(wet, channel);
                 }
-                data[2 * frame + channel] = output(dry * (1.0 - depth) + wet * depth);
+                *sample = output(dry * (1.0 - depth) + wet * depth);
             }
         }
     }
@@ -2026,12 +2060,15 @@ impl Rack {
                 let current = &mut segment[2 * offset..];
                 self.dry[..2 * block].copy_from_slice(&current[..2 * block]);
                 u.effect.process(current, block as i32);
-                for frame in 0..block {
+                // Interleaved stereo as exact pairs: one bounds check per
+                // frame instead of four indexed accesses.
+                for (cur, dry) in current[..2 * block]
+                    .chunks_exact_mut(2)
+                    .zip(self.dry[..2 * block].chunks_exact(2))
+                {
                     let amount = u.amount.next();
-                    for channel in 0..2 {
-                        let idx = 2 * frame + channel;
-                        current[idx] = output(self.dry[idx] as f64 + amount * (current[idx] as f64 - self.dry[idx] as f64));
-                    }
+                    cur[0] = output(dry[0] as f64 + amount * (cur[0] as f64 - dry[0] as f64));
+                    cur[1] = output(dry[1] as f64 + amount * (cur[1] as f64 - dry[1] as f64));
                 }
                 offset += block;
             }

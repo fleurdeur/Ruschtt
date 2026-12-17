@@ -54,32 +54,49 @@ fn cubic_bezier(x1_in: f64, y1: f64, x2_in: f64, y2: f64, u: f64) -> f64 {
     if u >= 1.0 {
         return 1.0 + (u - 1.0) * if x2 < 1.0 { (y2 - 1.0) / (x2 - 1.0) } else if y2 == 1.0 && x1 < 1.0 { (y1 - 1.0) / (x1 - 1.0) } else { 0.0 };
     }
+    // Polynomial coefficients are constant for the whole solve: hoisting
+    // them out of the Newton/bisection loops removes the per-iteration
+    // recomputation (same arithmetic per evaluation -> identical results).
+    let xc1 = 3.0 * x1;
+    let xc2 = 3.0 * (x2 - x1) - xc1;
+    let xc3 = 1.0 - xc1 - xc2;
+    let yc1 = 3.0 * y1;
+    let yc2 = 3.0 * (y2 - y1) - yc1;
+    let yc3 = 1.0 - yc1 - yc2;
+    #[inline(always)]
+    fn at(c1: f64, c2: f64, c3: f64, s: f64) -> f64 {
+        ((c3 * s + c2) * s + c1) * s
+    }
+    #[inline(always)]
+    fn slope(c1: f64, c2: f64, c3: f64, s: f64) -> f64 {
+        (3.0 * c3 * s + 2.0 * c2) * s + c1
+    }
     let mut s = u;
     let mut found = false;
     for _ in 0..8 {
-        let miss = bezier_at(x1, x2, s) - u;
+        let miss = at(xc1, xc2, xc3, s) - u;
         if miss.abs() < 1e-5 {
             found = (0.0..=1.0).contains(&s);
             break;
         }
-        let slope = bezier_slope(x1, x2, s);
-        if slope.abs() < 1e-6 {
+        let sl = slope(xc1, xc2, xc3, s);
+        if sl.abs() < 1e-6 {
             break;
         }
-        s -= miss / slope;
+        s -= miss / sl;
     }
     if !found {
         let (mut lo, mut hi) = (0.0f64, 1.0f64);
         for _ in 0..60 {
             s = (lo + hi) / 2.0;
-            if bezier_at(x1, x2, s) < u {
+            if at(xc1, xc2, xc3, s) < u {
                 lo = s;
             } else {
                 hi = s;
             }
         }
     }
-    bezier_at(y1, y2, s)
+    at(yc1, yc2, yc3, s)
 }
 
 const MIN_BOUNCE: f64 = 0.0055;
@@ -215,23 +232,25 @@ fn curve(e: &Easing, u: f64) -> f64 {
 pub fn parse_easing(text: &str) -> Easing {
     let mut e = Easing::default();
     let mut words = text.split_whitespace();
-    let mut word: String;
+    // Borrowed word slice: the old `w.to_string()` allocated once per word
+    // on every parse (i.e. every cache miss while scrubbing).
+    let word: &str;
     loop {
         match words.next() {
             None => return e,
             Some(w) => {
-                word = w.to_string();
                 if w == "reverse" {
                     if e.reversals < i32::MAX {
                         e.reversals += 1;
                     }
                 } else if w != "local" {
+                    word = w;
                     break;
                 }
             }
         }
     }
-    e.typ = match word.as_str() {
+    e.typ = match word {
         "cubicBezier" => EasingType::CubicBezier,
         "bounce" => EasingType::Bounce,
         "elastic" => EasingType::Elastic,

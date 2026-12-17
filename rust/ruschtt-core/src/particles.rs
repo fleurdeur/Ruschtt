@@ -353,7 +353,9 @@ pub fn simulate(f: &Field, t: f64, preview_divisor: i32, out: &mut Vec<Particle>
         }
     };
 
-    let mut births: Vec<(f64, u64)> = Vec::new();
+    // `cap` (computed above) bounds the live particle count, so it is an
+    // exact-enough capacity hint: no growth reallocations per frame.
+    let mut births: Vec<(f64, u64)> = Vec::with_capacity(cap.min(4096));
     if now.emission == K_CONTINUOUS {
         let most = if f.rate_most.is_finite() {
             (f.rate_most as f64).min(1000.0)
