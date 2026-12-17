@@ -20,19 +20,19 @@ MODELS=""
 VERSION="$(sed -n 's/^versionName=//p' "$HERE/../version.properties")"
 case "${AM_VERSION_NAME:-}" in *test) MODELS="${AM_TEST_MODELS:-}" ;; esac
 for pass in 1 2; do
-    xcodebuild -project "$HERE/App/Ruschtt.xcodeproj" -scheme Ruschtt -configuration "$CONFIG" -sdk "$SDK" \
+    xcodebuild -project "$HERE/App/Schnitt.xcodeproj" -scheme Schnitt -configuration "$CONFIG" -sdk "$SDK" \
         -derivedDataPath "$OUT/DerivedData" AM_NATIVE_OUT="$OUT/native" AM_TEST_MODELS="$MODELS" MARKETING_VERSION="$VERSION" "$SIGNING" build
 done
-APP="$OUT/DerivedData/Build/Products/$CONFIG-$SDK/Ruschtt.app"
+APP="$OUT/DerivedData/Build/Products/$CONFIG-$SDK/Schnitt.app"
 if [ "$SDK" = iphoneos ] && [ "$SIGNING" = CODE_SIGNING_ALLOWED=NO ]; then
-    rm -rf "$OUT/ipa" "$OUT/Ruschtt.ipa"
+    rm -rf "$OUT/ipa" "$OUT/Schnitt.ipa"
     mkdir -p "$OUT/ipa/Payload"
-    ditto "$APP" "$OUT/ipa/Payload/Ruschtt.app"
-    APP="$OUT/ipa/Payload/Ruschtt.app"
-    for bin in "$APP/Ruschtt" "$APP"/Frameworks/*.framework/*; do
+    ditto "$APP" "$OUT/ipa/Payload/Schnitt.app"
+    APP="$OUT/ipa/Payload/Schnitt.app"
+    for bin in "$APP/Schnitt" "$APP"/Frameworks/*.framework/*; do
         if [ -f "$bin" ] && file "$bin" | grep -q Mach-O; then xcrun strip -S -x "$bin"; fi
     done
-    (cd "$OUT/ipa" && zip -qry ../Ruschtt.ipa Payload)
-    echo "$OUT/Ruschtt.ipa"
+    (cd "$OUT/ipa" && zip -qry ../Schnitt.ipa Payload)
+    echo "$OUT/Schnitt.ipa"
 fi
 echo "$APP"

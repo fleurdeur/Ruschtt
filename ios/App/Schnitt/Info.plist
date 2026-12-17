@@ -8,7 +8,7 @@
 	<true/>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
-		<string>com.fleurdeur.ruschtt.export.*</string>
+		<string>com.arch.schnitt.export.*</string>
 	</array>
 	<key>UIBackgroundModes</key>
 	<array>
@@ -41,15 +41,15 @@
 	<array>
 		<dict>
 			<key>CFBundleTypeName</key>
-			<string>Ruschtt project</string>
+			<string>Schnitt project</string>
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>LSHandlerRank</key>
 			<string>Owner</string>
 			<key>LSItemContentTypes</key>
 			<array>
-				<string>com.fleurdeur.ruschtt.project</string>
-				<string>com.fleurdeur.ruschtt.effects</string>
+				<string>com.arch.schnitt.project</string>
+				<string>com.arch.schnitt.effects</string>
 			</array>
 		</dict>
 		<dict>
@@ -85,9 +85,9 @@
 	<array>
 		<dict>
 			<key>UTTypeIdentifier</key>
-			<string>com.fleurdeur.ruschtt.project</string>
+			<string>com.arch.schnitt.project</string>
 			<key>UTTypeDescription</key>
-			<string>Ruschtt project</string>
+			<string>Schnitt project</string>
 			<key>UTTypeConformsTo</key>
 			<array>
 				<string>public.zip-archive</string>
@@ -101,14 +101,14 @@
 					<string>amproj</string>
 				</array>
 				<key>public.mime-type</key>
-				<string>application/x-ruschtt-project</string>
+				<string>application/x-schnitt-project</string>
 			</dict>
 		</dict>
 		<dict>
 			<key>UTTypeIdentifier</key>
-			<string>com.fleurdeur.ruschtt.effects</string>
+			<string>com.arch.schnitt.effects</string>
 			<key>UTTypeDescription</key>
-			<string>Ruschtt effect pack</string>
+			<string>Schnitt effect pack</string>
 			<key>UTTypeConformsTo</key>
 			<array>
 				<string>public.data</string>
@@ -125,9 +125,9 @@
 		</dict>
 		<dict>
 			<key>UTTypeIdentifier</key>
-			<string>com.fleurdeur.ruschtt.backup</string>
+			<string>com.arch.schnitt.backup</string>
 			<key>UTTypeDescription</key>
-			<string>Ruschtt backup</string>
+			<string>Schnitt backup</string>
 			<key>UTTypeConformsTo</key>
 			<array>
 				<string>public.data</string>
@@ -139,7 +139,7 @@
 					<string>absbackup</string>
 				</array>
 				<key>public.mime-type</key>
-				<string>application/x-ruschtt-backup</string>
+				<string>application/x-schnitt-backup</string>
 			</dict>
 		</dict>
 	</array>

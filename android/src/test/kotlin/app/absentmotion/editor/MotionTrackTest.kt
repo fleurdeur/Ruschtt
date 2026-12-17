@@ -3,6 +3,7 @@ package app.absentmotion.editor
 import app.absentmotion.sceneOf
 import app.absentmotion.videoNode
 import app.absentmotion.media.LumaFrame
+import app.absentmotion.media.MotionTracker
 import app.absentmotion.media.PointTracker
 import app.absentmotion.media.TrackResult
 import app.absentmotion.model.Layer
@@ -19,6 +20,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.sin
 
 class MotionTrackTest {
@@ -182,6 +184,47 @@ class MotionTrackTest {
         assertEquals(16, outcome.lostAt)
         assertEquals(listOf(20, 19, 18, 17), outcome.steps.map { it.frame })
         near(Pt(68f, 40f), outcome.lostPoints.single())
+    }
+
+    @Test fun moreThanTwoPointsVoteInTheSimilarityFit() {
+        val from = (0 until 6).map { Pt((it * 37 % 100).toFloat(), (it * 53 % 80).toFloat()) }
+        val r = Math.toRadians(-12.0)
+        val to = from.map { p -> Pt((0.8 * (p.x * cos(r) - p.y * sin(r)) + 4).toFloat(), (0.8 * (p.x * sin(r) + p.y * cos(r)) - 2).toFloat()) }
+        val s = Sim.between(from, to)
+        from.zip(to).forEach { (a, b) -> near(b, s.map(a), 1e-3f) }
+        assertEquals(-12.0, s.degrees, 1e-4)
+        assertEquals(0.8, s.scale, 1e-6)
+    }
+
+    @Test fun autoSeedingFindsSpacedCornersAndNothingOnFlatFrames() {
+        val w = 320
+        val h = 240
+        val textured = LumaFrame(w, h, ByteArray(w * h) { i -> texture(i % w, i / w).toByte() })
+        val seeds = seedPoints(textured, 8)
+        assertTrue(seeds.isNotEmpty())
+        assertTrue(seeds.all { it.x >= MotionTracker.PATCH_RADIUS && it.x < w - MotionTracker.PATCH_RADIUS })
+        for (a in seeds) for (b in seeds) {
+            if (a !== b) assertTrue(hypot(a.x - b.x, a.y - b.y) >= MotionTracker.PATCH_RADIUS)
+        }
+        assertEquals(seeds.size, seeds.distinct().size)
+        val half = seedPoints(textured, 8, floatArrayOf(0f, 0f, w / 2f, h / 2f))
+        assertTrue(half.isNotEmpty())
+        assertTrue(half.all { it.x <= w / 2f && it.y <= h / 2f })
+        assertTrue(seedPoints(LumaFrame(w, h, ByteArray(w * h) { 120 })).isEmpty())
+    }
+
+    @Test fun autoTrackingSeedsTheFirstFrameWhenNoPointsAreGiven() = runBlocking {
+        val frames = (0 until 4).toList()
+        val pts = frames.map { it * 1000L }
+        val lumas = frames.associate { it * 1000L to frame(it, it, width = 320, height = 240) }
+        var started = -1
+        val outcome = trackFrames(frames, pts, pts.toLongArray(), emptyList(), 640, 480,
+            read = { batch, deliver -> batch.forEach { deliver(it, lumas.getValue(it)) } },
+            tracker = { list -> started = list.size; BlockMatcher(list) },
+            autoSeed = true)
+        assertTrue(started > 1)
+        assertNull(outcome.lostAt)
+        assertEquals(frames, outcome.steps.map { it.frame })
     }
 
     @Test fun aNewNullFollowsTheTrackWithSimplifiedKeys() {

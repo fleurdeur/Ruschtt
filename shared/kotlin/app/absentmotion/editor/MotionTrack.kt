@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.absentmotion.media.LumaFrame
+import app.absentmotion.media.MotionTracker
 import app.absentmotion.media.PointTracker
 import app.absentmotion.media.ptsAt
 import app.absentmotion.model.Keyframe
@@ -43,15 +44,37 @@ internal data class Sim(val a: Double = 1.0, val b: Double = 0.0, val tx: Double
     }
 
     companion object {
+        /** Least-squares similarity from every pair, so many points vote instead of the first two. */
         fun between(from: List<Pt>, to: List<Pt>): Sim {
-            if (from.size < 2) return Sim(tx = (to[0].x - from[0].x).toDouble(), ty = (to[0].y - from[0].y).toDouble())
-            val px = (from[1].x - from[0].x).toDouble(); val py = (from[1].y - from[0].y).toDouble()
-            val qx = (to[1].x - to[0].x).toDouble(); val qy = (to[1].y - to[0].y).toDouble()
-            val d = px * px + py * py
-            if (d < 1e-9) return Sim(tx = (to[0].x - from[0].x).toDouble(), ty = (to[0].y - from[0].y).toDouble())
-            val a = (qx * px + qy * py) / d
-            val b = (qy * px - qx * py) / d
-            return Sim(a, b, to[0].x - (a * from[0].x - b * from[0].y), to[0].y - (b * from[0].x + a * from[0].y))
+            if (from.isEmpty() || to.isEmpty()) return Sim()
+            if (from.size < 2 || to.size < 2) {
+                return Sim(tx = (to[0].x - from[0].x).toDouble(), ty = (to[0].y - from[0].y).toDouble())
+            }
+            val n = min(from.size, to.size)
+            var fx = 0.0
+            var fy = 0.0
+            var tx = 0.0
+            var ty = 0.0
+            for (i in 0 until n) {
+                fx += from[i].x; fy += from[i].y; tx += to[i].x; ty += to[i].y
+            }
+            fx /= n; fy /= n; tx /= n; ty /= n
+            var denominator = 0.0
+            var real = 0.0
+            var imaginary = 0.0
+            for (i in 0 until n) {
+                val x = from[i].x - fx
+                val y = from[i].y - fy
+                val u = to[i].x - tx
+                val v = to[i].y - ty
+                denominator += x * x + y * y
+                real += x * u + y * v
+                imaginary += x * v - y * u
+            }
+            if (denominator < 1e-9) return Sim(tx = tx - fx, ty = ty - fy)
+            val a = real / denominator
+            val b = imaginary / denominator
+            return Sim(a, b, tx - (a * fx - b * fy), ty - (b * fx + a * fy))
         }
     }
 }
@@ -163,7 +186,8 @@ internal fun sourceOrder(pts: List<Long>, stamps: LongArray, maxGap: Int = MAX_F
     return out
 }
 
-internal class TrackStep(val frame: Int, val points: List<Pt>)
+/** [confidence] is the share of points that agreed with the group transform; a camera solve must not trust a frame below it. */
+internal class TrackStep(val frame: Int, val points: List<Pt>, val confidence: Float = 1f)
 
 internal class TrackOutcome(val steps: List<TrackStep>, val lostAt: Int?, val lostPoints: List<Pt>)
 
@@ -173,11 +197,62 @@ internal fun LumaFrame.fromMedia(p: Pt, mediaWidth: Int, mediaHeight: Int): Pt =
 internal fun LumaFrame.toMedia(p: Pt, mediaWidth: Int, mediaHeight: Int): Pt =
     Pt((p.x + 0.5f) * factor * mediaWidth / sourceWidth - 0.5f, (p.y + 0.5f) * factor * mediaHeight / sourceHeight - 0.5f)
 
+internal const val AUTO_POINTS = 24
+
+/**
+ * Shi-Tomasi corners of [luma] for automatic tracking: the smallest eigenvalue
+ * of the gradient matrix over a small window, then greedy spacing so the
+ * patches do not overlap. [region] (left, top, right, bottom in luma pixels)
+ * limits the search to the box the user drew. It runs at tracking resolution,
+ * so the points are in luma coordinates.
+ */
+internal fun seedPoints(luma: LumaFrame, limit: Int = AUTO_POINTS, region: FloatArray? = null): List<Pt> {
+    val w = luma.width
+    val h = luma.height
+    val margin = MotionTracker.PATCH_RADIUS + 2
+    if (w <= 2 * margin || h <= 2 * margin || limit < 1) return emptyList()
+    val px = luma.pixels
+    fun at(x: Int, y: Int) = px[y * w + x].toInt() and 0xFF
+    val window = 2
+    val stride = 3
+    val scored = ArrayList<Pair<Double, Pt>>()
+    for (y in margin until h - margin step stride) {
+        for (x in margin until w - margin step stride) {
+            if (region != null && (x < region[0] || x > region[2] || y < region[1] || y > region[3])) continue
+            var xx = 0.0
+            var xy = 0.0
+            var yy = 0.0
+            for (dy in -window..window) {
+                for (dx in -window..window) {
+                    val gx = (at(x + dx + 1, y + dy) - at(x + dx - 1, y + dy)) / 2.0
+                    val gy = (at(x + dx, y + dy + 1) - at(x + dx, y + dy - 1)) / 2.0
+                    xx += gx * gx
+                    xy += gx * gy
+                    yy += gy * gy
+                }
+            }
+            val smallest = 0.5 * (xx + yy - hypot(xx - yy, 2 * xy))
+            if (smallest > 16.0) scored += smallest to Pt(x.toFloat(), y.toFloat())
+        }
+    }
+    scored.sortByDescending { it.first }
+    val spacing = (MotionTracker.PATCH_RADIUS + 4).toDouble()
+    val picked = ArrayList<Pt>(limit)
+    for ((_, p) in scored) {
+        if (picked.size >= limit) break
+        if (picked.all { hypot((it.x - p.x).toDouble(), (it.y - p.y).toDouble()) >= spacing }) picked += p
+    }
+    return picked
+}
+
 internal suspend fun trackFrames(
     frames: List<Int>, pts: List<Long>, stamps: LongArray, start: List<Pt>, mediaWidth: Int, mediaHeight: Int,
     read: suspend (List<Long>, suspend (Long, LumaFrame) -> Unit) -> Unit,
     tracker: (List<Pt>) -> PointTracker,
     found: MutableMap<Long, List<Pt>> = HashMap(),
+    confidence: MutableMap<Long, Float>? = null,
+    autoSeed: Boolean = false,
+    seedRegion: FloatArray? = null,
     progress: suspend (TrackStep, Float) -> Unit = { _, _ -> },
 ): TrackOutcome {
     val order = sourceOrder(pts, stamps)
@@ -192,26 +267,42 @@ internal suspend fun trackFrames(
             read(batch.distinct().sorted()) { p, luma -> lumas[p] = luma }
             for (p in batch) {
                 val luma = lumas[p] ?: break@run
-                val current = active ?: tracker(start.map { luma.fromMedia(it, mediaWidth, mediaHeight) }).also { active = it }
+                val current = active ?: run {
+                    val seeds = if (autoSeed && start.isEmpty()) {
+                        val area = seedRegion?.let { r ->
+                            val a = luma.fromMedia(Pt(r[0], r[1]), mediaWidth, mediaHeight)
+                            val b = luma.fromMedia(Pt(r[2], r[3]), mediaWidth, mediaHeight)
+                            floatArrayOf(min(a.x, b.x), min(a.y, b.y), max(a.x, b.x), max(a.y, b.y))
+                        }
+                        seedPoints(luma, region = area).ifEmpty { listOf(Pt(luma.width / 2f, luma.height / 2f)) }
+                    } else {
+                        start.map { luma.fromMedia(it, mediaWidth, mediaHeight) }
+                    }
+                    tracker(seeds).also { active = it }
+                }
                 val result = current.track(luma)
                 val points = result.points.map { luma.toMedia(it, mediaWidth, mediaHeight) }
                 if (result.lost) { lostPoints = points; break@run }
                 found[p] = points
+                if (points.isNotEmpty()) confidence?.put(p, result.agreed.count { it }.toFloat() / points.size)
                 done++
-                firstFrame[p]?.let { progress(TrackStep(it, points), done.toFloat() / order.size) }
+                firstFrame[p]?.let { progress(TrackStep(it, points, confidence?.get(p) ?: 1f), done.toFloat() / order.size) }
             }
         }
     } finally {
         active?.close()
     }
-    return trackedSteps(frames, pts, found, lostPoints)
+    return trackedSteps(frames, pts, found, lostPoints, confidence.orEmpty())
 }
 
-internal fun trackedSteps(frames: List<Int>, pts: List<Long>, found: Map<Long, List<Pt>>, lostPoints: List<Pt> = emptyList()): TrackOutcome {
+internal fun trackedSteps(
+    frames: List<Int>, pts: List<Long>, found: Map<Long, List<Pt>>, lostPoints: List<Pt> = emptyList(),
+    confidence: Map<Long, Float> = emptyMap(),
+): TrackOutcome {
     val steps = ArrayList<TrackStep>()
     for (i in frames.indices) {
         val points = found[pts[i]] ?: return TrackOutcome(steps, frames[i], lostPoints)
-        steps += TrackStep(frames[i], points)
+        steps += TrackStep(frames[i], points, confidence[pts[i]] ?: 1f)
     }
     return TrackOutcome(steps, null, lostPoints)
 }
@@ -320,6 +411,10 @@ internal class TrackRun(val frames: List<Int>, val points: List<Pt>, val base: S
 
 class TrackMode(layerId: Long) : DrawingMode(layerId, created = false) {
     val points = mutableStateListOf<Pt>()
+    var auto by mutableStateOf(false)
+
+    /** Auto-track search box in media pixels (left, top, right, bottom); empty means the whole frame. */
+    val region = mutableStateListOf<Float>()
     var range by mutableStateOf(TrackRange.Forward)
     var target by mutableStateOf<Long?>(null)
     var camera by mutableStateOf(false)

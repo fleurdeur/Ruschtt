@@ -1,0 +1,362 @@
+name: Release
+
+# Builds every distribution artifact and publishes the GitHub release:
+#   Android  - five signed APKs (foss arm64/v7a/universal, compat arm64/v7a)
+#              signed with the project keystore from repository secrets, so
+#              updates install over existing installs.
+#   PC       - Windows setup .exe + .ampack (Skia and FFamp deps built here).
+#   iOS      - unsigned IPA (AltStore/SideStore re-sign on install), built
+#              from the Compose Multiplatform port in ios/.
+# Trigger on a v* tag to build and publish, or dispatch manually to only
+# produce artifacts (no release is created on dispatch).
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  version:
+    name: Version matches tag
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Check version.properties against the tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          want="${GITHUB_REF_NAME#v}"
+          have="$(sed -n 's/^versionName=//p' version.properties)"
+          if [ "$want" != "$have" ]; then
+            echo "tag $GITHUB_REF_NAME does not match versionName=$have in version.properties" >&2
+            exit 1
+          fi
+
+  android:
+    name: Android APKs (signed)
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    container: debian:trixie
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      ANDROID_HOME: /opt/android-sdk
+      ANDROID_NDK: /opt/android-sdk/ndk/30.0.16248370
+    steps:
+      - name: Install packages
+        working-directory: /
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates curl unzip xz-utils bzip2 python3 build-essential clang lld ninja-build openjdk-21-jdk-headless
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          submodules: recursive
+      - name: Check the What's New notes
+        run: python3 tools/whatsnew_check.py
+      - name: Install the Android SDK
+        run: |
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          curl -fsSL -o /tmp/cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          echo '2d2d50857e4eb553af5a6dc3ad507a17adf43d115264b1afc116f95c92e5e258  /tmp/cmdline-tools.zip' | sha256sum -c -
+          unzip -q /tmp/cmdline-tools.zip -d /tmp/cmdline-tools
+          mv /tmp/cmdline-tools/cmdline-tools "$ANDROID_HOME/cmdline-tools/latest"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" "cmake;3.31.6" "ndk;30.0.16248370"
+      - name: Restore Skia build outputs
+        uses: actions/cache@v4
+        with:
+          path: third_party/skia/out
+          key: skia-${{ hashFiles('tools/build_skia.sh', 'tools/skia-args.gn', 'tools/skia-patches/*.patch') }}-${{ runner.os }}
+          restore-keys: skia-
+      - name: Prepare the source as F-Droid does
+        run: |
+          rm -rf third_party/whisper.cpp/models third_party/whisper.cpp/examples third_party/whisper.cpp/bindings third_party/ncnn/examples third_party/ncnn/benchmark third_party/ncnn/python third_party/ncnn/images
+          echo 'org.gradle.java.home=/usr/lib/jvm/java-21-openjdk-amd64' >> gradle.properties
+      - name: Build Skia for every ABI/flavour
+        run: |
+          for v in "" arm compat compat32; do
+            out="out/android-arm64"; [ "$v" = arm ] && out="out/android-arm"; [ "$v" = compat ] && out="out/android-arm64-compat"; [ "$v" = compat32 ] && out="out/android-arm-compat"
+            if [ ! -f "third_party/skia/$out/libskia.a" ]; then tools/build_skia.sh $v; fi
+          done
+      - name: Signing (project keystore from secrets)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > ruschtt-release.jks
+          cat > signing.properties <<EOF
+          storeFile=ruschtt-release.jks
+          storePassword=$KEYSTORE_PASSWORD
+          keyAlias=$KEY_ALIAS
+          keyPassword=$KEY_PASSWORD
+          EOF
+      - name: Build and stage the five APKs
+        run: |
+          set -euo pipefail
+          mkdir -p release-apks
+          ./gradlew :app:assembleFossRelease -PamAbi=arm64-v8a --no-daemon
+          cp android/build/outputs/apk/foss/release/app-foss-release.apk release-apks/app-arm64-v8a.apk
+          ./gradlew :app:assembleFossRelease -PamAbi=armeabi-v7a --no-daemon
+          cp android/build/outputs/apk/foss/release/app-foss-release.apk release-apks/app-armeabi-v7a.apk
+          ./gradlew :app:assembleFossRelease -PamAbi=universal --no-daemon
+          cp android/build/outputs/apk/foss/release/app-foss-release.apk release-apks/app-universal.apk
+          ./gradlew :app:assembleCompatRelease -PamAbi=arm64-v8a --no-daemon
+          cp android/build/outputs/apk/compat/release/app-compat-release.apk release-apks/app-compatible-arm64-v8a.apk
+          ./gradlew :app:assembleCompatRelease -PamAbi=armeabi-v7a --no-daemon
+          cp android/build/outputs/apk/compat/release/app-compat-release.apk release-apks/app-compatible-armeabi-v7a.apk
+          ls -lh release-apks
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: android-apks
+          path: release-apks/*.apk
+          if-no-files-found: error
+
+  pc:
+    name: PC (Windows)
+    needs: version
+    runs-on: windows-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Tools (LLVM, ninja, nasm, gn)
+        shell: pwsh
+        run: |
+          if (!(Test-Path 'C:\Program Files\LLVM\bin\clang-cl.exe')) { choco install llvm -y --no-progress }
+          choco install ninja nasm -y --no-progress
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vsPath = & $vswhere -latest -property installationPath
+          $bash = 'C:\Program Files\Git\bin\bash.exe'
+          $gnOut = & cmd /c "`"$vsPath\VC\Auxiliary\Build\vcvars64.bat`" >nul && `"$bash`" tools/build_gn.sh" 2>&1 | Select-Object -Last 1
+          if ($LASTEXITCODE -ne 0) { throw "gn build failed: $gnOut" }
+          $gnWin = ($gnOut -split '/')[-1]
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\gn" | Out-Null
+          Copy-Item "third_party\gn-src\out\gn.exe" "$env:RUNNER_TEMP\gn\gn.exe" -ErrorAction SilentlyContinue
+          if (!(Test-Path "$env:RUNNER_TEMP\gn\gn.exe")) { Copy-Item "third_party\gn-src\out\gn" "$env:RUNNER_TEMP\gn\gn.exe" }
+          echo "$env:RUNNER_TEMP\gn" >> $env:GITHUB_PATH
+      - name: Build Skia (Windows x64)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $skia = 'third_party\skia'
+          $commit = '95ee33d7ec7791ab9c071675710a14fe6408ae4f'
+          if (!(Test-Path "$skia\.git") -or ((git -C $skia rev-parse HEAD) -ne $commit)) {
+            Remove-Item -Recurse -Force $skia -ErrorAction SilentlyContinue
+            git clone --depth 1 https://skia.googlesource.com/skia $skia
+            git -C $skia fetch -q --depth 1 origin $commit
+            git -C $skia checkout -q FETCH_HEAD
+          }
+          python3 tools/skia_sync.py $skia
+          Push-Location $skia
+          Get-ChildItem ..\..\tools\skia-patches\*.patch | ForEach-Object {
+            git apply --check $_.FullName 2>$null
+            if ($LASTEXITCODE -eq 0) { git apply $_.FullName }
+          }
+          python3 tools/git-sync-deps
+          Pop-Location
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vsPath = & $vswhere -latest -property installationPath
+          $args = @(
+            'target_cpu = "x64"',
+            "win_vc = `"$vsPath/VC`"",
+            'is_official_build = true',
+            'is_debug = false',
+            'skia_use_vulkan = true',
+            'skia_use_direct3d = false',
+            'skia_use_gl = true',
+            'skia_use_dawn = false',
+            'skia_enable_ganesh = true',
+            'skia_enable_graphite = false',
+            'skia_enable_tools = false',
+            'skia_enable_pdf = false',
+            'skia_use_dng_sdk = false',
+            'skia_use_piex = false',
+            'skia_use_libavif = false',
+            'skia_use_libjxl_decode = false',
+            'skia_use_perfetto = false',
+            'skia_enable_skottie = false',
+            'skia_use_icu = true',
+            'skia_use_harfbuzz = true',
+            'skia_enable_skshaper = true',
+            'skia_enable_skparagraph = true',
+            'skia_use_system_expat = false',
+            'skia_use_system_harfbuzz = false',
+            'skia_use_system_icu = false',
+            'skia_use_system_libjpeg_turbo = false',
+            'skia_use_system_libpng = false',
+            'skia_use_system_libwebp = false',
+            'skia_use_system_zlib = false',
+            'skia_use_partition_alloc = false',
+            'skia_use_freetype = true',
+            'skia_use_system_freetype2 = false',
+            'skia_enable_fontmgr_custom_empty = true',
+            'extra_cflags = [ "/MD", "-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH" ]'
+          )
+          if (Test-Path 'C:\Program Files\LLVM') { $args += 'clang_win = "C:/Program Files/LLVM"' }
+          New-Item -ItemType Directory -Force "$skia\out\win-ft-x64" | Out-Null
+          [IO.File]::WriteAllLines("$PWD\$skia\out\win-ft-x64\args.gn", $args)
+          Push-Location $skia
+          gn gen out/win-ft-x64
+          Pop-Location
+          ninja -C "$skia\out\win-ft-x64" skia
+      - name: Build FFamp dependencies
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vsPath = & $vswhere -latest -property installationPath
+          $bash = 'C:\Program Files\Git\bin\bash.exe'
+          & cmd /c "`"$vsPath\VC\Auxiliary\Build\vcvars64.bat`" >nul && `"$bash`" third_party/FFamp/third_party/build_windows.sh third_party/ffamp-deps"
+          if ($LASTEXITCODE -ne 0) { throw "FFamp deps build failed" }
+      - name: Build the PC app (:packageAmpack)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:SKIA_DIR = "$PWD\third_party\skia"
+          $env:FFAMP_DEPS = "$PWD\third_party\ffamp-deps"
+          Set-Location pc
+          .\gradlew.bat :packageAmpack --console=plain
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pc-build
+          path: |
+            pc/build/compose/binaries/main/ampack/Ruschtt-*-windows-x64-setup.exe
+            pc/build/compose/binaries/main/ampack/Ruschtt-*-windows-x64.ampack
+          if-no-files-found: error
+
+  ios:
+    name: iOS (unsigned IPA)
+    needs: version
+    runs-on: macos-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Tools (gn, ninja)
+        run: |
+          brew install ninja || true
+          GN_BIN=$(sh tools/build_gn.sh | tail -n 1)
+          mkdir -p "$RUNNER_TEMP/gn"
+          cp "$GN_BIN" "$RUNNER_TEMP/gn/gn"
+          chmod +x "$RUNNER_TEMP/gn/gn"
+          echo "$RUNNER_TEMP/gn" >> "$GITHUB_PATH"
+      - name: Build Skia (iOS arm64, Metal)
+        run: |
+          set -euo pipefail
+          SKIA=third_party/skia
+          COMMIT=95ee33d7ec7791ab9c071675710a14fe6408ae4f
+          if [ ! -d "$SKIA/.git" ] || [ "$(git -C "$SKIA" rev-parse HEAD)" != "$COMMIT" ]; then
+            rm -rf "$SKIA"
+            git clone --depth 1 https://skia.googlesource.com/skia "$SKIA"
+            git -C "$SKIA" fetch -q --depth 1 origin "$COMMIT"
+            git -C "$SKIA" checkout -q FETCH_HEAD
+          fi
+          python3 tools/skia_sync.py "$SKIA"
+          (cd "$SKIA" && git apply "$OLDPWD"/tools/skia-patches/*.patch 2>/dev/null || true)
+          (cd "$SKIA" && python3 tools/git-sync-deps)
+          mkdir -p "$SKIA/out/ios-arm64"
+          cat > "$SKIA/out/ios-arm64/args.gn" <<'EOF'
+          is_debug = false
+          is_official_build = true
+          is_component_build = false
+          target_os = "ios"
+          target_cpu = "arm64"
+          ios_deployment_target = "17.0"
+          skia_use_gl = false
+          skia_use_metal = true
+          skia_use_vulkan = false
+          skia_enable_ganesh = true
+          skia_enable_graphite = true
+          skia_enable_tools = false
+          skia_enable_pdf = false
+          skia_use_dng_sdk = false
+          skia_use_piex = false
+          skia_use_libavif = false
+          skia_use_libjxl_decode = false
+          skia_use_perfetto = false
+          skia_enable_skottie = false
+          skia_use_icu = true
+          skia_use_harfbuzz = true
+          skia_enable_skshaper = true
+          skia_enable_skparagraph = true
+          skia_use_system_expat = false
+          skia_use_system_harfbuzz = false
+          skia_use_system_icu = false
+          skia_use_system_libjpeg_turbo = false
+          skia_use_system_libpng = false
+          skia_use_system_libwebp = false
+          skia_use_system_zlib = false
+          skia_use_partition_alloc = false
+          skia_use_freetype = true
+          skia_use_system_freetype2 = false
+          skia_enable_fontmgr_custom_empty = true
+          EOF
+          (cd "$SKIA" && gn gen out/ios-arm64)
+          ninja -C "$SKIA/out/ios-arm64" skia
+      - name: Build the unsigned IPA
+        env:
+          AM_SKIA_LIBS: ${{ github.workspace }}/third_party/skia/out/ios-arm64
+          AM_UNSIGNED: '1'
+        run: sh ios/build.sh iphoneos Release
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ios-ipa
+          path: ios/build/Ruschtt.ipa
+          if-no-files-found: warn
+
+  release:
+    name: Publish release
+    needs: [android, pc, ios]
+    if: ${{ always() && startsWith(github.ref, 'refs/tags/v') && needs.android.result == 'success' && needs.pc.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: '*'
+          path: artifacts
+      - name: Stage release files + SHA256SUMS
+        run: |
+          set -euo pipefail
+          mkdir -p stage
+          find artifacts -type f \( -name '*.apk' -o -name '*.exe' -o -name '*.ampack' -o -name '*.ipa' \) -exec cp -n {} stage/ \;
+          (cd stage && sha256sum app-*.apk Ruschtt-*.exe Ruschtt-*.ampack Ruschtt.ipa 2>/dev/null | grep -v '^$' > SHA256SUMS || true)
+          ls -lh stage
+      - name: Release notes from commits since previous tag
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          PREV=$(git tag --sort=-v:refname | grep -v "^$TAG\$" | head -n1 || true)
+          VER="${TAG#v}"
+          {
+            echo "# What's new in $VER"
+            echo
+            if [ -n "$PREV" ]; then git log --pretty='- %s' "$PREV..HEAD"; else git log --pretty='- %s' -30; fi
+          } > notes.md
+          cat notes.md
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$TAG" stage/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" stage/* --repo "$GITHUB_REPOSITORY" --title "Ruschtt ${TAG#v}" --notes-file notes.md --verify-tag
+          fi

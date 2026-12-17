@@ -1,0 +1,1 @@
+5.36.3: heavy videos preview smoothly — a high frame rate (1080p60) or a 20+ Mbps bitrate now gets a lighter preview copy, the way 4K clips already did. Exports and original files are untouched. What's New shows its notes again, and Remove dead frames no longer freezes or crashes the app.

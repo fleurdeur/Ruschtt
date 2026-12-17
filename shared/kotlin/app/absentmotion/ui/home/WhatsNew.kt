@@ -121,7 +121,13 @@ data class WhatsNew(val title: String, val intro: List<String>, val sections: Li
                     line.startsWith("## ") -> { close(); name = line.removePrefix("## ").trim() }
                     line.startsWith("### ") && name != null -> { closeGroup(); group = line.removePrefix("### ").trim() }
                     line.startsWith("# ") && name == null && title.isEmpty() -> title = line.removePrefix("# ").trim()
-                    name == null -> {
+                    name == null -> if (line.startsWith("- ") || line.startsWith("* ")) {
+                        // A bullet with no '## ' section above it opens an implicit
+                        // untitled section, so content placed before any heading can
+                        // never silently hide the whole dialog (the 5.36.3 bug).
+                        name = ""
+                        items += line.drop(2).trim()
+                    } else {
                         if (joinIntro && intro.isNotEmpty()) intro[intro.lastIndex] = intro.last() + " " + line else intro += line
                         joinIntro = true
                     }
@@ -176,7 +182,7 @@ private class Line(val section: Int, val group: Int, val text: String?, val row:
 private fun lines(notes: WhatsNew): List<Line> = buildList {
     add(Line(-1, -1, null, -1, false))
     notes.sections.forEachIndexed { s, section ->
-        add(Line(s, -1, null, -1, false))
+        if (section.title.isNotBlank()) add(Line(s, -1, null, -1, false))
         val rows = section.items.map { -1 to it } + section.groups.flatMapIndexed { g, group -> listOf(g to null) + group.items.map { g to it } }
         rows.forEachIndexed { n, (g, text) -> add(Line(s, g, text, n, n == rows.lastIndex)) }
     }
@@ -368,7 +374,7 @@ object WhatsNewNotes {
 
     private fun read(context: Context, name: String): WhatsNew? {
         val text = runCatching { context.assets.open("whats-new/$name.md").bufferedReader().use { it.readText() } }.getOrNull() ?: return null
-        return WhatsNew.parse(text).takeIf { it.sections.isNotEmpty() }
+        return WhatsNew.parse(text).takeIf { it.title.isNotBlank() || it.intro.isNotEmpty() || it.sections.isNotEmpty() }
     }
 
     fun notesFor(key: String, seen: String?, exists: (String) -> Boolean): String? {
@@ -429,7 +435,7 @@ internal fun MarkdownBody(notes: WhatsNew) {
     Text(notes.title, Modifier.padding(top = 16.dp).semantics { heading() }, color = Am.Navy, fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold)
     notes.intro.forEach { Text(rich(it, style), Modifier.padding(top = 12.dp), color = Am.HomeInk, fontSize = 15.sp, lineHeight = 22.sp) }
     notes.sections.forEach { section ->
-        Text(section.title, Modifier.padding(top = 20.dp, bottom = 8.dp).semantics { heading() }, color = Am.Navy, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold)
+        if (section.title.isNotBlank()) Text(section.title, Modifier.padding(top = 20.dp, bottom = 8.dp).semantics { heading() }, color = Am.Navy, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold)
         section.items.forEach { WhatsNewItem(it, style, Modifier.padding(bottom = 8.dp)) }
         section.groups.forEach { group ->
             WhatsNewLabel(group, Modifier.padding(top = 12.dp, bottom = 8.dp))

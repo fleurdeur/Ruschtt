@@ -399,6 +399,35 @@ void test_similarity() {
                 maximum, maximum_scale, maximum_angle * 180.0 / pi);
 }
 
+void test_many_points() {
+    Scene scene(640, 480);
+    Buffer buffer(640, 480);
+    std::vector<motion::Point> points;
+    for (int y = 0; y < 3; ++y) {
+        for (int x = 0; x < 4; ++x) {
+            points.push_back({170.0 + 100.0 * x, 140.0 + 100.0 * y});
+        }
+    }
+    motion::Tracker tracker(points.data(), points.size());
+    buffer.render(scene);
+    tracker.track(buffer.frame());
+    double maximum = 0.0;
+    for (int step = 1; step <= 10; ++step) {
+        const auto transform = centered(0.004 * step, 1.0 + 0.001 * step,
+                                        {320.0, 240.0}, {0.33 * step, -0.21 * step});
+        buffer.render(scene, transform);
+        const motion::Result result = tracker.track(buffer.frame());
+        require(result.count == points.size(), "multi-point result count");
+        check_points(result, points.data(), transform, 0.25);
+        for (std::size_t i = 0; i < points.size(); ++i) {
+            maximum = std::max(maximum, distance(result.points[i].position, transform.apply(points[i])));
+        }
+        require(std::abs(result.transform.scale() - transform.scale()) < 0.002, "multi-point scale error");
+        require(std::abs(result.transform.rotation() - transform.rotation()) < 0.002, "multi-point angle error");
+    }
+    std::printf("PASS 12-point group with consensus: max error %.4f px\n", maximum);
+}
+
 void test_noise() {
     Scene scene(512, 384);
     Buffer buffer(512, 384);
@@ -533,7 +562,7 @@ void test_api_and_edges() {
     const motion::Point point{90.3, 80.7};
     require_invalid([&] { motion::Tracker tracker(nullptr, 1); });
     require_invalid([&] { motion::Tracker tracker(&point, 0); });
-    require_invalid([&] { motion::Tracker tracker(&point, 5); });
+    require_invalid([&] { motion::Tracker tracker(&point, motion::maximum_points + 1); });
     const motion::Point invalid{std::numeric_limits<double>::quiet_NaN(), 0.0};
     require_invalid([&] { motion::Tracker tracker(&invalid, 1); });
     const motion::Point duplicates[2] = {point, point};
@@ -657,6 +686,7 @@ int main() {
         test_pixel_noise_translation();
         test_large_motion();
         test_similarity();
+        test_many_points();
         test_noise();
         test_flat();
         test_occlusion();

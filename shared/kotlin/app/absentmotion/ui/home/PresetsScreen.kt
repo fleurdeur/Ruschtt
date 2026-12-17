@@ -101,7 +101,7 @@ internal fun PresetsScreen(onClose: () -> Unit, onUse: (Scene) -> Unit) {
         if (communityBusy != null) return
         communityBusy = item.id
         scope.launch {
-            val scene = CommunityPresets.scene(item.url)
+            val scene = CommunityPresets.scene(context, item)
             if (scene == null) communityNotice = "This community file could not be opened."
             else onUse(scene)
             communityBusy = null
@@ -133,7 +133,7 @@ internal fun PresetsScreen(onClose: () -> Unit, onUse: (Scene) -> Unit) {
                     Column(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 2.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Community", Modifier.weight(1f), color = Am.Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                            Text("Approved by fleurdeur", color = Am.HomeDim, fontSize = 10.sp)
+                            Text("AbsentMotion community", color = Am.HomeDim, fontSize = 10.sp)
                         }
                         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             listOf("preset" to "Presets", "xml" to "XML").forEach { (id, label) ->
@@ -151,7 +151,7 @@ internal fun PresetsScreen(onClose: () -> Unit, onUse: (Scene) -> Unit) {
                 }
                 if (communityShown.isEmpty()) {
                     item(key = "community-empty") {
-                        Text("No approved ${if (communityType == "preset") "presets" else "XML files"} yet. Upload yours on the Ruschtt community page.", Modifier.fillMaxWidth().padding(vertical = 8.dp), color = Am.HomeDim, fontSize = 12.sp, lineHeight = 17.sp)
+                        Text("Nothing here yet. Presets come from the AbsentMotion community and the Ruschtt archive.", Modifier.fillMaxWidth().padding(vertical = 8.dp), color = Am.HomeDim, fontSize = 12.sp, lineHeight = 17.sp)
                     }
                 } else {
                     items(communityShown.distinctBy { it.id }, key = { "community-" + it.id }) { item ->

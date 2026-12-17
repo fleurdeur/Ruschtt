@@ -42,6 +42,7 @@ import app.absentmotion.R
 import app.absentmotion.export.ExportKind
 import app.absentmotion.platform.LocalContext
 import app.absentmotion.platform.Toast
+import app.absentmotion.platform.cpuWakeLock
 import app.absentmotion.platform.rememberMediaPicker
 import app.absentmotion.platform.rememberStorageAccess
 import app.absentmotion.tools.Compressed
@@ -82,6 +83,9 @@ internal class ToolWork(private val scope: CoroutineScope, private val context: 
         if (running) return
         step = ToolStep.Running(0)
         job = scope.launch {
+            // Tools decode, analyse and encode for minutes; without a CPU lock
+            // the system can freeze or kill the app when the screen turns off.
+            val wake = context.cpuWakeLock("absentmotion:tool")
             try {
                 val result = block { fraction ->
                     val percent = (fraction * 100).toInt().coerceIn(0, 100)
@@ -91,10 +95,16 @@ internal class ToolWork(private val scope: CoroutineScope, private val context: 
             } catch (e: CancellationException) {
                 step = ToolStep.Ready
                 throw e
-            } catch (e: Exception) {
-                step = ToolStep.Failed(e.message ?: e.javaClass.simpleName)
             } catch (e: OutOfMemoryError) {
                 step = ToolStep.Failed(context.getString(R.string.tools_too_big))
+            } catch (e: Exception) {
+                step = ToolStep.Failed(e.message ?: e.javaClass.simpleName)
+            } catch (e: Throwable) {
+                // Engine and library loading errors (LinkageError and friends)
+                // also become a readable Failed row instead of killing the app.
+                step = ToolStep.Failed(e.message ?: e.javaClass.simpleName)
+            } finally {
+                wake?.release()
             }
         }
     }

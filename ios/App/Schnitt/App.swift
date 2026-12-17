@@ -91,7 +91,7 @@ enum Opened {
     static func take(_ url: URL) {
         DispatchQueue.global().async {
             let inbox = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-                .appendingPathComponent("Ruschtt/opened/\(UUID().uuidString)")
+                .appendingPathComponent("Schnitt/opened/\(UUID().uuidString)")
             try? FileManager.default.createDirectory(at: inbox, withIntermediateDirectories: true)
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }

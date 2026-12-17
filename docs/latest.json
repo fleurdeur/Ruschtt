@@ -1,13 +1,13 @@
 {
-  "tag": "v1.2.4",
-  "name": "Ruschtt 1.2.4 (Hybrid)",
-  "published": "2026-12-16T07:20:34Z",
-  "notes": "Ruschtt 1.2.4 — hybrid build synced to Schnitt 5.36.2, with PC Rust support and a CI release workflow.\n\nFrom 5.36.x\n- Group editing isolation: entering a group shows only the layers inside it (AbsentMotion-style grouped rendering).\n- Animated drawer/settings/project transitions and faster project open; SkSL/GLSL optimizations (half promotion, no solo scene copy, reusable effect buffers); Spin Blur tap scaling by Samples; TikTok OQM reference container patches; show-touches loop and trim-picker fixes; engine watchdog and divisor loop scaling.\n- Community loads only on its tab, unloads on exit, worker-cached feed (24h refresh); Discord and Image-to-XML debloated; thumbnails compressed.\n\nRust, now on PC too\n- ruschtt-core builds for Windows (ruschtt_core.dll) and ships inside the PC package next to the engine; the shared cutout loader uses it with the C++ fallback. Build it anytime with tools/build_rust_pc.ps1.\n- Android Rust core: PGO + packed relocations + identical-code folding, mimalloc, zero-copy audio JNI, allocation-free easing with parse cache, cutout in Rust.\n\nCI\n- New GitHub workflow (.github/workflows/hybrid-release.yml): tag v1.x.y builds the universal APK and the Windows Rust library, then publishes the release with generated notes. Add the RUSCHTT_* secrets (keystore) once for signed CI releases.\n\nAsset: Ruschtt-1.2.4-foss-universal.apk (the only download asset for this release).\nPackage: com.fleurdeur.ruschtt · versionName 1.2.4 · versionCode 7 · minSdk 33 (upstream floor).\n",
+  "tag": "v1.3.0",
+  "name": "Ruschtt 1.3.0 (Hybrid)",
+  "published": "2026-12-17T07:40:45Z",
+  "notes": "Ruschtt 1.3.0 — hybrid build synced to Schnitt 5.36.4, with the optimization round re-applied on top.\n\nFrom 5.36.3 / 5.36.4\n- Smoother preview for heavy videos: high pixel-rate sources (e.g. 1080p60) and 20+ Mbps files get a preview proxy; exports still read the originals at full quality.\n- Motion tracking Auto mode: up to 24 seeded corner points, resizable area box, motion fitted from every agreeing point.\n- Camera tracking stabilized (80% agreement, bounded scale, planar check, neighbour bridging).\n- Groups: lighter previews (contents render at on-screen size, off-screen groups skipped); puppet pins consistent at every preview quality.\n- Memory auto-purge below a configurable free-RAM limit (1 GB default) with a purge button in Calibration; CPU wake locks during long tool runs.\n- Pivot double-tap fix (layer moves vs pivot-only), Presets from AbsentMotion bundles, Dead frame remover off the UI thread, new Schnitt cat icon and README logo.\n\nRuschtt-specific\n- Rust core: PGO + packed relocations + identical-code folding, mimalloc, zero-copy audio JNI, allocation-free easing with parse cache, cutout refine in Rust with C++ fallback; PC Rust library (ruschtt_core.dll) packaged with the Windows app.\n- Short transitions: home page crossfade, editor entry fade, 200ms inspector slide-overs.\n- tools/apply_hybrid_overrides.py re-applies every hybrid-only patch after an upstream sync, so syncing no longer silently drops Rust wiring.\n- CI workflow builds the universal APK and publishes releases from v1.x tags.\n\nAsset: Ruschtt-1.3.0-foss-universal.apk (the only download asset for this release).\nPackage: com.fleurdeur.ruschtt · versionName 1.3.0 · versionCode 8 · minSdk 33 (upstream floor).\n",
   "assets": [
     {
-      "name": "Ruschtt-1.2.4-foss-universal.apk",
-      "size": 179953096,
-      "url": "https://github.com/fleurdeur/Ruschtt/releases/download/v1.2.4/Ruschtt-1.2.4-foss-universal.apk"
+      "name": "Ruschtt-1.3.0-foss-universal.apk",
+      "size": 179891947,
+      "url": "https://github.com/fleurdeur/Ruschtt/releases/download/v1.3.0/Ruschtt-1.3.0-foss-universal.apk"
     }
   ]
 }

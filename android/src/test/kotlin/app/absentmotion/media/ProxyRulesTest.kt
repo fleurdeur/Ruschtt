@@ -65,6 +65,16 @@ class ProxyRulesTest {
         assertEquals(ProxyRules.key(uri, "1:2:3000:17.5"), ProxyRules.key(uri, "1:2:3000:17.5", ProxyRules.SHORT_SIDE))
     }
 
+    @Test fun heavyFrameRatesAndBitratesGetACopyToo() {
+        assertFalse(ProxyRules.heavy(1920, 1080, 30))
+        assertTrue(ProxyRules.heavy(1920, 1080, 60))
+        assertTrue(ProxyRules.heavy(1080, 1920, 60))
+        assertTrue(ProxyRules.needed(1920, 1080, 1_000_000, hdr = false, fps = 60))
+        assertTrue(ProxyRules.needed(1920, 1080, 1_000_000, hdr = false, bitrate = ProxyRules.HEAVY_BITRATE + 1))
+        assertFalse(ProxyRules.needed(1920, 1080, 1_000_000, hdr = false, bitrate = ProxyRules.HEAVY_BITRATE))
+        assertFalse(ProxyRules.needed(1920, 1080, 1_000_000, hdr = true, fps = 60))
+    }
+
     @Test fun anHdrClipGetsAnAutomaticCopyOnlyWhenTheDecoderGivesSdr() {
         assertFalse(ProxyRules.needed(3840, 2160, 1_000_000, hdr = true))
         assertTrue(ProxyRules.needed(3840, 2160, 1_000_000, hdr = true, sdr = true))

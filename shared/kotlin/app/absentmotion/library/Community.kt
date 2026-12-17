@@ -684,7 +684,7 @@ internal fun keepCached(cached: File, bytes: ByteArray) {
 private fun communityScene(file: File, access: MediaAccess): Scene =
     Scene(Scene.parse(file.readText().removePrefix("\uFEFF")).node.mapMediaUris(access::imported))
 
-private fun bundleScene(file: File, root: File): Scene? {
+internal fun bundleScene(file: File, root: File): Scene? {
     val store = ProjectStore(root)
     return Importer(store, access = MediaAccess.forPhone(root)).import { file.inputStream() }.singleOrNull()?.let { store.load(it.id) }
 }

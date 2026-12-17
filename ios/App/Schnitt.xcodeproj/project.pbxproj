@@ -36,9 +36,9 @@
 		A20000000000000000000008 /* Native.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Native.swift; sourceTree = "<group>"; };
 		A20000000000000000000003 /* AmApp.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; path = AmApp.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		A20000000000000000000004 /* AmEngine.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; path = AmEngine.framework; sourceTree = BUILT_PRODUCTS_DIR; };
-		A20000000000000000000005 /* Ruschtt.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Ruschtt.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A20000000000000000000005 /* Schnitt.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Schnitt.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A20000000000000000000006 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		A20000000000000000000009 /* Ruschtt.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Ruschtt.xcconfig; sourceTree = "<group>"; };
+		A20000000000000000000009 /* Schnitt.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Schnitt.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -57,21 +57,21 @@
 		A40000000000000000000001 = {
 			isa = PBXGroup;
 			children = (
-				A20000000000000000000009 /* Ruschtt.xcconfig */,
-				A40000000000000000000002 /* Ruschtt */,
+				A20000000000000000000009 /* Schnitt.xcconfig */,
+				A40000000000000000000002 /* Schnitt */,
 				A40000000000000000000003 /* Frameworks */,
 				A40000000000000000000004 /* Products */,
 			);
 			sourceTree = "<group>";
 		};
-		A40000000000000000000002 /* Ruschtt */ = {
+		A40000000000000000000002 /* Schnitt */ = {
 			isa = PBXGroup;
 			children = (
 				A20000000000000000000001 /* App.swift */,
 				A20000000000000000000008 /* Native.swift */,
 				A20000000000000000000006 /* Assets.xcassets */,
 			);
-			path = Ruschtt;
+			path = Schnitt;
 			sourceTree = "<group>";
 		};
 		A40000000000000000000003 /* Frameworks */ = {
@@ -86,7 +86,7 @@
 		A40000000000000000000004 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				A20000000000000000000005 /* Ruschtt.app */,
+				A20000000000000000000005 /* Schnitt.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -94,9 +94,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		A50000000000000000000001 /* Ruschtt */ = {
+		A50000000000000000000001 /* Schnitt */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = A70000000000000000000002 /* Build configuration list for PBXNativeTarget "Ruschtt" */;
+			buildConfigurationList = A70000000000000000000002 /* Build configuration list for PBXNativeTarget "Schnitt" */;
 			buildPhases = (
 				A30000000000000000000005 /* Copy Kotlin and engine frameworks */,
 				A30000000000000000000003 /* Sources */,
@@ -108,9 +108,9 @@
 			);
 			dependencies = (
 			);
-			name = Ruschtt;
-			productName = Ruschtt;
-			productReference = A20000000000000000000005 /* Ruschtt.app */;
+			name = Schnitt;
+			productName = Schnitt;
+			productReference = A20000000000000000000005 /* Schnitt.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -123,7 +123,7 @@
 				LastSwiftUpdateCheck = 2700;
 				LastUpgradeCheck = 2700;
 			};
-			buildConfigurationList = A70000000000000000000001 /* Build configuration list for PBXProject "Ruschtt" */;
+			buildConfigurationList = A70000000000000000000001 /* Build configuration list for PBXProject "Schnitt" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -135,7 +135,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				A50000000000000000000001 /* Ruschtt */,
+				A50000000000000000000001 /* Schnitt */,
 			);
 		};
 /* End PBXProject section */
@@ -214,7 +214,7 @@
 		};
 		A80000000000000000000003 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = A20000000000000000000009 /* Ruschtt.xcconfig */;
+			baseConfigurationReference = A20000000000000000000009 /* Schnitt.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CURRENT_PROJECT_VERSION = 1;
@@ -222,16 +222,16 @@
 				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
 				FRAMEWORK_SEARCH_PATHS = "$(inherited) $(BUILT_PRODUCTS_DIR)";
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = Ruschtt/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Ruschtt;
+				INFOPLIST_FILE = Schnitt/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Schnitt;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = NO;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				MARKETING_VERSION = 5.6.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.fleurdeur.ruschtt;
-				PRODUCT_NAME = Ruschtt;
+				PRODUCT_BUNDLE_IDENTIFIER = com.arch.schnitt;
+				PRODUCT_NAME = Schnitt;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -240,7 +240,7 @@
 		};
 		A80000000000000000000004 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = A20000000000000000000009 /* Ruschtt.xcconfig */;
+			baseConfigurationReference = A20000000000000000000009 /* Schnitt.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CURRENT_PROJECT_VERSION = 1;
@@ -248,16 +248,16 @@
 				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
 				FRAMEWORK_SEARCH_PATHS = "$(inherited) $(BUILT_PRODUCTS_DIR)";
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = Ruschtt/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Ruschtt;
+				INFOPLIST_FILE = Schnitt/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Schnitt;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = NO;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				MARKETING_VERSION = 5.6.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.fleurdeur.ruschtt;
-				PRODUCT_NAME = Ruschtt;
+				PRODUCT_BUNDLE_IDENTIFIER = com.arch.schnitt;
+				PRODUCT_NAME = Schnitt;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -267,7 +267,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		A70000000000000000000001 /* Build configuration list for PBXProject "Ruschtt" */ = {
+		A70000000000000000000001 /* Build configuration list for PBXProject "Schnitt" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				A80000000000000000000001 /* Debug */,
@@ -276,7 +276,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		A70000000000000000000002 /* Build configuration list for PBXNativeTarget "Ruschtt" */ = {
+		A70000000000000000000002 /* Build configuration list for PBXNativeTarget "Schnitt" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				A80000000000000000000003 /* Debug */,

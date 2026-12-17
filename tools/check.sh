@@ -75,6 +75,7 @@ native_libs() {
 start=$(date +%s)
 
 CHECKS="licences|python3 tools/gen_licenses.py --check|python3 tools/gen_licenses.py
+whats-new|python3 tools/whatsnew_check.py|fix the What's New note it lists
 fonts|python3 tools/gen_fonts.py --check|see tools/gen_fonts.py
 site-help|python3 tools/site_build.py --check|python3 tools/site_build.py
 alight-compat|python3 tools/alight_compat.py --check|python3 tools/alight_compat.py

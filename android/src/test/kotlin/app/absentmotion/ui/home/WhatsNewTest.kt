@@ -83,6 +83,19 @@ class WhatsNewTest {
     }
 
     @Test
+    fun leadingItemsWithoutAHeadingStillRenderASection() {
+        val notes = WhatsNew.parse(
+            """
+            # 5.36.3
+
+            - Heavy videos preview much more smoothly, and timestamps are untouched.
+            """.trimIndent(),
+        )
+        assertEquals("5.36.3", notes.title)
+        assertTrue(notes.intro.isEmpty() && notes.sections.size == 1)
+    }
+
+    @Test
     fun versionKeyIgnoresSuffixes() {
         assertEquals("5.0.0", WhatsNewNotes.key("5.0.0 pre"))
         assertEquals("4.4.1", WhatsNewNotes.key(" 4.4.1"))

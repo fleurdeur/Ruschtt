@@ -1,6 +1,7 @@
 #include "tracker.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
@@ -313,13 +314,13 @@ double refine(const Patch& patch, const Image& image, Warp& warp,
     return score;
 }
 
-Transform fit(const std::array<PointState, 4>& states, const Result& result,
-              unsigned mask) {
+Transform fit(const std::vector<PointState>& states, const Result& result,
+              std::uint64_t mask) {
     double weight_sum = 0.0;
     Point source;
     Point target;
     for (std::size_t i = 0; i < result.count; ++i) {
-        if ((mask & (1U << i)) == 0) {
+        if ((mask & (std::uint64_t(1) << i)) == 0) {
             continue;
         }
         const double weight = square(result.points[i].confidence);
@@ -340,7 +341,7 @@ Transform fit(const std::array<PointState, 4>& states, const Result& result,
     double real = 0.0;
     double imaginary = 0.0;
     for (std::size_t i = 0; i < result.count; ++i) {
-        if ((mask & (1U << i)) == 0) {
+        if ((mask & (std::uint64_t(1) << i)) == 0) {
             continue;
         }
         const double weight = square(result.points[i].confidence);
@@ -362,7 +363,7 @@ Transform fit(const std::array<PointState, 4>& states, const Result& result,
     return transform;
 }
 
-int bit_count(unsigned mask) {
+int bit_count(std::uint64_t mask) {
     int count = 0;
     while (mask != 0) {
         count += static_cast<int>(mask & 1U);
@@ -386,7 +387,7 @@ Transform relative_transform(const Transform& current, const Transform& previous
 struct Tracker::State {
     Options options;
     std::size_t count;
-    std::array<PointState, 4> points;
+    std::vector<PointState> points;
     std::array<Image, maximum_levels> pyramid;
     std::vector<Sample> samples;
     Transform group;
@@ -396,7 +397,7 @@ struct Tracker::State {
     bool initialized = false;
 
     State(const Point* positions, std::size_t point_count, Options settings)
-        : options(settings), count(point_count) {
+        : options(settings), count(point_count), points(point_count) {
         const int side = 2 * options.patch_radius + 1;
         samples.resize(static_cast<std::size_t>(side) * side);
         for (std::size_t i = 0; i < count; ++i) {
@@ -495,7 +496,7 @@ struct Tracker::State {
         refresh_age = 0;
         Result result;
         result.count = count;
-        unsigned mask = 0;
+        std::uint64_t mask = 0;
         for (std::size_t i = 0; i < count; ++i) {
             PointState& point = points[i];
             point.warp = {point.origin.x, point.origin.y, 1.0, 0.0};
@@ -511,10 +512,11 @@ struct Tracker::State {
             result.points[i].confidence = point.anchor[0].valid ? point.anchor[0].texture : 0.0;
             result.points[i].lost = result.points[i].confidence < options.min_confidence;
             if (!result.points[i].lost) {
-                mask |= 1U << i;
+                mask |= std::uint64_t(1) << i;
             }
         }
         result.lost = bit_count(mask) < (count == 1 ? 1 : 2);
+        result.mask = mask;
         initialized = true;
         return result;
     }
@@ -632,33 +634,33 @@ struct Tracker::State {
         return best;
     }
 
-    unsigned consensus(const Result& result, unsigned mask) {
+    std::uint64_t consensus(const Result& result, std::uint64_t mask) {
         if (bit_count(mask) <= 2) {
             return mask;
         }
         int best_count = -1;
         double best_weight = -1.0;
         double best_error = std::numeric_limits<double>::infinity();
-        unsigned best_mask = mask;
+        std::uint64_t best_mask = mask;
         for (std::size_t i = 0; i < count; ++i) {
             for (std::size_t j = i + 1; j < count; ++j) {
-                const unsigned pair = (1U << i) | (1U << j);
+                const std::uint64_t pair = (std::uint64_t(1) << i) | (std::uint64_t(1) << j);
                 if ((mask & pair) != pair) {
                     continue;
                 }
                 const Transform model = fit(points, result, pair);
-                unsigned inliers = 0;
+                std::uint64_t inliers = 0;
                 double weight = 0.0;
                 double error = 0.0;
                 for (std::size_t k = 0; k < count; ++k) {
-                    if ((mask & (1U << k)) == 0) {
+                    if ((mask & (std::uint64_t(1) << k)) == 0) {
                         continue;
                     }
                     const Point predicted = model.apply(points[k].origin);
                     const double distance = square(predicted.x - result.points[k].position.x) +
                                             square(predicted.y - result.points[k].position.y);
                     if (distance <= 2.25) {
-                        inliers |= 1U << k;
+                        inliers |= std::uint64_t(1) << k;
                         weight += square(result.points[k].confidence);
                         error += distance;
                     }
@@ -680,8 +682,8 @@ struct Tracker::State {
     Result update() {
         Result result;
         result.count = count;
-        std::array<Warp, 4> found{};
-        unsigned mask = 0;
+        std::array<Warp, maximum_points> found{};
+        std::uint64_t mask = 0;
         for (std::size_t i = 0; i < count; ++i) {
             PointState& point = points[i];
             found[i] = point.anchor[0].valid ? locate(point) : point.warp;
@@ -693,7 +695,7 @@ struct Tracker::State {
             }
             result.points[i] = {{found[i].x, found[i].y}, confidence, confidence < options.min_confidence};
             if (!result.points[i].lost) {
-                mask |= 1U << i;
+                mask |= std::uint64_t(1) << i;
             }
         }
         mask = consensus(result, mask);
@@ -701,7 +703,7 @@ struct Tracker::State {
             Transform model = fit(points, result, mask);
             if (bit_count(mask) == 1) {
                 for (std::size_t i = 0; i < count; ++i) {
-                    if ((mask & (1U << i)) != 0) {
+                    if ((mask & (std::uint64_t(1) << i)) != 0) {
                         model.a = found[i].a;
                         model.b = found[i].b;
                         model.tx = found[i].x - model.a * points[i].origin.x + model.b * points[i].origin.y;
@@ -710,7 +712,7 @@ struct Tracker::State {
                 }
             }
             for (std::size_t i = 0; i < count; ++i) {
-                if ((mask & (1U << i)) != 0 || !points[i].anchor[0].valid) {
+                if ((mask & (std::uint64_t(1) << i)) != 0 || !points[i].anchor[0].valid) {
                     continue;
                 }
                 PointState& point = points[i];
@@ -732,11 +734,12 @@ struct Tracker::State {
                     within_search(point, candidate)) {
                     found[i] = candidate;
                     result.points[i] = {{candidate.x, candidate.y}, confidence, false};
-                    mask |= 1U << i;
+                    mask |= std::uint64_t(1) << i;
                 }
             }
         }
         result.lost = bit_count(mask) < (count == 1 ? 1 : 2);
+        result.mask = mask;
         result.transform = result.lost ? group : fit(points, result, mask);
         if (!std::isfinite(result.transform.scale()) || result.transform.scale() < 1e-6) {
             result.lost = true;
@@ -749,7 +752,7 @@ struct Tracker::State {
         }
         for (std::size_t i = 0; i < count; ++i) {
             PointState& point = points[i];
-            if ((mask & (1U << i)) != 0) {
+            if ((mask & (std::uint64_t(1) << i)) != 0) {
                 const Warp previous = point.warp;
                 point.warp = found[i];
                 point.vx = point.warp.x - previous.x;
@@ -800,7 +803,7 @@ double Transform::rotation() const noexcept {
 }
 
 Tracker::Tracker(const Point* points, std::size_t count, Options options) {
-    if (points == nullptr || count < 1 || count > 4 ||
+    if (points == nullptr || count < 1 || count > maximum_points ||
         options.patch_radius < 8 || options.patch_radius > 48 ||
         options.search_radius < 1 || options.search_radius > 512 ||
         options.pyramid_levels < 3 || options.pyramid_levels > 4 ||

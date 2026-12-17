@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package app.absentmotion.ui.home
 
 import android.app.ActivityManager
@@ -8,6 +10,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,6 +38,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -164,6 +169,8 @@ internal fun CalibrationDialog(settings: AppSettings, onClose: () -> Unit) {
     var quality by remember { mutableStateOf(settings.previewQuality) }
     var blur by remember { mutableIntStateOf(settings.motionBlurMode) }
     var keepCopies by remember { mutableStateOf(settings.keepMediaCopies) }
+    var autoPurge by remember { mutableStateOf(settings.autoPurgeMemory) }
+    var purgeMb by remember { mutableIntStateOf(settings.autoPurgeThresholdMb) }
     var applied by remember { mutableStateOf(false) }
     var clearedMb by remember { mutableStateOf<Long?>(null) }
 
@@ -206,6 +213,8 @@ internal fun CalibrationDialog(settings: AppSettings, onClose: () -> Unit) {
                         quality, { quality = it },
                         blur, { blur = it },
                         keepCopies, { keepCopies = it },
+                        autoPurge, { autoPurge = it },
+                        purgeMb, { purgeMb = it },
                         clearedMb,
                         onClearProxies = {
                             runCatching {
@@ -224,6 +233,8 @@ internal fun CalibrationDialog(settings: AppSettings, onClose: () -> Unit) {
                             settings.previewQuality = quality
                             settings.motionBlurMode = blur
                             settings.keepMediaCopies = keepCopies
+                            settings.autoPurgeMemory = autoPurge
+                            settings.autoPurgeThresholdMb = purgeMb
                             applied = true
                         },
                         onRestart = {
@@ -257,28 +268,32 @@ private fun CalibrationResults(
     quality: PreviewQuality, onQuality: (PreviewQuality) -> Unit,
     blur: Int, onBlur: (Int) -> Unit,
     keepCopies: Boolean, onKeepCopies: (Boolean) -> Unit,
+    autoPurge: Boolean, onAutoPurge: (Boolean) -> Unit,
+    purgeMb: Int, onPurgeMb: (Int) -> Unit,
     clearedMb: Long?,
     onClearProxies: () -> Unit, onApplySuggestions: () -> Unit, onApply: () -> Unit, onRestart: () -> Unit, onClose: () -> Unit,
 ) {
-    val context = LocalContext.current
-    @Composable fun Row2(label: String, value: String) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(label, color = Am.HomeMid, fontSize = 13.sp)
-            Text(value, color = Am.HomeInk, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+    val stats = listOf(
+        stringResource(R.string.calibration_ram) to "${formatBytes(report.ramTotalMb shl 20)} · ${formatBytes(report.ramAvailMb shl 20)} " + stringResource(R.string.calibration_free_suffix),
+        stringResource(R.string.calibration_storage) to "${formatBytes(report.storageFreeMb shl 20)} / ${formatBytes(report.storageTotalMb shl 20)}",
+        stringResource(R.string.calibration_cpu) to "${report.cpuCores} · ${report.abis}",
+        stringResource(R.string.calibration_gpu) to report.gpuHint.ifBlank { "—" },
+        stringResource(R.string.calibration_display) to (if (report.refreshHz > 0) "${report.refreshHz.toInt()} Hz" else "—"),
+        stringResource(R.string.calibration_engine) to "${report.engineBackend} · Android ${report.androidVersion} (API ${report.sdk})",
+        stringResource(R.string.calibration_device) to listOf(report.manufacturer, report.model).filter { it.isNotBlank() }.joinToString(" "),
+        stringResource(R.string.calibration_chip) to listOf(app.absentmotion.platform.DeviceProfile.current.series, app.absentmotion.platform.DeviceProfile.current.gpu)
+            .filter { it.isNotBlank() && it != "Unknown" }.joinToString(" · ").ifBlank { "—" },
+    )
+    stats.chunked(2).forEach { pair ->
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            pair.forEach { (label, value) -> StatTile(label, value, Modifier.weight(1f)) }
+            if (pair.size == 1) Spacer(Modifier.weight(1f))
         }
     }
-    Row2(stringResource(R.string.calibration_ram), "${formatBytes(report.ramTotalMb shl 20)} · ${formatBytes(report.ramAvailMb shl 20)} " + stringResource(R.string.calibration_free_suffix))
-    Row2(stringResource(R.string.calibration_storage), "${formatBytes(report.storageFreeMb shl 20)} / ${formatBytes(report.storageTotalMb shl 20)}")
-    Row2(stringResource(R.string.calibration_cpu), "${report.cpuCores} · ${report.abis}")
-    Row2(stringResource(R.string.calibration_gpu), report.gpuHint.ifBlank { "—" })
-    Row2(stringResource(R.string.calibration_display), (if (report.refreshHz > 0) "${report.refreshHz.toInt()} Hz" else "—"))
-    Row2(stringResource(R.string.calibration_engine), "${report.engineBackend} · Android ${report.androidVersion} (API ${report.sdk})")
-    Row2(stringResource(R.string.calibration_device), listOf(report.manufacturer, report.model).filter { it.isNotBlank() }.joinToString(" "))
 
     val (_, reasons) = calibrationSuggestions(report, CalibrationValues(samples, quality, blur, keepCopies))
     if (reasons.isNotEmpty()) {
-        Spacer(Modifier.height(12.dp))
-        Text(stringResource(R.string.calibration_suggestions), color = Am.Navy, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        CalibrationSection(stringResource(R.string.calibration_suggestions))
         reasons.forEach { res ->
             Text("• " + stringResource(res), color = Am.HomeMid, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
         }
@@ -286,28 +301,31 @@ private fun CalibrationResults(
         DialogPill(stringResource(R.string.calibration_apply_suggestions)) { onApplySuggestions() }
     }
 
-    Spacer(Modifier.height(14.dp))
-    Text(stringResource(R.string.calibration_samples), color = Am.Navy, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    CalibrationSection(stringResource(R.string.calibration_preview))
+    Caption(stringResource(R.string.calibration_samples))
     ChipRow(listOf(1, 2, 4, 8, 16).map { "×$it" }, listOf(1, 2, 4, 8, 16).indexOf(samples.coerceIn(1, 16))) { onSamples(listOf(1, 2, 4, 8, 16)[it]) }
-
-    Spacer(Modifier.height(10.dp))
-    Text(stringResource(R.string.calibration_quality), color = Am.Navy, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    Caption(stringResource(R.string.calibration_quality))
     ChipRow(PreviewQuality.entries.map { stringResource(it.label) }, PreviewQuality.entries.indexOf(quality)) { onQuality(PreviewQuality.entries[it]) }
-
-    Spacer(Modifier.height(10.dp))
-    Text(stringResource(R.string.calibration_blur), color = Am.Navy, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    Caption(stringResource(R.string.calibration_blur))
     ChipRow(
         listOf(stringResource(R.string.preview_no_blur), stringResource(R.string.preview_fast_blur), stringResource(R.string.preview_full_blur)),
         blur.coerceIn(0, 2),
     ) { onBlur(it) }
 
-    Spacer(Modifier.height(10.dp))
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.calibration_keep_copies), color = Am.Navy, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-        SwitchRow(keepCopies, onKeepCopies)
+    CalibrationSection(stringResource(R.string.calibration_memory))
+    SwitchLine(stringResource(R.string.calibration_keep_copies), keepCopies, onKeepCopies)
+    SwitchLine(stringResource(R.string.calibration_auto_purge), autoPurge, onAutoPurge)
+    Text(stringResource(R.string.calibration_auto_purge_note), color = Am.HomeDim, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 4.dp))
+    if (autoPurge) {
+        Caption(stringResource(R.string.calibration_purge_below))
+        val limits = listOf(512, 768, 1024, 1536, 2048)
+        ChipRow(limits.map { "$it MB" }, limits.indexOf(purgeMb).takeIf { it >= 0 } ?: 2) { onPurgeMb(limits[it]) }
     }
-    Spacer(Modifier.height(8.dp))
-    DialogPill(stringResource(R.string.calibration_clear_proxies), primary = false) { onClearProxies() }
+    Spacer(Modifier.height(10.dp))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        DialogPill(stringResource(R.string.calibration_purge_now), primary = false) { app.absentmotion.editor.PreviewCache.clear() }
+        DialogPill(stringResource(R.string.calibration_clear_proxies), primary = false) { onClearProxies() }
+    }
     clearedMb?.let { freed ->
         Text(stringResource(R.string.calibration_cleared, formatBytes(freed shl 20)), color = Am.HomeMid, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
     }
@@ -329,8 +347,39 @@ private fun CalibrationResults(
 }
 
 @Composable
+private fun CalibrationSection(text: String) {
+    Text(text, color = Am.Navy, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
+}
+
+@Composable
+private fun Caption(text: String) {
+    Text(text, color = Am.HomeMid, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+}
+
+@Composable
+private fun StatTile(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier.clip(RoundedCornerShape(12.dp)).background(Am.HomeBg).padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Text(label, color = Am.HomeDim, fontSize = 11.sp, maxLines = 1)
+        Text(value, color = Am.HomeInk, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+    }
+}
+
+@Composable
+private fun SwitchLine(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = Am.Navy, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        SwitchRow(checked, onChange)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
 private fun ChipRow(labels: List<String>, selected: Int, onPick: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    FlowRow(
+        Modifier.fillMaxWidth().padding(top = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
         labels.forEachIndexed { index, label ->
             val on = index == selected
             Box(

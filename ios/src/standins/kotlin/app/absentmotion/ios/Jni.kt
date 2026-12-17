@@ -32,6 +32,7 @@ internal class JniArgs : AutoCloseable {
     fun i(value: IntArray?): jintArray? = value?.let { v -> pinned(v, v.size) { it.addressOf(0) } }
     fun l(value: LongArray?): jlongArray? = value?.let { v -> pinned(v, v.size) { it.addressOf(0) } }
     fun f(value: FloatArray?): jfloatArray? = value?.let { v -> pinned(v, v.size) { it.addressOf(0) } }
+    fun z(value: BooleanArray?): jbooleanArray? = value?.let { v -> pinned(v, v.size) { it.addressOf(0) } }
     fun d(value: DoubleArray?): jdoubleArray? = value?.let { v -> pinned(v, v.size) { it.addressOf(0) } }
     fun strings(value: Array<String>?): jobjectArray? = value?.let { v ->
         val table = nativeHeap.allocArray<CPointerVar<AmJni>>(v.size.coerceAtLeast(1)).also { tables += it }

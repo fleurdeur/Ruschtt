@@ -3184,6 +3184,8 @@
 
     <string name="structure_link_parent">Link to parent</string>
 
+    <string name="track_auto">Auto</string>
+
     <string name="structure_link_parent_skipped">Some layers were not linked because the chosen parent is linked to them.</string>
 
     <string name="structure_alignment_options">Alignment options</string>
@@ -4495,6 +4497,10 @@
     <string name="model_layer_track">Track</string>
 
     <string name="model_layer_svg">SVG</string>
+
+    <string name="track_motion_camera_skipped">%1$s unstable frames were left out so the camera stays smooth.</string>
+
+    <string name="track_motion_camera_unstable">Camera tracking found no stable perspective in this clip. Track a surface with depth, like a wall seen at an angle, or add more points.</string>
 
     <string name="edit_panel_time_remapping">Time Remapping</string>
 
@@ -8374,6 +8380,8 @@
 
     <string name="update_abi_armv7">ARMv7 (armeabi-v7a)</string>
 
+    <string name="calibration_chip">Chip</string>
+
     <string name="update_abi_universal">Universal</string>
 
     <string name="update_history">Earlier releases</string>
@@ -8390,6 +8398,16 @@
 
     <string name="samples_thirty_second" translatable="false">1/32</string>
 
+    <string name="calibration_preview">Preview</string>
+
+    <string name="calibration_memory">Memory</string>
+
+    <string name="calibration_auto_purge">Auto purge caches</string>
+
+    <string name="calibration_auto_purge_note">Drops rebuildable caches (thumbnails, preview frames, model copies) when free memory drops below the limit, so the app is not killed while you work.</string>
+
+    <string name="calibration_purge_below">Purge below</string>
+
     <string name="calibration_title">Calibration</string>
 
     <string name="calibration_check_ram">Checking memory…</string>
@@ -8397,6 +8415,8 @@
     <string name="calibration_check_storage">Checking storage…</string>
 
     <string name="calibration_check_cpu">Checking processor…</string>
+
+    <string name="calibration_purge_now">Purge caches now</string>
 
     <string name="calibration_check_gpu">Checking graphics…</string>
 

@@ -10,6 +10,7 @@ object Build {
     @JvmField val HARDWARE = System.getProperty("os.arch") ?: ""
     @JvmField val FINGERPRINT = "desktop/" + (System.getProperty("os.name") ?: "") + "/" + (System.getProperty("os.version") ?: "")
     @JvmField val SOC_MODEL = System.getProperty("os.arch") ?: ""
+    @JvmField val SOC_MANUFACTURER = ""
     @JvmField val SUPPORTED_ABIS = arrayOf(System.getProperty("os.arch") ?: "")
     @JvmField val SUPPORTED_64_BIT_ABIS = SUPPORTED_ABIS
 }

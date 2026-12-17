@@ -129,29 +129,6 @@ val judgeTools = if (isMac) listOf("ffmpeg", "ffprobe").mapNotNull { name ->
     (System.getenv("PATH").orEmpty().split(File.pathSeparatorChar) + listOf("/opt/homebrew/bin", "/usr/local/bin")).map { File(it, name) }.firstOrNull { it.isFile && it.canExecute() }?.let { "am.$name" to it.absolutePath }
 }.toMap() else emptyMap()
 
-// Ruschtt Rust core for PC (rust/ruschtt-core): built with cargo for the host
-// OS and packaged next to amdesktop.dll. The shared C++ cutout loader tries
-// it via dlopen/LoadLibrary and falls back to the C++ implementation.
-val buildRuschttCorePc = tasks.register<Exec>("buildRuschttCorePc") {
-    onlyIf { isWindows }
-    val crate = rootProject.file("../rust/ruschtt-core/Cargo.toml")
-    inputs.file(crate)
-    inputs.dir(rootProject.file("../rust/ruschtt-core/src"))
-    val pgoData = rootProject.file("../rust/pgo.profdata")
-    if (pgoData.isFile) {
-        inputs.file(pgoData)
-        environment("RUSTFLAGS", "-C profile-use=${pgoData.absolutePath.replace('\\', '/')}")
-    }
-    workingDir(rootProject.file("../rust/ruschtt-core"))
-    commandLine("cargo", "build", "--release", "--lib", "--manifest-path", crate.absolutePath)
-    doLast {
-        val src = rootProject.file("../rust/ruschtt-core/target/release/ruschtt_core.dll")
-        val dstDir = layout.buildDirectory.dir("native").get().asFile
-        dstDir.mkdirs()
-        src.copyTo(File(dstDir, "ruschtt_core.dll"), overwrite = true)
-    }
-}
-
 val nativeBuild = tasks.register<Exec>("nativeBuild") {
     when {
         isWindows -> commandLine("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "../windows/build.ps1")
@@ -216,13 +193,13 @@ compose.desktop {
 }
 
 val prepareResources = tasks.register<Sync>("prepareResources") {
-    dependsOn(nativeBuild, buildRuschttCorePc)
+    dependsOn(nativeBuild)
     into(layout.buildDirectory.dir("app-resources/common"))
     from("../shared/assets") { into("assets"); exclude("effects/thumb/*.hero.avif") }
     from("../android/src/foss/assets/absent_bg.abg") { into("assets") }
     from("../shared/res") { into("res"); include("values*/strings.xml") }
     from("build/$nativeDir/$nativeName")
-    if (isWindows) from("build/native") { include("icudtl.dat"); include("ruschtt_core.dll") }
+    if (isWindows) from("build/native") { include("icudtl.dat") }
 }
 tasks.matching { it.name == "createDistributable" || it.name.startsWith("prepareAppResources") }.configureEach { dependsOn(prepareResources) }
 tasks.matching { Regex("create(Release)?Distributable|package(Release)?(Dmg|Msi|Deb|Exe|Pkg|Rpm)").matches(it.name) }.configureEach { outputs.upToDateWhen { false } }

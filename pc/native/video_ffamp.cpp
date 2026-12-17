@@ -45,9 +45,7 @@ sk_sp<SkImage> FfampCopy(GrDirectContext* context, const absent::Frame& frame, b
     return image;
 }
 
-#ifndef __APPLE__
 sk_sp<SkImage> FfampImage(GrDirectContext* context, const absent::Frame& frame) { return FfampCopy(context, frame, true); }
-#endif
 
 namespace {
 

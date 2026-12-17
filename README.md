@@ -48,6 +48,7 @@
 - **Puppet mesh** — Pin, Mesh and Sway sections for real mesh bending.
 - **Auto Sway** — one tap adds procedural sway to puppet pins without keyframes.
 - **Speed, time remap, reverse, Twixtor-style frame interpolation, dead-frame removal, captions and motion tracking.**
+- **Multi-point motion tracking** - Position (1 point), Position, Rotation & Scale (2 points) or **Auto**: up to 24 corners seeded inside a resizable box on the frame, followed together, with the motion fitted from every agreeing point. Camera tracking is gated on point agreement, so shaky frames are skipped instead of written.
 - **Reverse export** that preserves the source frame size or scales the whole picture uniformly when the encoder cannot.
 - **3D camera and perspective layers** with editable camera, depth and perspective controls.
 - **Templates and presets** that open straight into an editable project.
@@ -97,7 +98,9 @@
 - **TikTok tool** (Home → Tools) — search TikTok's own results into a 9:16 preview grid with video thumbnails and a progress bar with live ETA, then import XML or audio from any result. Preview falls back to the downloaded file if streaming stalls, and TikTok verification walls are detected and handled in-app instead of spinning forever. Descriptions and comments are scanned for project links: Drive links get a Drive button and Alight links an Alight button, de-duplicated.
 - **Check a video** (inside TikTok upload) — paste any TikTok link to see the resolution, frame rate and bitrate TikTok actually serves versus your file, with a live console log. If TikTok demands verification, the in-app browser overlay lets you solve it and the details load automatically.
 - **No feature paywalls.** All included presets and effects are free to use.
-- **Updates on open** — check the latest GitHub release on launch, from the Home sidebar, and choose whether to skip a version.
+- **Updates on open** - check the latest GitHub release on launch, from the Home sidebar, and choose whether to skip a version.
+- **Automatic memory purge** - when free RAM drops below a configurable limit (1 GB by default), thumbnails, preview frames and model copies are dropped instead of the app being killed. Calibration has the switch, the limit and a "Purge caches now" button.
+- **Long jobs hold a CPU wake lock** - tool runs, installed tools and motion tracking keep the CPU awake, so the screen turning off cannot stop a conversion halfway.
 
     </td>
   </tr>
@@ -193,6 +196,8 @@ The agent is optional. Ruschtt works fully offline with no account; the agent on
 - **Blur, warp and displace effects follow preview quality** — Spin Blur, Spin Streaks, Directional/Mask/Vortex/Chromatic/Warp/Beat blurs, Wave Warp and Turbulent Displace scale their taps (and noise octaves) with the preview divisor and use rotation recurrences instead of per-tap trig, while exports render every sample exactly as before.
 - **Frame pacing** drops display frames only when measured draw time cannot keep up.
 - **Smoothed render timing** and nested-group cost accounting drive preview quality without guessing from layer count.
+- **Group layers follow what the screen shows** - a fixed-size group's offscreen renders at the actual canvas scale instead of full inner resolution, and a group completely outside the viewport is skipped before any surface is allocated. Exports are unchanged.
+- **Calibration** reports memory, storage, CPU/ABI, GPU, display, engine and the detected chip family (Snapdragon, Dimensity, Helio, Kirin, Exynos, Tensor, Unisoc), then tunes Samples, Preview Quality, motion blur and the memory purge from that report.
 - **Fast project open** through a cheap migration check, so native projects skip effect migration entirely.
 - **Picture disk cache** for thumbnails and still frames.
 - **Effect packs load once, then stay cached** for the rest of the session.
@@ -209,9 +214,9 @@ Grab the latest signed APK from **[Releases](https://github.com/fleurdeur/Ruscht
 
 | Package | Best for | Size |
 | :--- | :--- | ---: |
-| **Ruschtt Universal** | Any supported phone, one APK | ~147 MB |
-| **Ruschtt ARM64** | Modern 64-bit phones | ~102 MB |
-| **Ruschtt ARMv7** | Older 32-bit phones | ~105 MB |
+| **Ruschtt Universal** | Any supported phone, one APK | ~171 MB |
+| **Ruschtt ARM64** | Modern 64-bit phones | ~151 MB |
+| **Ruschtt ARMv7** | Older 32-bit phones | ~146 MB |
 
 **Requirements:** Android 13 or newer, a 64-bit or 32-bit ARM device / x86_64 emulator, and Vulkan 1.1 or OpenGL ES 3.0.
 
@@ -223,7 +228,7 @@ Grab the latest signed APK from **[Releases](https://github.com/fleurdeur/Ruscht
 
 <h1><a id="presets"></a>Presets</h1>
 
-A free preset library lives in **Home → Community → Presets**. Pick a recipe, open it as a project, then edit every layer, keyframe and shader normally.
+A free preset library lives in **Home → Community → Presets**. Pick a recipe, open it as a project, then edit every layer, keyframe and shader normally. The same shelf lists the AbsentMotion community catalogue and this app's own archive: plain XML presets apply straight to the timeline, and `.absproj` bundles open as editable projects.
 
 - **Colour** — Warm Clean, Cold Cinema, Film Fade, Amber Night
 - **Shake** — Micro Shake, Beat Shake, Camera Glitch, Handheld
@@ -262,7 +267,7 @@ Ruschtt has a built-in community in **Home → Community**: share what you make,
 #### Accounts and presets
 - **Free accounts** with email and password or Continue with Google — everything runs on free Cloudflare services.
 - **Announcements** from the Ruschtt team appear at the top of Community.
-- **Presets tab** — approved community presets and XML live in **Community → Presets**; one tap opens them as editable projects.
+- **Presets tab** - approved community presets and XML live in **Community → Presets**, together with the AbsentMotion community catalogue; one tap opens them as editable projects, `.absproj` bundles included.
 
     </td>
   </tr>

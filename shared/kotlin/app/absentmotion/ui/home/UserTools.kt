@@ -59,6 +59,7 @@ import app.absentmotion.R
 import app.absentmotion.export.formatBytes
 import app.absentmotion.platform.LocalContext
 import app.absentmotion.platform.Toast
+import app.absentmotion.platform.cpuWakeLock
 import app.absentmotion.platform.rememberDocumentPicker
 import app.absentmotion.platform.rememberMediaPicker
 import app.absentmotion.platform.rememberVideosPicker
@@ -418,6 +419,7 @@ private fun UserToolScreen(tool: InstalledTool, project: ToolProject?, onAdd: ((
         if (running || !ready) return
         step = RunStep.Running(0, "")
         job = scope.launch {
+            val wake = context.cpuWakeLock("absentmotion:usertool")
             step = try {
                 when (val end = runTool(context, tool, ToolStore(context), values.toMap(), project, { f -> (step as? RunStep.Running)?.let { step = it.copy(percent = (f * 100).roundToInt()) } }, { s -> (step as? RunStep.Running)?.let { step = it.copy(status = s) } })) {
                     is ToolEnd.Done -> RunStep.Done(end.result)
@@ -430,6 +432,8 @@ private fun UserToolScreen(tool: InstalledTool, project: ToolProject?, onAdd: ((
                 RunStep.Failed(e.text.resolve(context))
             } catch (e: Exception) {
                 RunStep.Failed(e.message ?: e.javaClass.simpleName)
+            } finally {
+                wake?.release()
             }
         }
     }

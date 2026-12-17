@@ -4426,6 +4426,10 @@
 
     <string name="track_motion_done">已跟踪 %1$s 帧。关键帧位于 %2$s。</string>
 
+    <string name="track_motion_camera_skipped">已跳过 %1$s 个不稳定帧，让镜头保持平滑。</string>
+
+    <string name="track_motion_camera_unstable">这段素材里没有找到稳定的透视。请跟踪一个有纵深的平面（比如斜着拍的墙面），或者多加几个点。</string>
+
     <string name="track_motion_target_layer">目标图层</string>
 
     <string name="track_motion_cancelled">已取消跟踪。已跟踪的帧会保留关键帧。</string>

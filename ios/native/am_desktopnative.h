@@ -11,6 +11,7 @@ jint Java_app_absentmotion_pc_engine_DesktopNative_gpuState(JNIEnv* a0, jobject 
 void Java_app_absentmotion_pc_engine_DesktopNative_useSoftware(JNIEnv* a0, jobject a1, jboolean on);
 jboolean Java_app_absentmotion_pc_engine_DesktopNative_gpuLost(JNIEnv* a0, jobject a1, jlong h);
 void Java_app_absentmotion_pc_engine_DesktopNative_trim(JNIEnv* a0, jobject a1, jlong h);
+void Java_app_absentmotion_pc_engine_DesktopNative_release(JNIEnv* e, jobject o, jlong h);
 jlong Java_app_absentmotion_pc_engine_DesktopNative_gpuBytes(JNIEnv* a0, jobject a1, jlong h);
 jstring Java_app_absentmotion_pc_engine_DesktopNative_gpuName(JNIEnv* e, jobject a1);
 void Java_app_absentmotion_pc_engine_DesktopNative_destroy(JNIEnv* a0, jobject a1, jlong h);
@@ -31,7 +32,7 @@ void Java_app_absentmotion_pc_engine_DesktopNative_trailBudget(JNIEnv* a0, jobje
 jint Java_app_absentmotion_pc_engine_DesktopNative_moshStart(JNIEnv* e, jobject a1, jlong h, jstring uri, jlong layer, jlongArray stamps, jfloatArray values);
 jboolean Java_app_absentmotion_pc_engine_DesktopNative_moshFrame(JNIEnv* e, jobject a1, jlong h, jstring uri, jlong layer, jint step, jint w, jint height, jbyteArray data);
 jboolean Java_app_absentmotion_pc_engine_DesktopNative_render(JNIEnv* e, jobject a1, jlong h, jdouble time, jint w, jint height, jobject buffer);
-jboolean Java_app_absentmotion_pc_engine_DesktopNative_renderPreview(JNIEnv* e, jobject a1, jlong h, jdouble time, jint w, jint height, jlong address, jlong rowBytes, jfloat scale, jfloat dx, jfloat dy, jint background, jlong selectedId, jint handles, jboolean pixels, jint pixelDivisor, jfloat gridSpacing, jint solo, jlongArray soloIds, jfloatArray guides, jfloat refPx);
+jboolean Java_app_absentmotion_pc_engine_DesktopNative_renderPreview(JNIEnv* e, jobject a1, jlong h, jdouble time, jint w, jint height, jlong address, jlong rowBytes, jfloat scale, jfloat dx, jfloat dy, jint background, jlong selectedId, jint handles, jboolean pixels, jint pixelDivisor, jint sampleDivisor, jfloat gridSpacing, jint solo, jlongArray soloIds, jfloatArray guides, jfloat refPx);
 jbyteArray Java_app_absentmotion_pc_engine_DesktopNative_still(JNIEnv* e, jobject a1, jlong h, jdouble time, jint w, jint height, jboolean accurate);
 jboolean Java_app_absentmotion_pc_engine_DesktopNative_stillInto(JNIEnv* e, jobject a1, jlong h, jdouble time, jint w, jint height, jbyteArray out);
 jint Java_app_absentmotion_pc_engine_DesktopNative_exportFrame(JNIEnv* e, jobject a1, jlong h, jdouble time, jint w, jint height, jbyteArray out);
@@ -42,6 +43,7 @@ jboolean Java_app_absentmotion_pc_engine_DesktopNative_setModel(JNIEnv* e, jobje
 void Java_app_absentmotion_pc_engine_DesktopNative_dropPicture(JNIEnv* e, jobject a1, jlong h, jstring uri);
 void Java_app_absentmotion_pc_engine_DesktopNative_setCameraView(JNIEnv* a0, jobject a1, jlong h, jboolean on);
 void Java_app_absentmotion_pc_engine_DesktopNative_setAccurateBlur(JNIEnv* a0, jobject a1, jlong h, jboolean on);
+void Java_app_absentmotion_pc_engine_DesktopNative_setPreviewDivisor(JNIEnv* a0, jobject a1, jint divisor);
 void Java_app_absentmotion_pc_engine_DesktopNative_stopPreview(JNIEnv* a0, jobject a1);
 jfloatArray Java_app_absentmotion_pc_engine_DesktopNative_propertyNumbers(JNIEnv* e, jobject a1, jlong h, jlong id, jint effect, jstring name, jdouble t);
 jfloatArray Java_app_absentmotion_pc_engine_DesktopNative_layerMatrix(JNIEnv* e, jobject a1, jlong h, jlong id, jdouble t);
@@ -66,8 +68,6 @@ void Java_app_absentmotion_pc_engine_DesktopNative_ffampVideoClose(JNIEnv* a0, j
 jint Java_app_absentmotion_pc_engine_DesktopNative_ffampVideoRest(JNIEnv* a0, jobject a1, jlong v);
 void Java_app_absentmotion_pc_engine_DesktopNative_ffampFullFrames(JNIEnv* a0, jobject a1, jboolean on);
 void Java_app_absentmotion_pc_engine_DesktopNative_ffampFewerFrames(JNIEnv* a0, jobject a1, jboolean on);
-jfloatArray Java_app_absentmotion_pc_engine_DesktopNative_detectFaces(JNIEnv * env, jobject a1, jintArray pixels, jint width, jint height);
-jbyteArray Java_app_absentmotion_pc_engine_DesktopNative_subjectLabels(JNIEnv * env, jobject a1, jintArray pixels, jint width, jint height);
 
 #ifdef __cplusplus
 }

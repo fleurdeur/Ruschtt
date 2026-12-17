@@ -57,6 +57,8 @@ internal object ProxyRules {
     const val MAX_LONG_SIDE = 1920
     const val MAX_SHORT_SIDE = 1080
     const val MAX_SYNC_GAP_US = 2_000_000L
+    const val HEAVY_PIXELS = 120_000_000L
+    const val HEAVY_BITRATE = 20_000_000L
     const val SHORT_SIDE = 540
     val SHORT_SIDES = listOf(360, 540, 720)
     const val MAX_TRIES = 3
@@ -68,8 +70,15 @@ internal object ProxyRules {
         else -> record.toIntOrNull() ?: 1
     }
 
-    fun needed(width: Int, height: Int, syncGapUs: Long, hdr: Boolean, sdr: Boolean = false): Boolean =
-        (!hdr || sdr) && width > 0 && height > 0 && (max(width, height) > MAX_LONG_SIDE || min(width, height) > MAX_SHORT_SIDE || syncGapUs > MAX_SYNC_GAP_US)
+    fun pixels(width: Int, height: Int, fps: Int): Long = width.toLong() * height * fps.coerceIn(1, 120)
+
+    fun heavy(width: Int, height: Int, fps: Int): Boolean = width > 0 && height > 0 && pixels(width, height, fps) > HEAVY_PIXELS
+
+    fun needed(width: Int, height: Int, syncGapUs: Long, hdr: Boolean, sdr: Boolean = false, bitrate: Long = 0, fps: Int = 30): Boolean =
+        (!hdr || sdr) && width > 0 && height > 0 && (
+            max(width, height) > MAX_LONG_SIDE || min(width, height) > MAX_SHORT_SIDE || syncGapUs > MAX_SYNC_GAP_US ||
+                bitrate > HEAVY_BITRATE || heavy(width, height, fps)
+            )
 
     fun size(width: Int, height: Int, shortSide: Int = SHORT_SIDE, always: Boolean = false): Pair<Int, Int> {
         val big = always || max(width, height) > MAX_LONG_SIDE || min(width, height) > MAX_SHORT_SIDE
@@ -342,8 +351,11 @@ object VideoProxies {
         val info = sourceInfo(context, uri)
         val sdr by lazy { info.hdr && !PlatformFeatures.desktop && sdrFromHdr(context, uri) }
         val lighter = !force && (!info.hdr || sdr) && min(info.width, info.height) >= ProxyRules.MAX_SHORT_SIDE && AppSettings.lighterPreview(context)
-        val always = force || lighter || resized.isNotEmpty()
-        if (PlatformFeatures.desktop && info.hdr || !always && !ProxyRules.needed(info.width, info.height, VideoSources.syncGapUs(context, uri), info.hdr, sdr)) { settled += uri; return }
+        // High frame-rate or bitrate-heavy clips stutter even at 1080p, so they get the same
+        // lighter copy as oversized files; HDR keeps its own path (its colours must not shift).
+        val heavy = !info.hdr && ProxyRules.heavy(info.width, info.height, info.fps)
+        val always = force || lighter || resized.isNotEmpty() || heavy
+        if (PlatformFeatures.desktop && info.hdr || !always && !ProxyRules.needed(info.width, info.height, VideoSources.syncGapUs(context, uri), info.hdr, sdr, info.bitrate, info.fps)) { settled += uri; return }
         if (reuseEarlier(context, File(folder, "${ProxyRules.earlierKey(uri, version)}.mp4"), done, info, short, always)) {
             kept(key, uri)
             settled += uri
@@ -457,7 +469,7 @@ private fun sdrFromHdr(context: Context, uri: String): Boolean {
     }
 }
 
-private class SourceInfo(val width: Int, val height: Int, val hdr: Boolean, val fps: Int, val durationUs: Long, val rotation: Int, val alpha: Boolean = false)
+private class SourceInfo(val width: Int, val height: Int, val hdr: Boolean, val fps: Int, val durationUs: Long, val rotation: Int, val alpha: Boolean = false, val bitrate: Long = 0)
 
 private fun sourceInfo(context: Context, uri: String): SourceInfo {
     val extractor = MediaExtractor()
@@ -467,7 +479,8 @@ private fun sourceInfo(context: Context, uri: String): SourceInfo {
         val (width, height) = visibleSize(format)
         val fps = (format.numberOf(MediaFormat.KEY_FRAME_RATE)?.toFloat() ?: 30f).roundToInt().coerceIn(1, 120)
         val durationUs = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) else 0L
-        return SourceInfo(width, height, isHdrTransfer(format.intOr(MediaFormat.KEY_COLOR_TRANSFER, 0)), fps, durationUs, format.intOr(MediaFormat.KEY_ROTATION, 0))
+        val bitrate = format.numberOf(MediaFormat.KEY_BIT_RATE)?.toLong() ?: 0L
+        return SourceInfo(width, height, isHdrTransfer(format.intOr(MediaFormat.KEY_COLOR_TRANSFER, 0)), fps, durationUs, format.intOr(MediaFormat.KEY_ROTATION, 0), bitrate = bitrate)
     } finally { extractor.release() }
 }
 

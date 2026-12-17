@@ -140,6 +140,23 @@ private fun rotationOf(h: Homography, fov: Float): Rotation? {
 
 private fun normalize(p: Pt, width: Float, height: Float) = Pt(p.x / max(width, 1f) - 0.5f, p.y / max(height, 1f) - 0.5f)
 
+/**
+ * Share of tracked points that must agree with the group transform before a
+ * frame may move the camera. A point that rode the group transform (or slipped)
+ * makes the pose guesswork, and guessing used to shake the shot.
+ */
+internal const val TRACK_AGREEMENT = 0.8f
+private const val MIN_SCALE = 0.5f
+private const val MAX_SCALE = 2f
+
+/**
+ * Largest median reprojection error, as a share of frame height, that still
+ * counts as a planar surface. Real footage is rarely perfectly planar, so this
+ * only rules out a solve that is nothing but noise; a looser fit keeps the
+ * similarity pose and drops the perspective yaw/pitch instead of the frame.
+ */
+private const val PLANAR_ERROR = 0.02
+
 internal fun Scene.cameraTrack(
     camera: Layer, steps: List<TrackStep>, width: Int, height: Int,
     toScene: (Int, Pt) -> Pt?, base: CameraPose, baseZoom: Float,
@@ -149,12 +166,17 @@ internal fun Scene.cameraTrack(
     val ref = steps.first().points.mapNotNull { toScene(steps.first().frame, it) }.map { normalize(it, w, h) }
     if (ref.size < 4 || ref.size != reference.size) return emptyMap()
     val out = LinkedHashMap<Int, CameraPose>()
+    // A frame the tracker did not fully agree on (a point slipped or was
+    // recovered from the group transform) must not write a camera move: those
+    // frames are bridged by the surrounding keys instead of shaking the shot.
     for (step in steps) {
         val now = step.points.mapNotNull { toScene(step.frame, it) }.map { normalize(it, w, h) }
         if (now.size != ref.size) continue
         val sim = Sim.between(ref, now)
-        val scale = sim.scale.takeIf { it.isFinite() && it > 0.001 } ?: 1.0
-        val rot = homographyRobust(ref, now)?.let { rotationOf(it, base.fov) }
+        if (step.confidence < TRACK_AGREEMENT || !sim.scale.isFinite() || sim.scale.toFloat() !in MIN_SCALE..MAX_SCALE) continue
+        val fit = homographyRobust(ref, now)
+        val rot = fit?.takeIf { medianResidual(it, ref, now) <= PLANAR_ERROR }?.let { rotationOf(it, base.fov) }
+        val scale = sim.scale
         val dx = sim.tx * w
         val dy = sim.ty * h
         val yaw = Math.toDegrees(rot?.yaw ?: 0.0).toFloat()
@@ -171,6 +193,16 @@ internal fun Scene.cameraTrack(
         )
     }
     return out
+}
+
+private fun medianResidual(h: Homography, from: List<Pt>, to: List<Pt>): Double {
+    val residuals = from.indices.map { i ->
+        val x = from[i].x; val y = from[i].y
+        val den = h.h[6] * x + h.h[7] * y + 1.0
+        if (abs(den) < 1e-9) return Double.MAX_VALUE
+        hypot((h.h[0] * x + h.h[1] * y + h.h[2]) / den - to[i].x, (h.h[3] * x + h.h[4] * y + h.h[5]) / den - to[i].y)
+    }.sorted()
+    return residuals[residuals.size / 2]
 }
 
 internal fun Scene.withCameraTrack(cameraId: Long, poses: Map<Int, CameraPose>): Scene {

@@ -6,11 +6,12 @@ API=
 CPU=
 case "${1:-}" in
     "") ;;
+    arm) OUT=out/android-arm; CPU=arm ;;
     compat) OUT=out/android-arm64-compat; API=28 ;;
     compat32) OUT=out/android-arm-compat; API=26; CPU=arm ;;
     x64) OUT=out/android-x64; CPU=x64 ;;
     compat-x64) OUT=out/android-x64-compat; API=28; CPU=x64 ;;
-    *) echo "usage: tools/build_skia.sh [compat|compat32|x64|compat-x64]" >&2; exit 2 ;;
+    *) echo "usage: tools/build_skia.sh [arm|compat|compat32|x64|compat-x64]" >&2; exit 2 ;;
 esac
 SKIA="$ROOT/third_party/skia"
 BRANCH=chrome/m156

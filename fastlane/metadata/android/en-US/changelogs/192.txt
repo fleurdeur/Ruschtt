@@ -1,0 +1,1 @@
+5.36.4: Auto motion tracking follows up to 24 corners inside a resizable box, groups preview lighter, memory purges itself when free RAM is low (calibration has the controls), long tools hold a wake lock, double-tap pivot works again, the presets shelf reads the AbsentMotion community and opens its bundles, and the icon is the new Ruschtt cat.

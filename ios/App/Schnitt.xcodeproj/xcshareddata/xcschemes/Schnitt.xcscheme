@@ -16,9 +16,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "A50000000000000000000001"
-               BuildableName = "Ruschtt.app"
-               BlueprintName = "Ruschtt"
-               ReferencedContainer = "container:Ruschtt.xcodeproj">
+               BuildableName = "Schnitt.app"
+               BlueprintName = "Schnitt"
+               ReferencedContainer = "container:Schnitt.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -32,9 +32,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "A50000000000000000000001"
-            BuildableName = "Ruschtt.app"
-            BlueprintName = "Ruschtt"
-            ReferencedContainer = "container:Ruschtt.xcodeproj">
+            BuildableName = "Schnitt.app"
+            BlueprintName = "Schnitt"
+            ReferencedContainer = "container:Schnitt.xcodeproj">
          </BuildableReference>
       </MacroExpansion>
    </TestAction>
@@ -53,9 +53,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "A50000000000000000000001"
-            BuildableName = "Ruschtt.app"
-            BlueprintName = "Ruschtt"
-            ReferencedContainer = "container:Ruschtt.xcodeproj">
+            BuildableName = "Schnitt.app"
+            BlueprintName = "Schnitt"
+            ReferencedContainer = "container:Schnitt.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -70,9 +70,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "A50000000000000000000001"
-            BuildableName = "Ruschtt.app"
-            BlueprintName = "Ruschtt"
-            ReferencedContainer = "container:Ruschtt.xcodeproj">
+            BuildableName = "Schnitt.app"
+            BlueprintName = "Schnitt"
+            ReferencedContainer = "container:Schnitt.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>

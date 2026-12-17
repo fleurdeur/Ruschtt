@@ -87,6 +87,11 @@ internal fun AiVideoScreen(mode: AiVideoMode, initial: Uri? = null, onClose: () 
     val picked = pick.picked
     var factor by rememberSaveable { mutableIntStateOf(if (mode == AiVideoMode.Twixtor) 2 else 1) }
     val settings = remember(context) { AppSettings(context.applicationContext) }
+    // The last report from the running job. ToolBar's running row only takes a
+    // percentage, so the job's own status (dead-frame count, ETA, cooling) is
+    // shown on the hint line instead of being thrown away.
+    // rememberSaveable would keep a stale "40%" after the sheet is recreated.
+    var status by remember(mode) { mutableStateOf("") }
     var cloudUpscale by rememberSaveable { mutableStateOf(false) }
     var serverUrl by rememberSaveable { mutableStateOf(settings.upscaleServerUrl) }
     var serverToken by rememberSaveable { mutableStateOf(settings.upscaleServerToken) }
@@ -110,14 +115,20 @@ internal fun AiVideoScreen(mode: AiVideoMode, initial: Uri? = null, onClose: () 
     }
     ToolSheet(stringResource(mode.title), back, bottom = {
         ToolBar(
-            work, hint, false,
+            work, status.ifBlank { hint }, false,
             (work.step as? ToolStep.Done)?.let { stringResource(R.string.tools_done_facts, formatBytes(it.bytes), "video") }.orEmpty(),
             mode.running, stringResource(mode.start), mode.icon,
             picked != null && media != null,
         ) {
             val found = picked ?: return@ToolBar
             val source = media ?: return@ToolBar
+            status = ""
             work.start { progress ->
+                // AiProgress is (fraction, optional status text).
+                val report: suspend (Float, String) -> Unit = { value, text ->
+                    progress(value)
+                    if (text.isNotBlank()) status = text
+                }
                 val output = if (cloudUpscale && upscaleMode) {
                     val url = serverUrl.trim()
                     require(url.isNotBlank()) { context.getString(R.string.tools_upscale_need_server) }
@@ -127,9 +138,9 @@ internal fun AiVideoScreen(mode: AiVideoMode, initial: Uri? = null, onClose: () 
                         UpscaleCloud.upscale(context, found.uri, url, serverToken) { value -> progress(value) }
                     }.getOrNull()
                     if (cloudFile != null) AiMedia(cloudFile, source)
-                    else runAiVideo(context, mode, engine, found.uri, source, factor) { value -> progress(value) }
+                    else runAiVideo(context, mode, engine, found.uri, source, factor, report)
                 } else {
-                    runAiVideo(context, mode, engine, found.uri, source, factor) { value -> progress(value) }
+                    runAiVideo(context, mode, engine, found.uri, source, factor, report)
                 }
                 Compressed(output.file, output.declaration.type.ifBlank { "video/mp4" }, true)
             }
@@ -183,13 +194,16 @@ internal fun AiVideoScreen(mode: AiVideoMode, initial: Uri? = null, onClose: () 
 
 private suspend fun runAiVideo(
     context: android.content.Context, mode: AiVideoMode, engine: EngineThread?, uri: Uri, media: MediaDeclaration,
-    factor: Int, progress: (Float) -> Unit,
-): AiMedia {
+    factor: Int, progress: suspend (Float, String) -> Unit,
+): AiMedia = withContext(Dispatchers.IO) {
+    // The whole decode/analyse/encode pipeline must stay off the main thread:
+    // the dead-frame remover runs MediaCodec frame by frame, so running it on
+    // the UI dispatcher freezes the app until the system kills it.
     val fps = (media.fps ?: 30f).roundToInt().coerceAtLeast(1)
     val scene = Scene.create("AI Video", media.width.coerceAtLeast(2), media.height.coerceAtLeast(2), fps, 0xFF000000.toInt())
     val layer = scene.videoLayer(media, 0) ?: error(AppText.get(R.string.compress_unreadable))
-    val report: app.absentmotion.ai.AiProgress = { value, _ -> progress(value) }
-    return when (mode) {
+    val report: app.absentmotion.ai.AiProgress = progress
+    when (mode) {
         AiVideoMode.Twixtor -> {
             val target = (fps * factor).coerceIn(12, 240)
             ClipSmooth.run(context, checkNotNull(engine), layer, media, target,

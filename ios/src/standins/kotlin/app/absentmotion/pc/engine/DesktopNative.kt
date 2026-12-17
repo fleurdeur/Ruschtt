@@ -7,8 +7,8 @@ import app.absentmotion.ios.engine.*
 import java.nio.ByteBuffer
 
 object DesktopNative {
-    fun detectFaces(pixels: IntArray, width: Int, height: Int): FloatArray? = jni { jniFloats(Java_app_absentmotion_pc_engine_DesktopNative_detectFaces(jniEnv, null, i(pixels), width, height)) }
-    fun subjectLabels(pixels: IntArray, width: Int, height: Int): ByteArray? = jni { jniBytes(Java_app_absentmotion_pc_engine_DesktopNative_subjectLabels(jniEnv, null, i(pixels), width, height)) }
+    fun detectFaces(pixels: IntArray, width: Int, height: Int): FloatArray? = null
+    fun subjectLabels(pixels: IntArray, width: Int, height: Int): ByteArray? = null
     fun warpPointer(x: Int, y: Int): Boolean = false
     fun create(): Long = Java_app_absentmotion_pc_engine_DesktopNative_create(jniEnv, null)
     fun gpuState(): Int = Java_app_absentmotion_pc_engine_DesktopNative_gpuState(jniEnv, null)
@@ -39,7 +39,7 @@ object DesktopNative {
     fun render(handle: Long, timeMs: Double, width: Int, height: Int, output: ByteBuffer): Boolean = false
     fun hitTest(handle: Long, x: Float, y: Float, timeMs: Double): Long = Java_app_absentmotion_pc_engine_DesktopNative_hitTest(jniEnv, null, handle, x, y, timeMs)
     fun layerQuad(handle: Long, id: Long, timeMs: Double): FloatArray? = jniFloats(Java_app_absentmotion_pc_engine_DesktopNative_layerQuad(jniEnv, null, handle, id, timeMs))
-    fun renderPreview(handle: Long, timeMs: Double, width: Int, height: Int, address: Long, rowBytes: Long, scale: Float, dx: Float, dy: Float, background: Int, selectedId: Long, handles: Int, pixels: Boolean, pixelDivisor: Int, gridSpacing: Float, solo: Int, soloIds: LongArray?, guides: FloatArray, refPx: Float): Boolean = jni { Java_app_absentmotion_pc_engine_DesktopNative_renderPreview(jniEnv, null, handle, timeMs, width, height, address, rowBytes, scale, dx, dy, background, selectedId, handles, pixels.jni(), pixelDivisor, gridSpacing, solo, l(soloIds), f(guides), refPx).jni() }
+    fun renderPreview(handle: Long, timeMs: Double, width: Int, height: Int, address: Long, rowBytes: Long, scale: Float, dx: Float, dy: Float, background: Int, selectedId: Long, handles: Int, pixels: Boolean, pixelDivisor: Int, sampleDivisor: Int, gridSpacing: Float, solo: Int, soloIds: LongArray?, guides: FloatArray, refPx: Float): Boolean = jni { Java_app_absentmotion_pc_engine_DesktopNative_renderPreview(jniEnv, null, handle, timeMs, width, height, address, rowBytes, scale, dx, dy, background, selectedId, handles, pixels.jni(), pixelDivisor, sampleDivisor, gridSpacing, solo, l(soloIds), f(guides), refPx).jni() }
     fun still(handle: Long, timeMs: Double, width: Int, height: Int, accurate: Boolean): ByteArray? = jniBytes(Java_app_absentmotion_pc_engine_DesktopNative_still(jniEnv, null, handle, timeMs, width, height, accurate.jni()))
     fun stillInto(handle: Long, timeMs: Double, width: Int, height: Int, out: ByteArray): Boolean = jni { Java_app_absentmotion_pc_engine_DesktopNative_stillInto(jniEnv, null, handle, timeMs, width, height, b(out)).jni() }
     fun exportFrame(handle: Long, timeMs: Double, width: Int, height: Int, out: ByteArray): Int = jni { Java_app_absentmotion_pc_engine_DesktopNative_exportFrame(jniEnv, null, handle, timeMs, width, height, b(out)) }
@@ -50,6 +50,7 @@ object DesktopNative {
     fun dropPicture(handle: Long, uri: String): Unit = jni { Java_app_absentmotion_pc_engine_DesktopNative_dropPicture(jniEnv, null, handle, s(uri)) }
     fun setCameraView(handle: Long, on: Boolean): Unit = Java_app_absentmotion_pc_engine_DesktopNative_setCameraView(jniEnv, null, handle, on.jni())
     fun setAccurateBlur(handle: Long, on: Boolean): Unit = Java_app_absentmotion_pc_engine_DesktopNative_setAccurateBlur(jniEnv, null, handle, on.jni())
+    fun setPreviewDivisor(divisor: Int): Unit = Java_app_absentmotion_pc_engine_DesktopNative_setPreviewDivisor(jniEnv, null, divisor)
     fun stopPreview(): Unit = Java_app_absentmotion_pc_engine_DesktopNative_stopPreview(jniEnv, null)
     fun propertyNumbers(handle: Long, layerId: Long, effect: Int, name: String, timeMs: Double): FloatArray? = jni { jniFloats(Java_app_absentmotion_pc_engine_DesktopNative_propertyNumbers(jniEnv, null, handle, layerId, effect, s(name), timeMs)) }
     fun layerMatrix(handle: Long, id: Long, timeMs: Double): FloatArray? = jniFloats(Java_app_absentmotion_pc_engine_DesktopNative_layerMatrix(jniEnv, null, handle, id, timeMs))

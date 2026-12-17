@@ -635,10 +635,17 @@ void DrawGroup(SkCanvas* canvas, const Layer& l, double timeMs, const MediaPictu
         ~Context() { gScene = previous; gGroupDepth--; }
     } context(l);
     if (l.fixedPrecompose && l.innerWidth > 0 && l.innerHeight > 0) {
+        // The group is drawn in inner coordinates, so the local clip says
+        // whether any of it can be seen; an off-screen group needs no surface.
+        if (!SkRect::MakeIWH(l.innerWidth, l.innerHeight).intersects(canvas->getLocalClipBounds())) return;
+        // Render the offscreen at the resolution the screen can actually show
+        // (preview scale, zoom) instead of always at full inner size.
         const float fit = std::min(1.0f, 4096.0f / std::max(l.innerWidth, l.innerHeight));
-        const SkISize size = {std::max(1, (int)std::lround(l.innerWidth * fit)), std::max(1, (int)std::lround(l.innerHeight * fit))};
+        const float shown = std::clamp(canvas->getTotalMatrix().getMinScale(), 0.05f, 1.0f);
+        const float raster = fit * shown;
+        const SkISize size = {std::max(1, (int)std::lround(l.innerWidth * raster)), std::max(1, (int)std::lround(l.innerHeight * raster))};
         const auto paint = [&](SkCanvas* c) {
-            if (fit < 1) c->scale((float)size.width() / l.innerWidth, (float)size.height() / l.innerHeight);
+            if (raster < 1) c->scale((float)size.width() / l.innerWidth, (float)size.height() / l.innerHeight);
             c->drawColor((SkColor)l.innerBackground);
             DrawList(c, l.inner(), l.innerWidth, l.innerHeight, false, inner, pictures);
         };
@@ -653,7 +660,7 @@ void DrawGroup(SkCanvas* canvas, const Layer& l, double timeMs, const MediaPictu
                                                            SkColorSpace::MakeSRGB()), false);
         }
         if (image) {
-            if (fit < 1) canvas->drawImageRect(image, SkRect::MakeIWH(l.innerWidth, l.innerHeight), SkSamplingOptions(SkFilterMode::kLinear));
+            if (raster < 1) canvas->drawImageRect(image, SkRect::MakeIWH(l.innerWidth, l.innerHeight), SkSamplingOptions(SkFilterMode::kLinear));
             else canvas->drawImage(image, 0, 0, SkSamplingOptions(SkFilterMode::kLinear));
             return;
         }

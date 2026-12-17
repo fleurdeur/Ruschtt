@@ -646,6 +646,22 @@ class AppSettings(private val context: Context) {
         get() = keepMediaCopiesState
         set(value) { keepMediaCopiesState = value; prefs.edit().putBoolean("keepMediaCopies", value).apply() }
 
+    // Auto purge: when free RAM drops below the threshold, the app drops
+    // rebuildable caches (thumbnails, preview frames, model copies) instead of
+    // waiting to be killed by the system.
+    private var autoPurgeState by mutableStateOf(prefs.getBoolean("autoPurgeMemory", true))
+    var autoPurgeMemory: Boolean
+        get() = autoPurgeState
+        set(value) { autoPurgeState = value; prefs.edit().putBoolean("autoPurgeMemory", value).apply() }
+
+    private var autoPurgeThresholdState by mutableStateOf(prefs.getInt("autoPurgeThresholdMb", 1024))
+    var autoPurgeThresholdMb: Int
+        get() = autoPurgeThresholdState
+        set(value) {
+            autoPurgeThresholdState = value.coerceIn(256, 4096)
+            prefs.edit().putInt("autoPurgeThresholdMb", autoPurgeThresholdState).apply()
+        }
+
     var soundView: app.absentmotion.audio.SoundView
         get() = app.absentmotion.audio.SoundView.parse(prefs.getString("soundView", null))
         set(value) { prefs.edit().putString("soundView", value.text).apply() }
@@ -841,7 +857,8 @@ class AppSettings(private val context: Context) {
          *  weak devices: lighter preview defaults, cheaper audio resampling,
          *  and no background preview cache by default. */
         fun isWeakDevice(): Boolean =
-            app.absentmotion.platform.weakComputer() || ramBytes in 1..(6500L * 1024 * 1024)
+            app.absentmotion.platform.DeviceProfile.current.weak == true ||
+                app.absentmotion.platform.weakComputer() || ramBytes in 1..(6500L * 1024 * 1024)
 
         fun lighterPreview(context: Context): Boolean = context.getSharedPreferences("settings", Context.MODE_PRIVATE).let { prefs ->
             if (prefs.contains(LIGHTER_PREVIEW)) prefs.getBoolean(LIGHTER_PREVIEW, false) else isWeakDevice()

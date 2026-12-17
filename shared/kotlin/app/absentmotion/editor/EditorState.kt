@@ -255,8 +255,6 @@ class EditorState(
 
     var panel by mutableStateOf(EditorPanel.Tools)
 
-    var transformTab by mutableIntStateOf(0)
-
     var exportOpen by mutableStateOf(false)
     internal var tutorialAnimation by mutableStateOf<Long?>(null)
 

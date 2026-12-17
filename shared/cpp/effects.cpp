@@ -537,16 +537,9 @@ half4 main(float2 p) {
 sk_sp<SkImageFilter> PuppetFilter(const LayerEffect& e, const std::map<std::string, Anim>* defaults, float t, double timeMs, const SkRect& area,
                                   SkMatrix placed, const SkRect& seen, const SkRect& inside, float reach, sk_sp<SkImageFilter> input) {
     static const sk_sp<SkRuntimeEffect> effect = SkRuntimeEffect::MakeForShader(SkString(kPuppetShader)).effect;
-    std::vector<warp::Pin> pins = PuppetPins(e, t, timeMs);
-    if (pins.size() > 4) {
-        const size_t want = std::max<size_t>(4, pins.size() / (size_t)std::max(1, PreviewDivisor()));
-        if (want < pins.size()) {
-            std::vector<warp::Pin> thinned;
-            const size_t step = (pins.size() + want - 1) / want;
-            for (size_t i = 0; i < pins.size(); i += step) thinned.push_back(pins[i]);
-            pins = std::move(thinned);
-        }
-    }
+    // Every pin is used at every preview quality: dropping pins made the
+    // preview bend differently from the export, which looked like a glitch.
+    const std::vector<warp::Pin> pins = PuppetPins(e, t, timeMs);
     if (!effect || pins.empty()) return input;
     const bool special = std::any_of(pins.begin(), pins.end(), [](const warp::Pin& p) { return p.mode != 0; });
     const bool changed = !warp::AtRest(pins) || std::any_of(pins.begin(), pins.end(), [](const warp::Pin& p) {

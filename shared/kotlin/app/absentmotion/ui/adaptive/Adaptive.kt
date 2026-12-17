@@ -1,6 +1,6 @@
 package app.absentmotion.ui.adaptive
 
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -27,12 +27,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -116,18 +120,6 @@ fun AdaptiveSections(sections: List<@Composable ColumnScope.() -> Unit>, modifie
 }
 
 private val LogoBack = Color(0xFF171B20)
-private val LogoInk = Color(0xFFF3EBDD)
-private val LogoOrange = Color(0xFFFF5A36)
-
-// The Ruschtt mark: a cut monogram built from one continuous stroke.
-private val LogoMark: ImageVector = ImageVector.Builder("SchnittLogo", 108.dp, 108.dp, 108f, 108f).apply {
-    addPath(
-        addPathNodes("M72,35 H47.5 A9.5,9.5 0 0 0 47.5,54 H60.5 A9.5,9.5 0 0 1 60.5,73 H36"),
-        stroke = SolidColor(LogoInk), strokeLineWidth = 10f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
-    )
-    addPath(addPathNodes("M79,25 L29,83"), stroke = SolidColor(LogoBack), strokeLineWidth = 12f, strokeLineCap = StrokeCap.Round)
-    addPath(addPathNodes("M78,27 L31,81"), stroke = SolidColor(LogoOrange), strokeLineWidth = 4.5f, strokeLineCap = StrokeCap.Round)
-}.build()
 
 @Composable
 fun AppLogo(size: Dp, modifier: Modifier = Modifier) {
@@ -170,8 +162,28 @@ fun AppLogo(size: Dp, modifier: Modifier = Modifier) {
         }
         return
     }
-    Box(modifier.size(size).clip(RoundedCornerShape(size * 0.22f)).background(LogoBack)) {
-        Image(LogoMark, null, Modifier.fillMaxSize())
+    val accent = app.absentmotion.ui.theme.Am.Accent
+    Canvas(modifier.size(size).clip(RoundedCornerShape(size * 0.22f))) {
+        drawRect(LogoBack)
+        // Same 108-unit geometry as the launcher icon, so the two never drift.
+        val u = this.size.minDimension / 108f
+        fun path(data: String): Path = PathParser().parsePathString(data).toPath()
+        val head = path("M 54 83 C 56.33 83 58.87 83.15 61 82.8 C 63.13 82.45 65.97 81.5 66.8 80.9 C 67.63 80.3 65.1 79.85 66 79.2 C 66.9 78.55 71.3 77.73 72.2 77 C 73.1 76.27 70.67 75.87 71.4 74.8 C 72.13 73.73 75.33 72.9 76.6 70.6 C 77.87 68.3 78.77 65.27 79 61 C 79.23 56.73 78.67 50 78 45 C 77.33 40 76 34.83 75 31 C 74 27.17 73.67 23.92 72 22 C 70.33 20.08 66.92 18.5 65 19.5 C 63.08 20.5 62 25.95 60.5 28 C 59 30.05 57.08 31.27 56 31.8 C 54.92 32.33 54.67 31.2 54 31.2 C 53.33 31.2 53.08 32.33 52 31.8 C 50.92 31.27 49 30.05 47.5 28 C 46 25.95 44.92 20.5 43 19.5 C 41.08 18.5 37.67 20.08 36 22 C 34.33 23.92 34 27.17 33 31 C 32 34.83 30.67 40 30 45 C 29.33 50 28.77 56.73 29 61 C 29.23 65.27 30.13 68.3 31.4 70.6 C 32.67 72.9 35.87 73.73 36.6 74.8 C 37.33 75.87 34.9 76.27 35.8 77 C 36.7 77.73 41.1 78.55 42 79.2 C 42.9 79.85 40.37 80.3 41.2 80.9 C 42.03 81.5 44.87 82.45 47 82.8 C 49.13 83.15 51.67 83 54 83 Z")
+        val inner = path("M69.6,23 L65.5,21.1 L63.3,25.7 Z M38.4,23 L42.5,21.1 L44.7,25.7 Z")
+        val eyes = path("M37.9,50 C40.5,45.4 46.5,45.4 49.1,50 C46.5,47.7 40.5,47.7 37.9,50 Z M58.9,50 C61.5,45.4 67.5,45.4 70.1,50 C67.5,47.7 61.5,47.7 58.9,50 Z")
+        val nose = path("M51.3,60.6 Q54,59.2 56.7,60.6 Q56.2,62.4 54,63 Q51.8,62.4 51.3,60.6 Z")
+        val mouth = path("M47.1,65.2 Q50.6,70.6 54,66.1 Q57.4,70.6 60.9,65.2")
+        val tag = path("M52.2,76.6 H55.8 A3,3 0 0 1 58.8,79.6 V82.6 A3,3 0 0 1 55.8,85.6 H52.2 A3,3 0 0 1 49.2,82.6 V79.6 A3,3 0 0 1 52.2,76.6 Z")
+        val dot = path("M52.4,80.4 A1.6,1.6 0 1 0 55.6,80.4 A1.6,1.6 0 1 0 52.4,80.4 Z")
+        scale(u, scaleY = u, pivot = Offset.Zero) {
+            drawPath(head, accent)
+            drawPath(inner, accent)
+            drawPath(eyes, LogoBack)
+            drawPath(nose, LogoBack)
+            drawPath(mouth, LogoBack, style = Stroke(1.5f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(tag, LogoBack)
+            drawPath(dot, accent)
+        }
     }
 }
 
