@@ -81,6 +81,9 @@ internal object Updater {
         http = client
         val mine = ++generation
         val files = updateFiles(context.cacheDir, context.filesDir)
+        // Installers from earlier updates are never reused: once the user is
+        // back (install finished or aborted), delete them automatically.
+        runCatching { files.dir.listFiles().orEmpty().forEach { if (it.isFile && installerExtension(it.name) != null) it.delete() } }
         step = DeskStep.Downloading(release, 0, apk.size)
         job = scope.launch {
             try {

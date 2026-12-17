@@ -74,7 +74,9 @@ internal fun PlaybackControl(state: EditorState, modifier: Modifier = Modifier, 
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = Am.Field) {
             PrerenderSection(state, context, close = { open = false }, renderAll = {
                 state.playing = false
-                PreviewCache.render(state, context, scope, allFrames = true)
+                // Pre-export warms the real export pipeline; it must not reuse
+                // the pre-render path (which caches preview-quality frames).
+                app.absentmotion.export.PreExport.start(state, scope)
                 open = false
             }) { grouped ->
                 state.playing = false
@@ -168,13 +170,15 @@ private fun PrerenderSection(state: EditorState, context: android.content.Contex
                 color = Am.OnAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1,
             )
         }
+        val preExporting = app.absentmotion.export.PreExport.running
         Box(
-            Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(18.dp)).background(if (rendering) Am.Well else Am.Accent)
-                .clickable(enabled = !rendering) { renderAll() },
+            Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(18.dp)).background(if (rendering || preExporting) Am.Well else Am.Accent)
+                .clickable(enabled = !rendering) { if (preExporting) app.absentmotion.export.PreExport.cancel() else renderAll() },
             Alignment.Center,
         ) {
             Text(
-                stringResource(R.string.preexport),
+                if (preExporting) "${(app.absentmotion.export.PreExport.progress * 100).toInt()}% - ${context.getString(R.string.preview_cache_cancel_render)}"
+                else stringResource(R.string.preexport),
                 color = if (rendering) Am.OnDarkDim else Am.OnAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1,
             )
         }

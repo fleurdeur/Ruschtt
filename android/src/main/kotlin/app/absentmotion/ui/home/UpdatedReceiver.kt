@@ -17,6 +17,16 @@ class UpdatedReceiver : BroadcastReceiver() {
     override fun onReceive(base: Context, intent: Intent) {
         val context = base.inAppLanguage()
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        // The update is installed: the downloaded package and its
+        // bookkeeping files are dead weight now - remove them automatically.
+        runCatching {
+            val files = updateFiles(context.cacheDir, context.noBackupFilesDir)
+            files.clear()
+            files.resume.delete()
+            files.ask.delete()
+            files.flow.delete()
+            files.dir.listFiles()?.forEach { it.deleteRecursively() }
+        }
         val manager = NotificationManagerCompat.from(context)
         if (!manager.areNotificationsEnabled()) return
         val open = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return

@@ -84,7 +84,11 @@ object EngineDebug {
 }
 
 class EngineThread(private val background: Int, private val context: Context? = null, private val preferOpenGl: () -> Boolean = { false }) {
-    private val executor = Executors.newSingleThreadExecutor { Thread(it, "am-engine").apply { isDaemon = true } }
+    // Above-normal priority: the render thread should not compete with
+    // background work for CPU time on the desktop either.
+    private val executor = Executors.newSingleThreadExecutor {
+        Thread(it, "am-engine").apply { isDaemon = true; priority = Thread.NORM_PRIORITY + 2 }
+    }
     private val dispatcher = executor.asCoroutineDispatcher()
     private val mediaScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val fonts = context?.let { FontLibrary(it) }
