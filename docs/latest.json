@@ -1,23 +1,23 @@
 {
-  "tag": "v1.3.3",
-  "name": "Ruschtt 1.3.3 (Hybrid)",
-  "published": "2026-12-17T09:53:14Z",
-  "notes": "Ruschtt 1.3.3 — real pre-export, automatic update cleanup, higher render priority and wider hardware support.\n\nPre-export does its own job now\n- Pre-export used to just run the pre-render path over the whole timeline (preview-quality frames stored in the preview cache). It now runs the actual export session at full quality across the timeline and discards the frames, so every effect shader, font and decoder the export needs is compiled and warmed in the exact pipeline the export uses. Export starts instantly afterwards. It shows progress on its own button and can be cancelled. Works on Android and PC (shared code).\n- Pre-render is unchanged: it stores preview frames for smooth playback.\n\nUpdates clean themselves up\n- Android: once the update is installed, the downloaded package and its bookkeeping files are deleted automatically.\n- PC: leftover installers from earlier updates are removed automatically the next time the app starts, and the in-app updater (download, verify, install, quit) is included in the PC build.\n\nSmoothness and hardware\n- The render thread runs at display priority on Android and above-normal priority on PC.\n- Vulkan is no longer required to install: devices with it still use it, others fall back to the OpenGL engine. Hardware acceleration stays on and the large heap is kept.\n- Memory purge now asks ART to collect under pressure and logs free RAM before and after (Android).\n\nGroups\n- Pre-render on a group that cannot be opened says so instead of silently caching the root scene.\n- Group preview scaling (5.36.4) stays in: fixed-size groups render at on-screen size and off-screen groups are skipped.\n\nAsset: Ruschtt-1.3.3-foss-universal.apk (the only Android download asset for this release).\nPackage: com.fleurdeur.ruschtt · versionName 1.3.3 · versionCode 11 · minSdk 33 (upstream floor).\n",
+  "tag": "v1.3.4",
+  "name": "Ruschtt 1.3.4 (Hybrid)",
+  "published": "2026-12-17T10:38:35Z",
+  "notes": "Ruschtt 1.3.4 — imported effect packs (Toji Motion, Ultra Motion, Nova, ...) open without the heavy lag.\n\nImported effects library\n- Parsed effect definitions are cached per file and only re-read when that file actually changes, instead of re-parsing every imported effect each time the catalog is rebuilt (every time the effect browser opens).\n- Thumbnail cache keys are stable now (effect key + modified stamp) instead of a random id per rebuild, so scrolling a pack reuses the already-decoded images instead of reloading every thumbnail from disk.\n- Together these remove the main-thread stall you saw when tapping Toji Motion or another imported pack.\n\nAlso in this build\n- Real pre-export (warms the export pipeline at full quality), automatic cleanup of downloaded update packages on install (PC cleans up at next start), display-priority render threads, Vulkan optional at install with the OpenGL fallback, group pre-render that reports unopenable groups, and the Rust core optimizations from 1.3.1 (per-unit work, PGO, packed relocations, ICF, mimalloc, zero-copy audio JNI, Rust cutout with C++ fallback).\n\nVideo preview\n- High-quality and high-fps clips already get preview proxies (Schnitt 5.36.3: high pixel-rate and 20+ Mbps sources). I checked the preview loop for blocking work and found none on the playback path; going further needs a profile from a real device - reconnect the phone and I'll measure it.\n\nAsset: Ruschtt-1.3.4-foss-universal.apk (the only Android download asset for this release).\nPackage: com.fleurdeur.ruschtt · versionName 1.3.4 · versionCode 12 · minSdk 33 (upstream floor).\n",
   "assets": [
     {
-      "name": "Ruschtt-1.3.3-foss-universal.apk",
-      "size": 179897251,
-      "url": "https://github.com/fleurdeur/Ruschtt/releases/download/v1.3.3/Ruschtt-1.3.3-foss-universal.apk"
+      "name": "Ruschtt-1.3.4-foss-universal.apk",
+      "size": 179897783,
+      "url": "https://github.com/fleurdeur/Ruschtt/releases/download/v1.3.4/Ruschtt-1.3.4-foss-universal.apk"
     },
     {
-      "name": "Ruschtt-1.3.3-windows-x64-setup.exe",
-      "size": 397907687,
-      "url": "https://github.com/fleurdeur/Ruschtt/releases/download/v1.3.3/Ruschtt-1.3.3-windows-x64-setup.exe"
+      "name": "Ruschtt-1.3.4-windows-x64-setup.exe",
+      "size": 397909723,
+      "url": "https://github.com/fleurdeur/Ruschtt/releases/download/v1.3.4/Ruschtt-1.3.4-windows-x64-setup.exe"
     },
     {
-      "name": "Ruschtt-1.3.3-windows-x64.ampack",
-      "size": 397119719,
-      "url": "https://github.com/fleurdeur/Ruschtt/releases/download/v1.3.3/Ruschtt-1.3.3-windows-x64.ampack"
+      "name": "Ruschtt-1.3.4-windows-x64.ampack",
+      "size": 397121755,
+      "url": "https://github.com/fleurdeur/Ruschtt/releases/download/v1.3.4/Ruschtt-1.3.4-windows-x64.ampack"
     }
   ]
 }
