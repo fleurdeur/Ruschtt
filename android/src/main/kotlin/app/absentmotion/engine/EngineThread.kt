@@ -67,7 +67,9 @@ class EngineThread(private val background: Int, context: Context? = null, privat
     private val gpuCheck = context?.let { GpuCheck(it.applicationContext) }
     internal val appContext = context?.applicationContext
     private val gpuCache = context?.cacheDir
-    private var thread = HandlerThread("am-engine").apply { start() }
+    // THREAD_PRIORITY_DISPLAY: the render thread competes with UI, not with
+    // background work, so Android schedules it ahead of ordinary threads.
+    private var thread = HandlerThread("am-engine", android.os.Process.THREAD_PRIORITY_DISPLAY).apply { start() }
     private var handler = Handler(thread.looper)
     private var dispatcher = handler.asCoroutineDispatcher()
     private val mediaScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -124,7 +126,7 @@ class EngineThread(private val background: Int, context: Context? = null, privat
         installed = null
         target = 0L
         val old = thread
-        thread = HandlerThread("am-engine").apply { start() }
+        thread = HandlerThread("am-engine", android.os.Process.THREAD_PRIORITY_DISPLAY).apply { start() }
         handler = Handler(thread.looper)
         dispatcher = handler.asCoroutineDispatcher()
         runCatching { old.quitSafely() }

@@ -2885,6 +2885,7 @@
     <string name="layer_tool_ungroup">Ungroup</string>
 
     <string name="group_leave">Leave group</string>
+<string name="prerender_group_cant_enter">This group can\'t be opened for pre-rendering (it is locked, a master instance, or has its own matte). Nothing was rendered.</string>
 
     <string name="ungroup_loses_style">Ungrouping removes the group\'s own effects, speed, opacity and blending. Its layers keep their place and look.</string>
 

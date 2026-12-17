@@ -1137,8 +1137,16 @@ class MainActivity : ComponentActivity() {
         freeMemory(level)
     }
 
+    private fun availMb(): Long {
+        val manager = getSystemService(android.app.ActivityManager::class.java) ?: return 0
+        val info = android.app.ActivityManager.MemoryInfo()
+        manager.getMemoryInfo(info)
+        return info.availMem shr 20
+    }
+
     private fun freeMemory(level: Int) {
         CrashLogs.memoryWarning(level)
+        val before = availMb()
         app.absentmotion.editor.PreviewCache.trim(level)
         if (level < TRIM_RUNNING_LOW) return
         dropThumbnails()
@@ -1152,7 +1160,14 @@ class MainActivity : ComponentActivity() {
         runCatching { coil3.SingletonImageLoader.get(applicationContext).memoryCache?.clear() }
         if (level >= TRIM_RUNNING_CRITICAL) { // TRIM_MEMORY_RUNNING_CRITICAL
             app.absentmotion.editor.PreviewCache.clear()
+            // Everything above merely drops references. ART only hands the
+            // pages back to the system after a collection, so ask for one -
+            // this is what makes the purge visible in Android's free RAM.
+            // Deliberately only under real pressure (or onStop), never per
+            // frame.
+            Runtime.getRuntime().gc()
         }
+        Log.i("AMStart", "purged at level $level: ${before}MB -> ${availMb()}MB available")
     }
 
     override fun onResume() {

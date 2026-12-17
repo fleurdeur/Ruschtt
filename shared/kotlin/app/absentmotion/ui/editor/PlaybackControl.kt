@@ -78,11 +78,21 @@ internal fun PlaybackControl(state: EditorState, modifier: Modifier = Modifier, 
                 open = false
             }) { grouped ->
                 state.playing = false
+                var entered = true
                 if (grouped && !state.inGroup) {
                     val id = state.selectedId
+                    val before = state.groupPath.size
                     if (id != null && state.scene.layer(id)?.isPlainGroup == true) state.enterGroup(id)
+                    entered = state.groupPath.size > before
                 }
-                PreviewCache.render(state, context, scope)
+                if (entered) {
+                    PreviewCache.render(state, context, scope)
+                } else {
+                    // enterGroup refuses locked / master-instance / matted
+                    // groups. Previously nothing happened and the root scene
+                    // was cached while the UI said "grouped".
+                    android.widget.Toast.makeText(context, context.getString(R.string.prerender_group_cant_enter), android.widget.Toast.LENGTH_LONG).show()
+                }
                 open = false
             }
             DropdownMenuItem(text = { Text(stringResource(R.string.play_count_in), color = Am.OnDarkDim, fontSize = 12.sp) }, onClick = {}, enabled = false)
