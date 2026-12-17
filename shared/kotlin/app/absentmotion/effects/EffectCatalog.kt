@@ -185,8 +185,10 @@ internal fun isShownInCategory(effect: EffectDefinition) = effect.category != nu
     internal fun withAdded(store: AddedEffectStore): EffectCatalog {
         val pictures = mutableMapOf<String, java.io.File>()
         val added = store.definitions().map { effect ->
+            // Deterministic cache keys (key + modified stamp): a fresh UUID per
+            // catalog rebuild made every thumbnail cache miss and reload.
             fun path(file: java.io.File, extension: String) = file.takeIf { it.isFile }?.let {
-                "added/${effect.key}/${java.util.UUID.randomUUID()}.$extension".also { path -> pictures[path] = it }
+                "added/${effect.key}/${effect.addedModified}.$extension".also { path -> pictures[path] = it }
             }
             effect.copy(addedPicture = path(store.picture(effect.key), "webp"), addedHero = path(store.hero(effect.key), "hero.webp"))
         }

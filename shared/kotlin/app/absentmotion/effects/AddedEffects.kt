@@ -271,16 +271,32 @@ internal class AddedEffectStore(private val filesDir: File, private val preferen
     fun picture(key: String) = File(directory, "$key.webp")
     fun hero(key: String) = File(directory, "$key.hero.webp")
 
+    // Parsed definitions keyed by file, reused until the file changes:
+    // importing a pack can add hundreds of effects and the catalog is rebuilt
+    // every time the effect browser opens.
+    private data class Parsed(val modified: Long, val length: Long, val definition: EffectDefinition?)
+    private val parsed = HashMap<String, Parsed>()
+
     fun definitions(): List<EffectDefinition> = synchronized(lock) {
-        directory.listFiles().orEmpty().filter {
+        val files = directory.listFiles().orEmpty().filter {
             it.extension == "json" && addedEffectKey.matches(it.nameWithoutExtension)
-        }.sortedBy { it.name }.mapNotNull { file ->
-            runCatching {
+        }.sortedBy { it.name }
+        val live = HashSet<String>()
+        val out = files.mapNotNull { file ->
+            val key = file.nameWithoutExtension
+            live += file.name
+            val modified = file.lastModified()
+            val length = file.length()
+            val hit = parsed[file.name]
+            val definition = if (hit != null && hit.modified == modified && hit.length == length) hit.definition else runCatching {
                 file.inputStream().use { parseAddedEffect(it.effectBytes(), keepSource = true).definition }
-                    .takeIf { it.key == file.nameWithoutExtension }
+                    .takeIf { it.key == key }
                     ?.copy(addedModified = Files.getLastModifiedTime(file.toPath()).to(TimeUnit.NANOSECONDS))
-            }.getOrNull()
+            }.getOrNull().also { parsed[file.name] = Parsed(modified, length, it) }
+            definition
         }
+        parsed.keys.retainAll(live)
+        out
     }
 
     fun bundleBytes(scene: Scene): Long = synchronized(lock) {
